@@ -57,6 +57,21 @@ describe("which page loads are answered with the app", () => {
   });
 });
 
+describe("signing in again, which ends on an address of Cloudflare's on this site", () => {
+  it("leaves the way back from the sign-in page to the network", () => {
+    // Where Cloudflare Access sends the browser to hand it its session.
+    expect(servesApp("/cdn-cgi/access/authorized")).toBe(false);
+    expect(servesApp("/cdn-cgi/access/logout")).toBe(false);
+    expect(servesApp("/cdn-cgi")).toBe(false);
+    expect(servesApp("/cdn-cgi/")).toBe(false);
+  });
+
+  it("still answers an address of the app that only starts the same way", () => {
+    expect(servesApp("/cdn-cgi-notes")).toBe(true);
+    expect(servesApp("/recipes/cdn-cgi")).toBe(true);
+  });
+});
+
 describe("letting old photos go", () => {
   it("lets nothing go under the limit", () => {
     expect(overLimit([1, 2, 3], 4)).toEqual([]);

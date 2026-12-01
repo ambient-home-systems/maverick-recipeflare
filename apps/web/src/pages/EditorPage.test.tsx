@@ -8,6 +8,7 @@ import {
 } from "@recipeflare/schema/fixtures";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { markSignedOut } from "../api/session";
 import { renderAt } from "../test-utils";
 
 afterEach(() => {
@@ -541,6 +542,25 @@ describe("reading a line with AI", () => {
 });
 
 describe("leaving the editor", () => {
+  it("signs in again in a new tab while something typed is unsaved, and here once it is not", async () => {
+    fakeApi();
+    await renderAt("/recipes/new");
+    await editorOpen();
+    // The session runs out while the cook is typing.
+    markSignedOut();
+
+    // Nothing typed: signing in again may take this page, and comes back to it.
+    const here = await screen.findByRole("link", { name: "Sign in again" });
+    expect(here.getAttribute("target")).toBeNull();
+
+    fireEvent.change(title(), { target: { value: "Half typed" } });
+
+    // Typed and not saved: a phone would not ask before leaving, so it opens beside the page.
+    const beside = await screen.findByRole("link", { name: "Sign in again, in a new tab" });
+    expect(beside.getAttribute("target")).toBe("_blank");
+    expect(title().value).toBe("Half typed");
+  });
+
   it("goes at once when nothing was typed", async () => {
     fakeApi();
     const { router } = await renderAt("/recipes/new");

@@ -73,6 +73,8 @@ type CaptureScreenProps = {
   /** Why sending stopped, in a sentence or two. What was not sent is still in the pile. */
   problem?: string;
   offline?: boolean;
+  /** True when the sign-in session has run out: photographing goes on, and nothing can be sent. */
+  signedOut?: boolean;
   /** The most cards one sitting holds. */
   most?: number;
 };
@@ -103,6 +105,7 @@ export function CaptureScreen({
   sending,
   problem,
   offline = false,
+  signedOut = false,
   most = LIMITS.sittingCards,
 }: CaptureScreenProps) {
   const [openId, setOpenId] = useState<string | null>(null);
@@ -184,6 +187,17 @@ export function CaptureScreen({
         {offline ? (
           <Notice icon={<CloudOff aria-hidden="true" size="1.125rem" className="flex-none" />}>
             You are offline. You can go on photographing; importing needs a connection.
+          </Notice>
+        ) : null}
+        {signedOut ? (
+          // Said here as well as at the top of the page: a sitting is long, and the
+          // top is soon scrolled away. The way back in is the band's, as everywhere.
+          <Notice problem>
+            You are signed out, so no card can be sent. Sign in again at the top of the page
+            {cards.length > 0
+              ? "; your cards stay here while you do"
+              : " before you photograph any"}
+            .
           </Notice>
         ) : null}
         {full && !busy ? (

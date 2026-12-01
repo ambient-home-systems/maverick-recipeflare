@@ -136,13 +136,16 @@ To be signed in locally, copy `.dev.vars.example` to `.dev.vars` and run `pnpm d
 - Server state lives in TanStack Query, through hooks in `queries.ts`. A screen in `src/pages/<area>/` still fetches nothing: its page component calls the hooks and passes props.
 - `api()` uses `redirect: "manual"`. That is how a session that has run out is told from a dropped connection; do not change it.
 - A session that has run out is handled in one place: `api()` marks it, and the shell shows the band with "Sign in again". A screen may take a `signedOut` prop to say what it cannot show; it does not offer its own way back in.
+- A page that holds work found nowhere else (a pile of photographed cards, an unsaved edit) says so with `holdWork()` from `api/session.ts`, and releases it when that is no longer so. While any page does, the band's sign-in opens in a new tab: the plain link would take the page away, and a phone does not ask before leaving. The band asks the server again when the tab is come back to.
+- The app opens from the device whether or not the session is still good. A page where a lot is done before anything is sent asks the server once as it opens (`fetchMe()`), as the capture page does, so that being signed out is said before the work and not after.
 - What a list shows (search, filters, sort) is in the page address, read with the route's `validateSearch` and written with `navigate({ search, replace: true })`. A recipe's scale is in its address the same way.
 - A screen offers an action only when it is given the handler for it: the recipe view shows Cook and Edit when it has `onCook` and `onEdit`. Do not show a button that does nothing.
 - A change (a delete, a save) is a mutation hook in `queries.ts` that invalidates what it made stale. The screen is told when it is under way and when it failed, and says so in a `Notice`.
 
 ### Offline
 
-- The service worker (`src/sw.ts`) keeps the app's own files and photos, and nothing else. It never answers a request for the API's JSON, and never a page load under `/api/`.
+- The service worker (`src/sw.ts`) keeps the app's own files and photos, and nothing else. It never answers a request for the API's JSON, and never a page load under `/api/` or `/cdn-cgi/`.
+- `/cdn-cgi/` is Cloudflare's, on the app's own hostname. Access ends a sign-in with a page load there, and that page load sets the session. `servesApp()` in `src/sw/rules.ts` leaves it to the network; answered with the app, nobody whose session has run out can sign in again, and a device in that state cannot fetch a fix. `e2e/sign-in-again.spec.ts` holds it. Do not widen what the worker answers on a page load without thinking of addresses that are not ours.
 - Whether an answer may be kept is `mayKeep()` in `src/sw/rules.ts`: a plain 200 from this origin, not redirected. Do not loosen it. A session that has run out arrives as a redirect to the sign-in page, and that must never be stored in place of a file.
 - The rules the worker follows are plain functions in `src/sw/rules.ts`, with tests. Put a new rule there, not in the event handlers.
 - A new version of the app never takes over under someone using a page. It takes over only when a page asks it to (`registerServiceWorker.ts`): a page that has just loaded and has not been touched, or the next page load. Every open page then loads itself again, so none runs half old and half new. Do not call `skipWaiting()` at install, and do not ask for a takeover from anywhere else.

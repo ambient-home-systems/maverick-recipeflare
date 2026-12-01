@@ -2,8 +2,9 @@ import { newId } from "@recipeflare/schema";
 import { useBlocker, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { uploadAsset } from "../api/assets";
-import { ApiError, SignedOutError, UnreachableError } from "../api/client";
+import { ApiError, fetchMe, SignedOutError, UnreachableError } from "../api/client";
 import { useStartImport } from "../api/queries";
+import { holdWork, useSignedOut } from "../api/session";
 import { useOnline } from "../api/useOnline";
 import { CaptureScreen } from "./capture/CaptureScreen";
 import {
@@ -22,7 +23,7 @@ import {
 /** Why sending stopped, as the end of a sentence that says how far it got. */
 function stopReason(error: unknown): string {
   if (error instanceof SignedOutError) {
-    return "you have been signed out. Sign in again in another tab, then press Import";
+    return "you have been signed out. Press Sign in again at the top of the page, which opens a new tab, then come back here and press Import";
   }
   if (error instanceof UnreachableError) {
     return "the connection dropped. Press Import to try again";
@@ -54,6 +55,7 @@ export function stopText(sent: number, left: number, error: unknown): string {
 export function CapturePage() {
   const navigate = useNavigate();
   const online = useOnline();
+  const signedOut = useSignedOut();
   const start = useStartImport();
   const [cards, setCards] = useState<CaptureCard[]>([]);
   const [sending, setSending] = useState<{ sent: number; total: number }>();
@@ -79,6 +81,16 @@ export function CapturePage() {
     photos.current.set(id, { file, url });
     return { id, url };
   };
+
+  // The app opens from the device whether or not the session is still good, and
+  // this page asks the server for nothing until Import. So it asks once, now:
+  // a session that has run out is said before a sitting is photographed, not after.
+  useEffect(() => {
+    void fetchMe().catch(() => {});
+  }, []);
+  // A pile exists only here. While there is one, signing in again opens beside this page.
+  const holding = cards.length > 0;
+  useEffect(() => (holding ? holdWork() : undefined), [holding]);
 
   // Read at the moment someone tries to leave, so they are refs: they must never lag a render behind.
   const pile = useRef(cards);
@@ -133,6 +145,7 @@ export function CapturePage() {
       numberFrom={gone + 1}
       backLabel="Add a recipe"
       offline={!online}
+      signedOut={signedOut}
       sending={sending}
       problem={problem}
       asked={blocker.status === "blocked"}
