@@ -123,7 +123,7 @@ Before 1 Dec 2026 the app kept on a device got in the way of signing in again: p
 - **Android, Chrome:** the padlock or sliders beside the address, Site settings, then delete the data.
 - **A computer:** the site's settings in the browser, then clear its data.
 
-This removes the device's offline copy of the app and of the recipes, which it fetches again by itself. Nothing on the server is touched. A device that is still signed in needs none of this: it takes the fixed copy the next time the app is opened.
+This removes the device's offline copy of the app and of the recipes, which it fetches again by itself. It also removes any photographed cards on that device that have not been imported yet: import them first if the device can still send. Nothing on the server is touched. A device that is still signed in needs none of this: it takes the fixed copy the next time the app is opened.
 
 If every request answers "Sign-in is not set up on this server", the `ACCESS_TEAM_DOMAIN` or `ACCESS_AUD` secret is missing from that GitHub environment.
 

@@ -49,6 +49,8 @@ const START: Record<CaptureScene, number> = {
   sending: 10,
   stopped: 7,
   offline: 4,
+  returned: 7,
+  unkept: 7,
 };
 
 /**
@@ -118,6 +120,9 @@ function Sitting({ scene }: { scene: CaptureScene }) {
             : undefined
         }
         offline={scene === "offline"}
+        // The mock keeps nothing, but draws the screen as the app usually is: with the pile kept.
+        kept={scene !== "unkept"}
+        fromBefore={scene === "returned" ? cards.length : 0}
       />
       <aside
         aria-label="Mock controls"

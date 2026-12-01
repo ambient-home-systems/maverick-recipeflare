@@ -167,7 +167,11 @@ To be signed in locally, copy `.dev.vars.example` to `.dev.vars` and run `pnpm d
 - In review, the original of a card is its photos and no text, and Save is "Save and next card" while another photographed card waits: it goes to the oldest one waiting (`EditorPage.tsx`).
 - The camera is a file input with `capture`, so every photo leaves the page and comes back. Do not replace it with a live viewfinder: this works on both phones, behind sign-in, with no permission to ask for.
 - The two buttons pressed for every card, "Add the back" and "Next card", are the action bar. "Import" sits at the end of the pile. Do not move Import into the bar or the capture buttons out of it.
-- Nothing is sent until Import, and leaving a pile asks first.
+- Nothing is sent until Import.
+- The pile is kept on the device as it is made (`apps/web/src/api/pileStore.ts`, a database of its own beside the recipes' copy): each photo by itself, as it will be sent, and the pile's shape beside them. `CapturePage` reads it back as it opens and writes every change. A sitting must survive a reload, a phone dropping the page while its camera is open, and signing in again: on 1 Dec 2026 the owner lost more than twenty photographed cards to a pile that lived only in the page. Do not go back to holding it only in memory.
+- Which sides reached the server (`sentSides`) is kept with the pile, so that a second try after a reload does not send a photo twice. A card that was sent or removed is let go of, photos and all (`keepPile()` sweeps them).
+- `kept` on the screen says the device is keeping the pile. Only when it is not (a private window, no room) does leaving ask first, and does the page hold work (`holdWork()`) so that signing in again opens beside it. Do not ask a question whose every answer keeps the cards.
+- When what is kept changes shape, raise `SHAPE` in `pileStore.ts`; a pile in the old shape is then let go, not misread.
 
 ### Manage screens
 
