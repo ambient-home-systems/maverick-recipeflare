@@ -157,6 +157,8 @@ For T2.6, photograph cards: on a phone, Add, then **From photos**. Do five print
 
 Every call an import makes to a model is kept with it: which model, how long it took, how much it read and wrote, and for a call that gave no answer, why. Nothing that was asked or answered is kept. To see it, signed in on a computer, open `/api/v1/imports` on the hostname, copy the `id` of the import, and open `/api/v1/imports/` followed by that id. The `calls` list is oldest first. A call whose `failed` says the model took too long was given up on by the app: a minute and a half for most calls, three minutes for reading a card's photos.
 
+A call whose `failed` says the answer was cut short also says, in brackets, where it stopped: how many characters it had written, which part of the answer it was in (for a card, `sides` is the card's own text and `unsure` the list of what the reader doubted), and whether its end was white space or going round in circles. It never holds a word of the card. A card cut off in `unsure` should not fail at all: the app keeps its text. One cut off in `sides` is a card the model cannot get through, and is best typed in from its photos (**Type it in** on its row).
+
 ### Settings
 
 Each is optional. Add it as an environment **variable** of the GitHub environment (`staging` or `production`), and deploy.

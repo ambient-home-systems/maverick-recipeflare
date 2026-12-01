@@ -9,6 +9,7 @@ import { STAND_IN_CARD } from "../src/ai/standIn";
 import { loadImportJob, loadImportJobForRun } from "../src/db/importJobs";
 import { doubtsAbout } from "../src/imports/build";
 import { IMPORT_HANDLERS } from "../src/imports/handlers";
+import { CUT_SHORT_DOUBT, salvageReading } from "../src/imports/photo";
 import { type ImportTools, runImportJob } from "../src/imports/runner";
 import { chatAnswer, seedLists, signedIn, standInBinding } from "./helpers";
 
@@ -284,6 +285,58 @@ describe("reading a photographed card", () => {
     expect(Recipe.parse(await saved.json()).assets.map((asset) => asset.id)).toEqual(photos);
   });
 
+  describe("a reading that ran to its limit", () => {
+    /** The reader's answer as far as it got before the service cut it off. */
+    const cutOff = (content: string) =>
+      chatAnswer(content, {
+        choices: [{ message: { content }, finish_reason: "length" }],
+        usage: { prompt_tokens: 1200, completion_tokens: 8000 },
+      });
+    const SIDES = JSON.stringify([FRONT, BACK]);
+
+    it("keeps the card's text when every side was whole and only the list of doubts ran on", async () => {
+      const { job } = await card(pngMarked(41), pngMarked(42));
+      // Both sides in full, two doubts finished, and a third it never closed.
+      const answer = `{"readable": true, "sides": ${SIDES}, "unsure": [{"words": "1/2 c. sugar", "why": "The amount is smudged."}, {"words": "pale gold", "why": "Two readings."}, {"words": "Cream bu`;
+      const { binding, tools } = toolsWith([cutOff(answer), chatAnswer(built())]);
+
+      await runImportJob(job.id, IMPORT_HANDLERS, tools, null);
+      await runImportJob(job.id, IMPORT_HANDLERS, tools, "build");
+
+      const after = await detail(job.id);
+      expect(after).toMatchObject({ status: "needs_review", error: null });
+      // The reader was asked once: asked again it would have run on again.
+      expect(binding.calls).toHaveLength(2);
+      const doubts = after.result?.draft.doubts ?? [];
+      // The doubts it finished are on their lines.
+      expect(doubts).toContainEqual({ where: "ingredient:1", why: "The amount is smudged." });
+      // And the cook is told the list was cut off, so the whole card is checked.
+      expect(doubts).toContainEqual({ where: "card", why: CUT_SHORT_DOUBT });
+    });
+
+    it("does not pass half a card for a whole one", async () => {
+      const { job } = await card(pngMarked(43));
+      // Cut off in the middle of the card's own words.
+      const answer = '{"readable": true, "sides": ["Shortbread, 1 cup butter, 1/2 c. su';
+      const { binding, tools } = toolsWith([cutOff(answer)]);
+
+      await runImportJob(job.id, IMPORT_HANDLERS, tools, null);
+
+      expect(await loadImportJob(db, job.id)).toMatchObject({
+        status: "failed",
+        error: { code: "ai_answer", message: "The model's answer was cut short." },
+      });
+      // Asked twice, as any answer that cannot be used is.
+      expect(binding.calls).toHaveLength(2);
+      // The record says where it stopped and what it cost, and nothing the card says.
+      const call = (await detail(job.id)).calls.at(-1);
+      expect(call?.failed).toBe(
+        `bad_answer: The model's answer was cut short. (${answer.length} characters; stopped in "sides")`,
+      );
+      expect(call?.outputTokens).toBe(8000);
+    });
+  });
+
   it("fails with unreadable when nothing is written on the card", async () => {
     const { job } = await card(pngMarked(15));
     const { binding, tools } = toolsWith([chatAnswer(read({ readable: false, sides: [] }))]);
@@ -510,5 +563,45 @@ describe("the scripted stand-in model, shown a card", () => {
     await runImportJob(job.id, IMPORT_HANDLERS, tools, null);
 
     expect((await loadImportJob(db, job.id))?.error?.code).toBe("unreadable");
+  });
+});
+
+describe("what is whole of a reading that was cut off", () => {
+  it("is the card's text and the doubts that were finished", () => {
+    const text =
+      '{"readable": true, "sides": ["Front", "Back"], "unsure": [{"words": "a", "why": "smudged"}, {"words": "b", "wh';
+
+    expect(salvageReading(text)).toEqual({
+      readable: true,
+      sides: ["Front", "Back"],
+      unsure: [{ words: "a", why: "smudged" }],
+    });
+  });
+
+  it("is the text alone when the list of doubts had not begun", () => {
+    expect(salvageReading('{"readable": true, "sides": ["Front"], "uns')).toEqual({
+      readable: true,
+      sides: ["Front"],
+      unsure: [],
+    });
+  });
+
+  it("is nothing when a side was not finished", () => {
+    expect(salvageReading('{"readable": true, "sides": ["Front", "Ba')).toBeUndefined();
+    expect(salvageReading('{"readable": true, "sides": ["Front"')).toBeUndefined();
+    expect(salvageReading('{"readable": tr')).toBeUndefined();
+  });
+
+  it("is not thrown by brackets and quotes in what the card says", () => {
+    const text = `{"readable": true, "sides": ${JSON.stringify(['Bake [see back] "hot" oven}', "] done"])}, "unsure": [`;
+
+    expect(salvageReading(text)?.sides).toEqual(['Bake [see back] "hot" oven}', "] done"]);
+  });
+
+  it("keeps the reader's word that nothing could be read", () => {
+    expect(salvageReading('{"readable": false, "sides": [], "unsure": [{"wor')).toMatchObject({
+      readable: false,
+      sides: [],
+    });
   });
 });

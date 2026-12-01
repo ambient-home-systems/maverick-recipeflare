@@ -69,6 +69,13 @@ export type AiRequest<T> = {
   profile?: string;
   /** How long this call may take, when it is known to need longer than most: reading photographs. */
   timeoutMs?: number;
+  /**
+   * What to make of an answer that ran to its limit and was cut off: given the
+   * text as far as it got, returns as much as is whole, or nothing. What it
+   * returns is checked against the schema like any answer. Without it a
+   * cut-off answer that is not whole is asked for again.
+   */
+  salvage?: (text: string) => unknown;
 };
 
 export type AiAnswer<T> = {
@@ -85,6 +92,8 @@ export type AiAnswer<T> = {
   logId: string | null;
   /** How many times the model was asked before its answer fitted the schema. */
   tries: number;
+  /** True when the answer was cut off at its limit and `salvage` kept what was whole. */
+  cutShort?: boolean;
 };
 
 export type AiRunner = {
@@ -132,6 +141,67 @@ const Output = z.object({
 /** An answer that cannot be used, and why. Tried again, then reported. */
 class BadAnswer extends Error {}
 
+/** An answer that ran to its limit and stopped mid-way. It carries how far it got, for a caller that can use that. */
+class CutShort extends BadAnswer {
+  readonly text: string;
+  readonly usage: AiUsage | null;
+
+  constructor(text: string, usage: AiUsage | null) {
+    super("The model's answer was cut short.");
+    this.text = text;
+    this.usage = usage;
+  }
+}
+
+/** How long the end of a text has been going round in circles: the length of the run that repeats, or null. */
+function repeatsEvery(text: string): number | null {
+  const tail = text.slice(-900);
+  for (let period = 1; period <= 300 && period * 3 <= tail.length; period++) {
+    let same = true;
+    for (let at = tail.length - 1; at >= tail.length - 2 * period; at--) {
+      if (tail[at] !== tail[at - period]) {
+        same = false;
+        break;
+      }
+    }
+    if (same) {
+      return period;
+    }
+  }
+  return null;
+}
+
+/**
+ * Where an answer that was cut off had got to, for whoever looks into it
+ * afterwards. It says how long the answer was, which of the fields asked for
+ * it was in, and whether its end was white space or going round in circles.
+ * `fields` are the schema's own names. Nothing of the answer's words is in it.
+ */
+export function describeCut(text: string, fields: readonly string[]): string {
+  const parts = [`${text.length} characters`];
+  let last: string | null = null;
+  for (const match of text.matchAll(/"([A-Za-z_][A-Za-z0-9_]*)"\s*:/g)) {
+    if (match[1] && fields.includes(match[1])) {
+      last = match[1];
+    }
+  }
+  parts.push(last ? `stopped in "${last}"` : "stopped before any field");
+  const space = text.length - text.trimEnd().length;
+  const period = repeatsEvery(text);
+  if (space >= 40) {
+    parts.push(`ends in ${space} characters of white space`);
+  } else if (period !== null) {
+    parts.push(`its end repeats every ${period} characters`);
+  }
+  return parts.join("; ");
+}
+
+/** The names of the fields a schema asks for, at its top level. */
+function fieldsOf(schema: z.ZodType): string[] {
+  const shape = z.toJSONSchema(schema, { io: "input" }) as { properties?: Record<string, unknown> };
+  return Object.keys(shape.properties ?? {});
+}
+
 /** The JSON in a model's answer. Some wrap it in a code fence or a sentence, whatever they were told. */
 export function jsonIn(text: string): unknown {
   try {
@@ -159,10 +229,33 @@ function read<T>(raw: unknown, schema: z.ZodType<T>) {
   if (choice?.message.refusal) {
     throw new AiFailure("refused", false, "The model declined to answer.");
   }
-  if (choice?.finish_reason === "length") {
-    throw new BadAnswer("The model's answer was cut short.");
-  }
   const content = choice ? choice.message.content : output.data.response;
+  const used = output.data.usage;
+  const usage: AiUsage | null = used
+    ? {
+        inputTokens: Math.round(used.prompt_tokens ?? 0),
+        outputTokens: Math.round(used.completion_tokens ?? 0),
+        reasoningTokens:
+          typeof used.completion_tokens_details?.reasoning_tokens === "number"
+            ? Math.round(used.completion_tokens_details.reasoning_tokens)
+            : null,
+      }
+    : null;
+  if (choice?.finish_reason === "length") {
+    const text = typeof content === "string" ? content : "";
+    // Stopped at its limit, and whole all the same: an answer that fits is an answer.
+    let whole: unknown;
+    try {
+      whole = JSON.parse(text);
+    } catch {
+      throw new CutShort(text, usage);
+    }
+    const fits = schema.safeParse(whole);
+    if (!fits.success) {
+      throw new CutShort(text, usage);
+    }
+    return { value: fits.data, model: output.data.model ?? null, usage };
+  }
   if (content === null || content === undefined || content === "") {
     throw new BadAnswer("The model gave no answer.");
   }
@@ -170,21 +263,7 @@ function read<T>(raw: unknown, schema: z.ZodType<T>) {
   if (!value.success) {
     throw new BadAnswer("The model's answer did not fit what was asked for.");
   }
-  const usage = output.data.usage;
-  return {
-    value: value.data,
-    model: output.data.model ?? null,
-    usage: usage
-      ? {
-          inputTokens: Math.round(usage.prompt_tokens ?? 0),
-          outputTokens: Math.round(usage.completion_tokens ?? 0),
-          reasoningTokens:
-            typeof usage.completion_tokens_details?.reasoning_tokens === "number"
-              ? Math.round(usage.completion_tokens_details.reasoning_tokens)
-              : null,
-        }
-      : null,
-  };
+  return { value: value.data, model: output.data.model ?? null, usage };
 }
 
 /** Base64, a slice at a time: a photo is too long to spread into one call. */
@@ -292,15 +371,41 @@ export function createAiRunner(
           if (!(error instanceof BadAnswer)) {
             throw error;
           }
+          if (error instanceof CutShort && request.salvage) {
+            // The caller may be able to use what is whole of it. Asked again,
+            // the same model with the same question runs on in the same way.
+            const kept = request.salvage(error.text);
+            const fits = kept === undefined ? null : request.schema.safeParse(kept);
+            if (fits?.success) {
+              return {
+                value: fits.data,
+                task: request.task,
+                profile: chosen.name,
+                requested: model.id,
+                model: model.id,
+                promptVersion: request.promptVersion ?? null,
+                milliseconds: Math.max(0, Math.round(now() - started)),
+                usage: error.usage,
+                logId: binding.aiGatewayLogId ?? null,
+                tries: attempt,
+                cutShort: true,
+              };
+            }
+          }
           last = error;
         }
       }
       // Twice running. A third try would cost as much and say the same.
-      throw new AiFailure(
+      const failure = new AiFailure(
         "bad_answer",
         false,
         last?.message ?? "The model's answer could not be used.",
       );
+      if (last instanceof CutShort) {
+        failure.detail = describeCut(last.text, fieldsOf(request.schema));
+        failure.usage = last.usage;
+      }
+      throw failure;
     },
   };
 }

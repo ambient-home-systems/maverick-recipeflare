@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { AiFailure, classifyFailure } from "../src/ai/failure";
 import { AI_PROFILES, profileNamed } from "../src/ai/profiles";
-import { createAiRunner, jsonIn } from "../src/ai/runner";
+import { createAiRunner, describeCut, jsonIn } from "../src/ai/runner";
 import { chatAnswer, signedIn, standInBinding } from "./helpers";
 
 /**
@@ -235,6 +235,71 @@ describe("an answer that is not what was asked for", () => {
     expect(answer.tries).toBe(2);
   });
 
+  describe("an answer that ran to its limit", () => {
+    /** An answer the service says it cut off, as far as it had got. */
+    const cutOff = (content: string, tokens = 8000) =>
+      chatAnswer(content, {
+        choices: [{ message: { content }, finish_reason: "length" }],
+        usage: { prompt_tokens: 900, completion_tokens: tokens },
+      });
+
+    it("is used when it is whole all the same", async () => {
+      // Everything asked for, and then white space until the limit.
+      const binding = standInBinding([cutOff(`${JSON.stringify(GOOD)}\n\n\n   `)]);
+
+      const answer = await createAiRunner(binding, {}).run(ASK);
+
+      expect(answer.value).toEqual(GOOD);
+      expect(answer.tries).toBe(1);
+      expect(answer.cutShort).toBeUndefined();
+    });
+
+    it("hands what it has to a caller that can use it, and does not ask again", async () => {
+      const binding = standInBinding([cutOff('{"word": "ready", "sum": 5, "more": ["a", "b')]);
+      const seen: string[] = [];
+
+      const answer = await createAiRunner(binding, {}).run({
+        ...ASK,
+        salvage: (text) => {
+          seen.push(text);
+          return GOOD;
+        },
+      });
+
+      expect(seen).toEqual(['{"word": "ready", "sum": 5, "more": ["a", "b']);
+      expect(answer).toMatchObject({ value: GOOD, tries: 1, cutShort: true });
+      // What it cost is known even so.
+      expect(answer.usage).toMatchObject({ inputTokens: 900, outputTokens: 8000 });
+      expect(binding.calls).toHaveLength(1);
+    });
+
+    it("checks what the caller made of it against the schema, like any answer", async () => {
+      const binding = standInBinding([cutOff('{"word": "rea')]);
+
+      const failure = await failureOf(
+        createAiRunner(binding, {}).run({ ...ASK, salvage: () => ({ word: 7 }) }),
+      );
+
+      expect(failure.reason).toBe("bad_answer");
+      // Not usable, so it was asked for again as before.
+      expect(binding.calls).toHaveLength(2);
+    });
+
+    it("says where it stopped when it fails, in counts and our own field names only", async () => {
+      const text = `{"word": "${"round and round ".repeat(40)}`;
+      const binding = standInBinding([cutOff(text, 4096)]);
+
+      const failure = await failureOf(createAiRunner(binding, {}).run(ASK));
+
+      expect(failure.message).toBe("The model's answer was cut short.");
+      expect(failure.detail).toBe(
+        `${text.length} characters; stopped in "word"; its end repeats every 16 characters`,
+      );
+      expect(failure.detail).not.toContain("round");
+      expect(failure.usage).toMatchObject({ outputTokens: 4096 });
+    });
+  });
+
   it("does not ask again when the model declined", async () => {
     const binding = standInBinding([
       { choices: [{ message: { content: null, refusal: "I cannot help with that." } }] },
@@ -417,5 +482,29 @@ describe("POST /api/v1/ai/check", () => {
     const api = signedIn(env, OWNER, { ai: createAiRunner(standInBinding([]), {}) });
 
     expect((await api.post("/ai/check", { task: "sing" })).status).toBe(400);
+  });
+});
+
+describe("saying where a cut-off answer stopped", () => {
+  const FIELDS = ["readable", "sides", "unsure"];
+
+  it("names the last of our fields it had begun", () => {
+    const text = '{"readable": true, "sides": ["Shortbread, 1 cup';
+    expect(describeCut(text, FIELDS)).toBe(`${text.length} characters; stopped in "sides"`);
+  });
+
+  it("does not take a word of the answer for a field", () => {
+    // The card's own text has something that looks like a field in it.
+    const text = '{"readable": true, "sides": ["Note \\"butter\\": soft"';
+    expect(describeCut(text, FIELDS)).toContain('stopped in "sides"');
+    expect(describeCut(text, FIELDS)).not.toContain("butter");
+  });
+
+  it("says when it ended in white space, or before anything", () => {
+    const text = `{"readable": true,${" ".repeat(60)}`;
+    expect(describeCut(text, FIELDS)).toBe(
+      `${text.length} characters; stopped in "readable"; ends in 60 characters of white space`,
+    );
+    expect(describeCut("", FIELDS)).toBe("0 characters; stopped before any field");
   });
 });

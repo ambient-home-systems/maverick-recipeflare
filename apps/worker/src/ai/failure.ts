@@ -1,4 +1,4 @@
-import type { AiFailureReason } from "@recipeflare/schema";
+import type { AiFailureReason, AiUsage } from "@recipeflare/schema";
 
 /**
  * A model call that gave no answer. `retryable` says whether asking again
@@ -7,6 +7,14 @@ import type { AiFailureReason } from "@recipeflare/schema";
 export class AiFailure extends Error {
   readonly reason: AiFailureReason;
   readonly retryable: boolean;
+  /**
+   * More about an answer that could not be used, for whoever looks into it
+   * afterwards: how long it was and where it stopped. Counts and the names of
+   * our own fields only, never a word of what was asked or answered.
+   */
+  detail?: string;
+  /** What the call read and wrote, when the service said, though its answer was not used. */
+  usage?: AiUsage | null;
 
   constructor(
     reason: AiFailureReason,
