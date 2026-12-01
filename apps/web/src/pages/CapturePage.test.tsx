@@ -2,6 +2,7 @@ import { type Asset, type ImportJob, newId } from "@recipeflare/schema";
 import { importRunning } from "@recipeflare/schema/fixtures";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SignedOutError } from "../api/client";
 import { renderAt } from "../test-utils";
 import { stopText } from "./CapturePage";
 
@@ -188,6 +189,99 @@ describe("sending a sitting of cards", () => {
     const gone = new TypeError("Failed to fetch");
     expect(stopText(0, 1, gone)).toContain("The card is still here.");
     expect(stopText(3, 9, gone)).toMatch(/^3 cards were sent and 9 are still here: /);
+  });
+});
+
+describe("a sign-in session that has run out", () => {
+  /** How the browser reports the redirect to the sign-in page, which `api()` does not follow. */
+  const toSignIn = () => ({ type: "opaqueredirect", status: 0, ok: false }) as unknown as Response;
+  const member = {
+    member: { id: newId(), email: "cook@example.com", displayName: "Cook", role: "owner" },
+  };
+  /** The API with the session gone. `back()` brings it back, as signing in elsewhere does. */
+  function signedOutApi() {
+    let out = true;
+    const asked: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const path = new URL(String(input), "http://localhost").pathname.replace("/api/v1", "");
+        asked.push(path);
+        if (out) {
+          return toSignIn();
+        }
+        return path === "/me" ? Response.json(member) : Response.json({ items: [] });
+      }),
+    );
+    return {
+      asked,
+      back: () => {
+        out = false;
+      },
+    };
+  }
+
+  it("is said when the page opens, before a single card is photographed", async () => {
+    const { asked } = signedOutApi();
+    await renderAt("/add/photos");
+
+    // The page asks the server once, though it has nothing to send yet.
+    await waitFor(() => expect(asked).toContain("/me"));
+    expect(
+      await screen.findByText(
+        "You are signed out, so no card can be sent. Sign in again at the top of the page before you photograph any.",
+      ),
+    ).toBeTruthy();
+    // With no pile to lose, signing in again happens here and comes back here.
+    const link = screen.getByRole("link", { name: "Sign in again" });
+    expect(link.getAttribute("target")).toBeNull();
+    expect(link.getAttribute("href")).toBe("/api/v1/auth/refresh?return=%2Fadd%2Fphotos");
+  });
+
+  it("signs in again in a new tab once there is a pile, so the pile stays", async () => {
+    signedOutApi();
+    await renderAt("/add/photos");
+    shoot(
+      await screen.findByRole("button", { name: "Photograph a card" }),
+      "camera",
+      photo("1-front"),
+    );
+
+    const link = await screen.findByRole("link", { name: "Sign in again, in a new tab" });
+
+    expect(link.getAttribute("target")).toBe("_blank");
+    // The new tab comes back to the list; this page is never left.
+    expect(link.getAttribute("href")).toBe("/api/v1/auth/refresh?return=%2F");
+    expect(screen.getByText(/your cards stay here while you do/)).toBeTruthy();
+    expect(screen.getByRole("list", { name: "Cards" })).toBeTruthy();
+  });
+
+  it("is noticed to be back when the cook returns to the tab, with the pile as it was", async () => {
+    const api = signedOutApi();
+    await renderAt("/add/photos");
+    shoot(
+      await screen.findByRole("button", { name: "Photograph a card" }),
+      "camera",
+      photo("1-front"),
+    );
+    await screen.findByRole("link", { name: "Sign in again, in a new tab" });
+
+    // Signed in again in the other tab, then back to this one.
+    api.back();
+    fireEvent(document, new Event("visibilitychange"));
+
+    await waitFor(() => expect(screen.queryByText(/You have been signed out/)).toBeNull());
+    expect(screen.queryByText(/You are signed out/)).toBeNull();
+    expect(
+      within(screen.getByRole("list", { name: "Cards" })).getAllByRole("listitem"),
+    ).toHaveLength(1);
+  });
+
+  it("tells a stopped Import where to sign in again", () => {
+    const text = stopText(0, 3, new SignedOutError());
+
+    expect(text).toContain("Press Sign in again at the top of the page, which opens a new tab");
+    expect(text).toContain("All 3 cards are still here.");
   });
 });
 

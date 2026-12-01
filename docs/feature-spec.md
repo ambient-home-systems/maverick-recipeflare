@@ -268,6 +268,7 @@ The cook types a line the way it is written on the card. The rule-based parser (
 - A new version of the app is fetched in the background. Refreshing the page, or opening the app again, moves to it: the page loads itself once more, by itself, within a few seconds. It never changes under a page that someone is using. (Decided by the owner, 23 Nov 2026: a refresh must be enough.)
 - The device keeps up to 800 photos, and lets the oldest go first.
 - When the sign-in session has expired the app keeps showing stored recipes and offers "Sign in again". The offer is a band across the top of every page, above the header, and signing in comes back to the page the person was on. The band goes away by itself as soon as a request gets through again.
+- **Work that exists only on the page is not lost to signing in.** While the page holds a pile of photographed cards, or an edit that has not been saved, the band says so and its button reads "Sign in again, in a new tab": the sign-in opens beside the page, and coming back to the page finds the session returned and the work as it was. With nothing to lose, signing in happens on the page itself, as before.
 
 ## 9. Deleting and undoing
 
@@ -331,6 +332,7 @@ Added with the Phase 2 tasks, each as it is built. The [Phase 2 plan](phase-2-pl
   - "Import 12 cards" is at the end of the pile, under a line saying that nothing has been sent yet and that a card can be pressed to retake, swap or remove a photo. Each card becomes its own import.
   - Import sends one card at a time: its photos, made smaller on the device as every photo is, and then the card. While sending, the page says "2 of 12 sent", directly above the button that was pressed, and the pile cannot be changed. A card that has been sent leaves the pile, and the cards still there keep their numbers. If sending stops, the page says there how many went, how many are still here and why, and Import sends the rest; a photo that had already arrived is not sent again. When the last card has gone the page goes to the list.
   - On a computer, which has no camera to open, the two capture buttons are not shown and "Choose photos" is the way in.
+  - The page asks the server who is signed in as it opens, though it has nothing to send yet. Signed out, it says at the top of the pile that no card can be sent, before any is photographed. The app opens from the device whether or not the session is still good, so without this a whole sitting could be photographed and then refused.
   - Leaving with cards in the pile asks first: they are only on the device. Offline, photographing goes on and Import waits.
   - A sitting holds 30 cards.
 - **A card on the list.** A card's import is a row like a link's, with a camera on its tile. Until it has a title it is called by its place in the sitting, "Card 7", the name the pile gave it, and says "Reading the card", then "Writing it up", then "Ready to review". A card that could not be read says nothing could be read from the photo, and to remove it and photograph the card again, sharper and in better light; its number says which paper card that is.

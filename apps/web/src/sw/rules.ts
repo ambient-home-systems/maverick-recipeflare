@@ -17,13 +17,20 @@ export function isPhotoPath(pathname: string): boolean {
   return /^\/api\/v1\/assets\/[0-9a-f-]{36}\/(original|thumb|full)$/.test(pathname);
 }
 
+/** Addresses on this site that are never the app's: the API's, and Cloudflare's own. */
+const NOT_THE_APP = ["/api", "/cdn-cgi"];
+
 /**
- * True when a page load should be answered with the app itself. Anything under
- * `/api/` is the server's: "Sign in again" is a page load of an API address,
- * and it has to reach the sign-in page.
+ * True when a page load should be answered with the app itself.
+ *
+ * Anything under `/api/` is the server's: "Sign in again" is a page load of an
+ * API address, and it has to reach the sign-in page. Anything under `/cdn-cgi/`
+ * is Cloudflare's: signing in ends with a page load of an address there, on
+ * this site, and that page load is what gives the browser its session. Answered
+ * with the app, nobody whose session has run out can ever sign in again.
  */
 export function servesApp(pathname: string): boolean {
-  return pathname !== "/api" && !pathname.startsWith("/api/");
+  return !NOT_THE_APP.some((start) => pathname === start || pathname.startsWith(`${start}/`));
 }
 
 /**

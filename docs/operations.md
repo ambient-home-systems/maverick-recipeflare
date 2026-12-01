@@ -111,6 +111,20 @@ The app has no member list of its own to keep. Whoever the Access policy lets in
 - To stop new people becoming members by themselves, add an environment **variable** named `AUTH_AUTO_ENROLL` with the value `false` to the GitHub environment, and deploy. The first person still becomes the owner. Set it to `true` and deploy to turn it back on.
 - Removing someone from the Access policy stops them signing in. Their recipes stay.
 
+### How long a sign-in lasts
+
+Cloudflare Access decides: 24 hours unless the Access application's **Session Duration** says otherwise. When it runs out, the app still opens from the device and shows a band, "You have been signed out", with "Sign in again". A longer duration means fewer sign-ins on a household's own phones; it is set on each Access application, in Zero Trust.
+
+### A device that cannot sign in again
+
+Before 1 Dec 2026 the app kept on a device got in the way of signing in again: pressing "Sign in again" came straight back to the app, still signed out. A device that still has that copy and whose sign-in has run out cannot fetch the fixed one. Remove the site's stored data on that device once, then open the app and sign in:
+
+- **iPhone or iPad, Safari:** Settings, Apps, Safari, Advanced, Website Data. Find the app's address and delete it.
+- **Android, Chrome:** the padlock or sliders beside the address, Site settings, then delete the data.
+- **A computer:** the site's settings in the browser, then clear its data.
+
+This removes the device's offline copy of the app and of the recipes, which it fetches again by itself. Nothing on the server is touched. A device that is still signed in needs none of this: it takes the fixed copy the next time the app is opened.
+
 If every request answers "Sign-in is not set up on this server", the `ACCESS_TEAM_DOMAIN` or `ACCESS_AUD` secret is missing from that GitHub environment.
 
 ## AI

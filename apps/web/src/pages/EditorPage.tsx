@@ -29,6 +29,7 @@ import {
   useUnits,
 } from "../api/queries";
 import { conflictOf, PhotoNotSentError, type SaveRequest, useSaveRecipe } from "../api/saveRecipe";
+import { holdWork } from "../api/session";
 import { Button } from "../ui/Button";
 import { EmptyState, Notice } from "../ui/Notice";
 import { Page } from "../ui/Page";
@@ -149,6 +150,14 @@ function Editor({
   const [problem, setProblem] = useState<string>();
   // Read at the moment someone tries to leave, so it is a ref: it must never lag a render behind.
   const dirty = useRef(false);
+  const releaseWork = useRef<() => void>(undefined);
+  useEffect(
+    () => () => {
+      releaseWork.current?.();
+      releaseWork.current = undefined;
+    },
+    [],
+  );
   const leavingOnPurpose = useRef(false);
   const lastSave = useRef<Omit<SaveRequest, "target"> | null>(null);
 
@@ -433,6 +442,13 @@ function Editor({
       asking={blocker.status === "blocked"}
       onDirtyChange={(now) => {
         dirty.current = now;
+        // Unsaved changes exist only here: signing in again then opens beside this page.
+        if (now && !releaseWork.current) {
+          releaseWork.current = holdWork();
+        } else if (!now && releaseWork.current) {
+          releaseWork.current();
+          releaseWork.current = undefined;
+        }
       }}
       backLabel={base ? base.title : "All recipes"}
       saving={save.isPending || changeImport.isPending}
