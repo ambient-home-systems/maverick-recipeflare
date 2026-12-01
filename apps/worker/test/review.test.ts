@@ -22,7 +22,12 @@ import { drizzle } from "drizzle-orm/d1";
 import { beforeAll, describe, expect, it } from "vitest";
 import { AI_PROFILES } from "../src/ai";
 import { createAiRunner } from "../src/ai/runner";
-import { loadImportJob, loadImportJobForRun } from "../src/db/importJobs";
+import {
+  createImportJob,
+  failImportJob,
+  loadImportJob,
+  loadImportJobForRun,
+} from "../src/db/importJobs";
 import { importJobs, members } from "../src/db/schema";
 import { IMPORT_HANDLERS } from "../src/imports/handlers";
 import { type ImportMessage, type ImportTools, runImportJob } from "../src/imports/runner";
@@ -385,6 +390,114 @@ describe("POST /api/v1/imports/compare", () => {
     expect(await loadImportJob(db, sent[0]?.jobId ?? "")).toMatchObject({
       status: "failed",
       error: { code: "nothing_to_compare" },
+    });
+  });
+});
+
+describe("POST /api/v1/imports/{id}/by-hand", () => {
+  /** Pasted text the stand-in makes no recipe of: a failed import. */
+  async function failedText() {
+    const response = await owner.post("/imports", { kind: "text", text: TEXT });
+    const job = ImportJob.parse(await response.json());
+    sent.length = 0;
+    await runImportJob(
+      job.id,
+      IMPORT_HANDLERS,
+      toolsWith([chatAnswer(built({ recipe: false }))]).tools,
+      null,
+    );
+    expect((await loadImportJob(db, job.id))?.status).toBe("failed");
+    return job.id;
+  }
+
+  it("hands a failed import to review with nothing read, beside what was sent", async () => {
+    await startAgain();
+    const id = await failedText();
+
+    const response = await owner.post(`/imports/${id}/by-hand`, {});
+
+    expect(response.status).toBe(200);
+    const job = ImportJob.parse(await response.json());
+    expect(job).toMatchObject({ status: "needs_review", error: null });
+    expect(job.result).toMatchObject({ readBy: "hand", sourceText: TEXT, issues: [] });
+    // An empty draft: no title, no lines, no steps.
+    expect(job.result?.draft).toMatchObject({
+      title: "",
+      ingredientSections: [],
+      stepSections: [],
+    });
+    // No model is asked again, and nothing is queued.
+    expect(sent).toEqual([]);
+    // It is on the cook's list, waiting.
+    const open = ImportListResponse.parse(await (await owner.get("/imports")).json());
+    expect(open.items.map((item) => item.id)).toEqual([id]);
+  });
+
+  it("is refused for an import that has not failed, for a link, and for one that is not there", async () => {
+    await startAgain();
+    const waiting = await inReview();
+    const link = await createImportJob(
+      db,
+      { kind: "url", sourceUrl: "https://kitchen.example.com/stew", input: {} },
+      fixtureMember.id,
+    );
+    await failImportJob(db, link.id, { code: "no_recipe", message: "No recipe there." });
+
+    expect((await owner.post(`/imports/${waiting.id}/by-hand`, {})).status).toBe(404);
+    // A link has nothing of its own to type from.
+    expect((await owner.post(`/imports/${link.id}/by-hand`, {})).status).toBe(404);
+    expect((await owner.post(`/imports/${crypto.randomUUID()}/by-hand`, {})).status).toBe(404);
+    expect((await loadImportJob(db, link.id))?.status).toBe("failed");
+  });
+
+  it("keeps no record of a review, and the report says it was typed in by hand", async () => {
+    await startAgain();
+    const id = await failedText();
+    await owner.post(`/imports/${id}/by-hand`, {});
+
+    const response = await owner.post("/recipes", {
+      title: "Hand Typed Biscuits",
+      ingredientSections: [
+        { title: null, items: [{ id: crypto.randomUUID(), originalText: "1 cup oats" }] },
+      ],
+      importJobId: id,
+    });
+
+    expect(response.status).toBe(201);
+    expect(await loadImportJob(db, id)).toMatchObject({ status: "completed" });
+    // There was no draft for the saved recipe to be far from.
+    expect(await recordOf(id)).toBeNull();
+    const { cards } = await report();
+    expect(cards).toMatchObject([
+      { id, title: "Hand Typed Biscuits", byHand: true, review: null, comparisons: [] },
+    ]);
+  });
+
+  it("can still be run again under another profile, which may read what this one could not", async () => {
+    await startAgain();
+    const id = await failedText();
+    await owner.post(`/imports/${id}/by-hand`, {});
+    await owner.post("/recipes", {
+      title: "Reread Biscuits",
+      ingredientSections: [
+        { title: null, items: [{ id: crypto.randomUUID(), originalText: "1 cup oats" }] },
+      ],
+      importJobId: id,
+    });
+
+    const response = await owner.post("/imports/compare", { profile: "gemma" });
+
+    expect(CompareResponse.parse(await response.json())).toEqual({ started: 1, waiting: 0 });
+    await runImportJob(
+      sent[0]?.jobId ?? "",
+      IMPORT_HANDLERS,
+      toolsWith([chatAnswer(built())]).tools,
+      null,
+    );
+    // Measured against what the cook typed: one line the same, two the cook did not type.
+    expect(await recordOf(sent[0]?.jobId ?? "")).toMatchObject({
+      profile: "gemma",
+      ingredients: { same: 1, removed: 2 },
     });
   });
 });

@@ -1,10 +1,19 @@
-import { type Asset, type ImportJob, newId, type Recipe, slugify } from "@recipeflare/schema";
+import {
+  type Asset,
+  type ImportJob,
+  newId,
+  type Recipe,
+  RecipeDraft,
+  slugify,
+} from "@recipeflare/schema";
 import {
   fixtureCardImports,
   fixtureFoods,
   fixtureOrganizers,
   fixtureRecipes,
   fixtureUnits,
+  importByHand,
+  importFailed,
   importForeign,
   importNeedsReview,
   importPastedText,
@@ -111,6 +120,21 @@ function fakeApi(
       const waiting: ImportJob = { ...job, status: "queued", stage: "translate", result: null };
       jobs.set(job.id, waiting);
       return Response.json(waiting, { status: 202 });
+    }
+    if (method === "POST" && path.endsWith("/by-hand")) {
+      const job = jobs.get(path.replace("/imports/", "").replace("/by-hand", ""));
+      if (job?.status !== "failed" || job.kind === "url") {
+        return refusal(404, "not_found");
+      }
+      // Handed over to be typed in: in review, with nothing read.
+      const handed: ImportJob = {
+        ...job,
+        status: "needs_review",
+        error: null,
+        result: { draft: RecipeDraft.parse({}), issues: [], sourceText: null, readBy: "hand" },
+      };
+      jobs.set(job.id, handed);
+      return Response.json(handed);
     }
     if (method === "DELETE" && path.startsWith("/imports/")) {
       if (options.refuseDiscard) {
@@ -527,6 +551,104 @@ describe("reviewing a photographed card", () => {
 
     expect(screen.getByRole("button", { name: "Save recipe" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Save and next card" })).toBeNull();
+  });
+});
+
+describe("a card that could not be read", () => {
+  /** A photographed card the reader could make nothing of. */
+  const unread: ImportJob = {
+    ...importByHand,
+    status: "failed",
+    result: null,
+    error: { code: "unreadable", message: "Nothing could be read from the photo." },
+  };
+  const side = (id: string, position: number): Asset => ({
+    id,
+    role: "original",
+    position,
+    contentType: "image/jpeg",
+    sizeBytes: 400_000,
+    width: 2000,
+    height: 1500,
+    hasVariants: true,
+    originalFilename: null,
+    createdAt: "2026-11-23T10:05:00.000Z",
+  });
+  const SIDES = [
+    side("00000000-0000-7000-8000-0600000000a5", 0),
+    side("00000000-0000-7000-8000-0600000000a6", 1),
+  ];
+
+  it("can be typed in from its photos, as well as tried again or removed", async () => {
+    const api = fakeApi({ jobs: [unread], assets: SIDES });
+    const { router } = await renderAt("/");
+
+    const row = within(await screen.findByRole("list", { name: "Imports" }));
+    expect(row.getByText(/Type it in from the photo, or remove this/)).toBeTruthy();
+    expect(row.getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(row.getByRole("button", { name: "Remove" })).toBeTruthy();
+    fireEvent.click(row.getByRole("button", { name: "Type it in" }));
+
+    // It is handed over, and the page goes to it.
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(`/imports/${unread.id}/review`),
+    );
+    expect(api.sent("POST", `/imports/${unread.id}/by-hand`)).toHaveLength(1);
+  });
+
+  it("opens with nothing read, its photos beside an empty recipe, and nothing listed to check", async () => {
+    fakeApi({ jobs: [importByHand], assets: SIDES });
+    await renderAt(`/imports/${importByHand.id}/review`);
+    const title = await reviewOpen();
+
+    expect(title.value).toBe("");
+    expect(screen.getByText(/Nothing was read from/).textContent).toContain("a photo of card 5");
+    expect(screen.queryByText(/Written up by AI/)).toBeNull();
+    // An empty recipe's gaps are not findings.
+    expect(screen.queryByRole("heading", { name: /things? to check/ })).toBeNull();
+    const original = screen.getByRole("complementary", { name: "Original" });
+    expect(
+      within(original).getByText(
+        "The card as photographed, front first. Type the recipe in from it.",
+      ),
+    ).toBeTruthy();
+    expect(within(original).getAllByRole("button")).toHaveLength(2);
+  });
+
+  it("is saved as a recipe with its photos as the original card", async () => {
+    const api = fakeApi({ jobs: [importByHand], assets: SIDES });
+    const { router } = await renderAt(`/imports/${importByHand.id}/review`);
+    const title = await reviewOpen();
+
+    fireEvent.change(title, { target: { value: "Aunt's Ginger Snaps" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save recipe" }));
+
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe("/recipes/aunt-s-ginger-snaps"),
+    );
+    expect(api.sent("POST", "/recipes")[0]?.body).toMatchObject({
+      title: "Aunt's Ginger Snaps",
+      importJobId: importByHand.id,
+      assets: SIDES.map(({ id }) => ({ id, role: "original" })),
+    });
+  });
+
+  it("says so on the list while it waits to be typed in", async () => {
+    fakeApi({ jobs: [importByHand] });
+    await renderAt("/");
+
+    const row = within(await screen.findByRole("list", { name: "Imports" }));
+    expect(row.getByText("Ready to type in")).toBeTruthy();
+    expect(row.getByRole("button", { name: "Type it in" })).toBeTruthy();
+  });
+
+  it("is not offered for a link, which has nothing of its own to type from", async () => {
+    fakeApi({ jobs: [importFailed] });
+    await renderAt("/");
+
+    const row = within(await screen.findByRole("list", { name: "Imports" }));
+    expect(row.getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(row.queryByRole("button", { name: "Type it in" })).toBeNull();
   });
 });
 

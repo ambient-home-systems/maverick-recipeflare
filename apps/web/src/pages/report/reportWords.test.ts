@@ -41,6 +41,7 @@ const card = (changes: Partial<ReportCard> = {}): ReportCard => ({
   kind: "photo",
   title: "A Card",
   slug: "a-card",
+  byHand: false,
   savedAt: "2026-11-24T09:00:00.000Z",
   comparisons: [],
   ...changes,
@@ -124,14 +125,65 @@ describe("the report added up", () => {
   it("adds up the cook's own reviews first, then each profile by name", () => {
     expect(summarise(cards)).toEqual([
       // Two measured: 4 + 1 changes. Neither is minor fixes: one has four, one an unflagged amount.
-      { profile: null, cards: 2, changes: 5, minor: 0, unflagged: 1, milliseconds: 10_000 },
-      { profile: "gemma", cards: 1, changes: 2, minor: 1, unflagged: 0, milliseconds: 30_000 },
-      { profile: "qwen", cards: 1, changes: 0, minor: 1, unflagged: 0, milliseconds: 60_000 },
+      {
+        profile: null,
+        cards: 2,
+        unread: 0,
+        changes: 5,
+        minor: 0,
+        unflagged: 1,
+        milliseconds: 10_000,
+      },
+      {
+        profile: "gemma",
+        cards: 1,
+        unread: 0,
+        changes: 2,
+        minor: 1,
+        unflagged: 0,
+        milliseconds: 30_000,
+      },
+      {
+        profile: "qwen",
+        cards: 1,
+        unread: 0,
+        changes: 0,
+        minor: 1,
+        unflagged: 0,
+        milliseconds: 60_000,
+      },
     ]);
   });
 
   it("leaves out a name with nothing measured yet", () => {
     expect(summarise([card({ review: null })])).toEqual([]);
+  });
+
+  it("counts what could not be read: typed in by hand, or a run that failed", () => {
+    const unread = [
+      // Nothing was read from it, so it was typed in; standard failed on it again, gemma read it.
+      card({
+        review: null,
+        byHand: true,
+        comparisons: [
+          run("standard", {
+            status: "failed",
+            review: null,
+            error: { code: "unreadable", message: "Nothing could be read from the photo." },
+          }),
+          run("gemma", { review: review({ ingredients: count({ changed: 1 }) }) }),
+        ],
+      }),
+    ];
+
+    const [own, gemma, standard] = summarise(unread);
+
+    // Nothing measured for the cook or for standard, and both are still said.
+    expect(own).toMatchObject({ profile: null, cards: 0, unread: 1 });
+    expect(own && sumWords(own)).toBe("1 could not be read and was typed in by hand.");
+    expect(standard).toMatchObject({ profile: "standard", cards: 0, unread: 1 });
+    expect(standard && sumWords(standard)).toBe("1 could not be read.");
+    expect(gemma && sumWords(gemma)).toBe("1 import. 1 change. 1 of 1 within minor fixes.");
   });
 
   it("says a sum in a sentence", () => {

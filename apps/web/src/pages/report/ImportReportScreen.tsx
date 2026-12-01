@@ -109,6 +109,11 @@ function CardRow({ card }: { card: ReportCard }) {
             }
             run={card}
           />
+        ) : card.byHand ? (
+          <p className="text-sm">
+            <span className="font-semibold">Typed in by hand.</span> Nothing could be read from it
+            {card.profile ? ` with the ${card.profile} models` : ""}.
+          </p>
         ) : (
           <p className="text-sm">Saved before changes were recorded.</p>
         )}

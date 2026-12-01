@@ -459,7 +459,12 @@ function reviewOfSave(
 ): string | null {
   try {
     const stored: unknown = job.result === null ? null : JSON.parse(job.result);
-    const draft = RecipeDraft.safeParse((stored as { draft?: unknown } | null)?.draft);
+    const kept = stored as { draft?: unknown; readBy?: unknown } | null;
+    // Typed in by hand after the import failed: there was no draft to be far from.
+    if (kept?.readBy === "hand") {
+      return null;
+    }
+    const draft = RecipeDraft.safeParse(kept?.draft);
     if (!draft.success) {
       return null;
     }

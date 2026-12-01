@@ -9,7 +9,7 @@ import {
   type ImportRun,
   newId,
   type ReadBy,
-  type RecipeDraft,
+  RecipeDraft,
   type ReportCard,
 } from "@recipeflare/schema";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
@@ -422,7 +422,8 @@ const REPORTED = 100;
 /**
  * Starts comparisons under `profile`: for each saved import a model wrote up,
  * from a photographed card or pasted text, that has none under that profile
- * yet, a queued job with the same input. One that failed is put back in line
+ * yet, a queued job with the same input. One the cook typed in because it
+ * could not be read is started too: another profile may read it. One that failed is put back in line
  * where it stopped. A link is never run again: its site would be asked twice.
  *
  * Answers with the jobs to send to the queue, and how many cards were left over.
@@ -456,7 +457,7 @@ export async function startComparisons(
       `SELECT j.id, j.kind, j.input FROM import_jobs j
        WHERE j.status = 'completed' AND j.recipe_id IS NOT NULL
          AND j.kind IN ('photo', 'text')
-         AND json_extract(j.result, '$.readBy') = 'ai'
+         AND json_extract(j.result, '$.readBy') IN ('ai', 'hand')
          AND NOT EXISTS (
            SELECT 1 FROM import_jobs c
            WHERE json_extract(c.input, '$.compare.of') = j.id
@@ -516,6 +517,7 @@ type ReportRow = {
   recipe_title: string | null;
   draft_title: string | null;
   draft_profile: string | null;
+  read_by: string | null;
   ms: number;
 };
 
@@ -542,6 +544,7 @@ export async function importReport(db: D1Database): Promise<ReportCard[]> {
        r.slug AS recipe_slug, r.title AS recipe_title,
        json_extract(j.result, '$.draft.title') AS draft_title,
        json_extract(j.work, '$.calls[0].profile') AS draft_profile,
+       json_extract(j.result, '$.readBy') AS read_by,
        (SELECT COALESCE(SUM(json_extract(value, '$.milliseconds')), 0)
           FROM json_each(j.work, '$.calls')) AS ms`;
   const [saved, compared] = await db.batch<ReportRow>([
@@ -571,6 +574,7 @@ export async function importReport(db: D1Database): Promise<ReportCard[]> {
       ...(row.kind === "photo" && typeof input.card === "number" ? { card: input.card } : {}),
       title: row.recipe_title ?? row.draft_title ?? "",
       slug: row.recipe_slug,
+      byHand: row.read_by === "hand",
       savedAt: row.updated_at,
       comparisons: runs.get(row.id) ?? [],
     };
@@ -612,6 +616,42 @@ export async function requeueImportJob(db: D1Database, id: string): Promise<Impo
       result: null,
       updatedAt: now(),
       finishedAt: null,
+    })
+    .where(and(eq(importJobs.id, id), eq(importJobs.status, "failed")))
+    .returning();
+  return rows[0] ? toJob(rows[0]) : null;
+}
+
+/**
+ * Hands a failed import to a person to type in: it goes to review with an
+ * empty draft, beside what was sent, a card's photos or the pasted text. No
+ * model is asked again and nothing is queued. Its record of the calls it made
+ * stays. Null unless it is a failed import of a photographed card or of text:
+ * a link has nothing of its own to type from.
+ */
+export async function typeByHand(db: D1Database, id: string): Promise<ImportJob | null> {
+  const orm = drizzle(db);
+  const row = await orm.select().from(importJobs).where(eq(importJobs.id, id)).get();
+  if (row?.status !== "failed" || (row.kind !== "photo" && row.kind !== "text")) {
+    return null;
+  }
+  const input = JSON.parse(row.input) as JobInput;
+  const result = {
+    draft: RecipeDraft.parse({}),
+    issues: [],
+    sourceText: row.kind === "text" ? (input.text ?? null) : null,
+    readBy: "hand" satisfies ReadBy,
+  };
+  const at = now();
+  const rows = await orm
+    .update(importJobs)
+    .set({
+      status: "needs_review",
+      result: JSON.stringify(result),
+      errorCode: null,
+      errorMessage: null,
+      updatedAt: at,
+      finishedAt: at,
     })
     .where(and(eq(importJobs.id, id), eq(importJobs.status, "failed")))
     .returning();

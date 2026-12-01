@@ -553,7 +553,7 @@ A panel over the page for one short job, such as choosing filters. It is a nativ
 An import, listed above the recipes until a person has dealt with it.
 - **Style:** rows on `surface-sunk`, so they read as a tray apart from the recipes. A 3rem tile in plain stock with an icon for where it came from (a link, a clipboard for pasted text, a camera for a photographed card): an import is not a recipe yet and takes no category colour.
 - **Text:** the title the source gave, or the site's name, "Pasted text" or "Photographed card" until there is one; then a status in 600. "Reading the page…", "Reading the card…" and "Writing it up…" have a small turning mark that stops under reduced motion. "Ready to review" is followed by the site, on its own line on a phone. A failure leads with a warning icon and "Could not import." in 600, then what happened and what to try at 400.
-- **Actions:** "Review" is a primary button at the right of the row. A failed import has "Try again" and "Remove", both quiet, on a line below its text.
+- **Actions:** "Review" is a primary button at the right of the row. A failed import has "Try again" and "Remove", both quiet, on a line below its text. A failed card, and failed pasted text, has "Type it in" between them, quiet with a pencil: it opens review with nothing read and the photos or the text beside an empty recipe. One handed over that way says "Ready to type in", and its primary button reads "Type it in".
 - Imports are hidden while the list is searched or filtered, and when offline.
 
 ### Card pile (photographing cards)

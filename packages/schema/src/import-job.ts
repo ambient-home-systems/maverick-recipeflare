@@ -25,8 +25,12 @@ export const ImportJobStatus = z.enum([
 ]);
 export type ImportJobStatus = z.infer<typeof ImportJobStatus>;
 
-/** How a draft was read: from what a page states in structured data, or by a model. */
-export const ReadBy = z.enum(["structured-data", "ai"]);
+/**
+ * How a draft was read: from what a page states in structured data, or by a
+ * model. `hand` is a draft nobody read: the import failed, and the cook chose
+ * to type the recipe in from what was sent, a card's photos or pasted text.
+ */
+export const ReadBy = z.enum(["structured-data", "ai", "hand"]);
 export type ReadBy = z.infer<typeof ReadBy>;
 
 /** What an importer hands to the review screen. */

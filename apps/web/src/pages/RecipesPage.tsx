@@ -138,6 +138,15 @@ export function RecipesPage() {
       imports={imports.data ?? []}
       onReviewImport={(job) => void navigate({ to: "/imports/$id/review", params: { id: job.id } })}
       onRetryImport={(job) => changeImport.mutate({ id: job.id, action: "retry" })}
+      // The import leaves "failed" for review, with nothing read and what was sent beside it.
+      onTypeInImport={(job) =>
+        changeImport.mutate(
+          { id: job.id, action: "by-hand" },
+          {
+            onSuccess: () => void navigate({ to: "/imports/$id/review", params: { id: job.id } }),
+          },
+        )
+      }
       onRemoveImport={(job) => changeImport.mutate({ id: job.id, action: "remove" })}
       links={{ newRecipe: "/recipes/new", importLink: "/add" }}
       recipeLink={(recipe) => ({ to: "/recipes/$slug", params: { slug: recipe.slug } })}

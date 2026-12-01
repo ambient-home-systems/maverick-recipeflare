@@ -259,6 +259,31 @@ describe("reading a photographed card", () => {
     expect((await loadImportJob(db, job.id))?.status).toBe("completed");
   });
 
+  it("lets a card nothing could be read from be typed in, with its photos still beside it", async () => {
+    const { job, photos } = await card(pngMarked(31), pngMarked(32));
+    const { tools } = toolsWith([chatAnswer(read({ readable: false, sides: [] }))]);
+    await runImportJob(job.id, IMPORT_HANDLERS, tools, null);
+    expect((await loadImportJob(db, job.id))?.error?.code).toBe("unreadable");
+
+    const handed = await api.post(`/imports/${job.id}/by-hand`, {});
+
+    expect(handed.status).toBe(200);
+    const after = await detail(job.id);
+    expect(after).toMatchObject({ status: "needs_review", error: null });
+    expect(after.result).toMatchObject({ readBy: "hand", sourceText: null });
+    // The photos are what the cook types from, front first.
+    expect(after.assets.map((side) => side.id)).toEqual(photos);
+
+    // Saved, they are the recipe's original card, as a card a model read would be.
+    const saved = await api.post("/recipes", {
+      title: "Typed From A Card",
+      importJobId: job.id,
+      assets: photos.map((id) => ({ id, role: "original" })),
+    });
+    expect(saved.status).toBe(201);
+    expect(Recipe.parse(await saved.json()).assets.map((asset) => asset.id)).toEqual(photos);
+  });
+
   it("fails with unreadable when nothing is written on the card", async () => {
     const { job } = await card(pngMarked(15));
     const { binding, tools } = toolsWith([chatAnswer(read({ readable: false, sides: [] }))]);

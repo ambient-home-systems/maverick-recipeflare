@@ -100,6 +100,23 @@ describe("the import report", () => {
     ).toBeTruthy();
   });
 
+  it("says which import was typed in by hand, and how other profiles did on it", async () => {
+    fakeApi(plain);
+    await renderAt("/manage/import-report");
+
+    const chicken = await row("Roast Chicken with Lemon and Thyme");
+
+    expect(chicken.getByText("Typed in by hand.")).toBeTruthy();
+    expect(
+      chicken.getByText(/Nothing could be read from it with the standard models/),
+    ).toBeTruthy();
+    // Run again, the same models fail on it again and another set reads it.
+    expect(
+      chicken.getByText("Could not be compared. Nothing could be read from the photo."),
+    ).toBeTruthy();
+    expect(chicken.getByText("Run again with gemma: 2 changes.")).toBeTruthy();
+  });
+
   it("adds the report up: the cook's reviews, then each profile", async () => {
     fakeApi(plain);
     await renderAt("/manage/import-report");
@@ -109,9 +126,12 @@ describe("the import report", () => {
       "As you saved them",
       "Run again with gemma",
       "Run again with qwen",
+      "Run again with standard",
     ]);
-    // Four imports have a record: 1 + 0 + 5 + 0 changes.
-    expect(sums.getByText(/^4 imports\. 6 changes, 1\.5 each\./)).toBeTruthy();
+    // Four imports have a record: 1 + 0 + 5 + 0 changes. One more was typed in by hand.
+    expect(sums.getByText(/^4 imports\. 6 changes, 1\.5 each\./).textContent).toContain(
+      "1 could not be read and was typed in by hand.",
+    );
   });
 
   it("offers nothing to compare with unless the report names profiles", async () => {

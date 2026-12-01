@@ -282,10 +282,11 @@ export function useStartImport() {
 export function useChangeImport() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (change: { id: string; action: "retry" | "translate" | "remove" }) =>
+    mutationFn: (change: { id: string; action: "retry" | "translate" | "by-hand" | "remove" }) =>
       change.action === "remove"
         ? api(`/imports/${change.id}`, { method: "DELETE" })
-        : // Trying a failed import again, or sending a draft in review back to be translated.
+        : // Trying a failed import again, sending a draft in review back to be
+          // translated, or handing a failed one over to be typed in by hand.
           api(`/imports/${change.id}/${change.action}`, { method: "POST", schema: ImportJob }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["imports"] }),
   });

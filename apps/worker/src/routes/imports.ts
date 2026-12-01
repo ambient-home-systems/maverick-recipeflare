@@ -29,6 +29,7 @@ import {
   requeueForTranslation,
   requeueImportJob,
   startComparisons,
+  typeByHand,
 } from "../db/importJobs";
 import { errorBody, invalid, jsonBody, notFound } from "../http";
 import type { ImportMessage } from "../imports/runner";
@@ -162,6 +163,13 @@ export const importRoutes = new Hono<AppEnv>()
     const job = id ? await requeueImportJob(c.env.DB, id) : null;
     // Only a failed import can be tried again.
     return job ? c.json(await enqueue(c, job), 202) : notFound(c);
+  })
+  // A card that could not be read, or text no recipe was made of, typed in from what was sent.
+  .post("/:id/by-hand", async (c) => {
+    const id = idParam(c);
+    const job = id ? await typeByHand(c.env.DB, id) : null;
+    // Only a failed import of a photographed card or of pasted text.
+    return job ? c.json(job) : notFound(c);
   })
   // Asked for in review, of a draft that is not in English. One that is, is not sent.
   .post("/:id/translate", async (c) => {
