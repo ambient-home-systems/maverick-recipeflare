@@ -142,6 +142,13 @@ const screens: { name: string; open: (page: Page) => Promise<void> }[] = [
     },
   },
   {
+    name: "typing in a card that could not be read",
+    open: async (page) => {
+      await page.goto("/mock/review?scene=hand");
+      await expect(page.getByText(/Nothing was read from/)).toBeVisible();
+    },
+  },
+  {
     name: "the editor, with a line the rules could not read",
     open: async (page) => {
       await page.goto("/recipes/new");

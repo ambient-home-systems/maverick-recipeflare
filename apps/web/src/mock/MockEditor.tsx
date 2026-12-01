@@ -14,6 +14,7 @@ import {
   fixtureFoods,
   fixtureOrganizers,
   fixtureUnits,
+  importByHand,
   importForeign,
   importNeedsReview,
   importPastedText,
@@ -309,7 +310,9 @@ export function MockReview() {
   const foreign = scene === "foreign";
   const fromText = scene === "pasted" || foreign;
   const pasted = foreign ? importForeign : importPastedText;
-  const draft = (fromText ? pasted : importNeedsReview).result?.draft;
+  // A card nothing could be read from: an empty recipe beside its photos.
+  const byHand = scene === "hand";
+  const draft = (byHand ? importByHand : fromText ? pasted : importNeedsReview).result?.draft;
 
   const prepared = useMemo(() => {
     if (!draft) {
@@ -319,6 +322,9 @@ export function MockReview() {
     if (fromText) {
       // A model wrote this one, so the organizers it suggests are offered, not chosen.
       return prepareReview(draft, lists, ingredientParser(lists), [], true);
+    }
+    if (byHand) {
+      return prepareReview(draft, lists, ingredientParser(lists), []);
     }
     // The page's main picture arrives as the cover, and can be removed like any other.
     const cover: Asset = {
@@ -334,21 +340,28 @@ export function MockReview() {
       createdAt: FIXTURE_TIME,
     };
     return prepareReview(draft, lists, ingredientParser(lists), [cover]);
-  }, [draft, fromText]);
+  }, [draft, fromText, byHand]);
 
   if (!prepared) {
     return null;
   }
   const leave = () => navigate({ to: "/mock/list", search: {} });
-  const fromCard = scene === "card";
+  const fromCard = scene === "card" || byHand;
 
   const review: Review = {
-    from: fromCard ? "a photo of a card" : fromText ? "pasted text" : "recipes.example.com",
+    from: byHand
+      ? "a photo of card 5"
+      : fromCard
+        ? "a photo of a card"
+        : fromText
+          ? "pasted text"
+          : "recipes.example.com",
+    byHand,
     sourceUrl: fromCard || fromText ? undefined : (importNeedsReview.sourceUrl ?? undefined),
     byAi: fromText,
-    attention: prepared.attention,
-    flaggedRows: prepared.flaggedRows,
-    flaggedParts: prepared.flaggedParts,
+    attention: byHand ? [] : prepared.attention,
+    flaggedRows: byHand ? [] : prepared.flaggedRows,
+    flaggedParts: byHand ? [] : prepared.flaggedParts,
     suggestions: prepared.suggestions,
     offered: prepared.offered,
     // Nothing is sent from the mock: asking for a translation only leads back to the list.
@@ -368,7 +381,9 @@ export function MockReview() {
     original: fromCard
       ? {
           title: "Original",
-          caption: "The card as photographed. Check each line against the handwriting.",
+          caption: byHand
+            ? "The card as photographed, front first. Type the recipe in from it."
+            : "The card as photographed. Check each line against the handwriting.",
           photos: [
             { id: "front", url: cardFront, alt: "The front of the card" },
             { id: "back", url: cardBack, alt: "The back of the card" },

@@ -182,6 +182,8 @@ export const ReportCard = ImportRun.extend({
   title: z.string(),
   /** The recipe it was saved as. Null when that recipe has since been deleted. */
   slug: Slug.nullable(),
+  /** True when the import could not be read and the cook typed the recipe in. It has no review. */
+  byHand: z.boolean().default(false),
   savedAt: Timestamp,
   comparisons: z.array(ImportRun),
 });

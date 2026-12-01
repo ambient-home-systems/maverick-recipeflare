@@ -295,6 +295,8 @@ function Editor({
     );
   };
 
+  // An import that failed and is typed in by hand: nothing was read, so there is nothing to check.
+  const byHand = importing?.result?.readBy === "hand";
   const pagePicture = importing?.assets.find((asset) => asset.role === "cover");
   const sourceText = importing?.result?.sourceText ?? null;
   const pasted = importing?.kind === "text";
@@ -309,10 +311,12 @@ function Editor({
           from: importHost(importing),
           sourceUrl: importing.sourceUrl ?? undefined,
           byAi: importing.result?.readBy === "ai",
+          byHand,
           saveLabel: nextCard ? "Save and next card" : undefined,
-          attention: prepared.attention,
-          flaggedRows: prepared.flaggedRows,
-          flaggedParts: prepared.flaggedParts,
+          // An empty recipe's gaps are not findings; the editor says what a save still needs.
+          attention: byHand ? [] : prepared.attention,
+          flaggedRows: byHand ? [] : prepared.flaggedRows,
+          flaggedParts: byHand ? [] : prepared.flaggedParts,
           suggestions: prepared.suggestions,
           offered: prepared.offered,
           onTranslate: foreign ? translate : undefined,
@@ -331,8 +335,11 @@ function Editor({
             cardSides.length > 0
               ? {
                   title: "Original",
-                  caption:
-                    cardSides.length === 1
+                  caption: byHand
+                    ? cardSides.length === 1
+                      ? "The card as photographed. Type the recipe in from it."
+                      : "The card as photographed, front first. Type the recipe in from it."
+                    : cardSides.length === 1
                       ? "The card as photographed. Check each line against it."
                       : "The card as photographed, front first. Check each line against it.",
                   photos: cardSides.map((side, index) => ({

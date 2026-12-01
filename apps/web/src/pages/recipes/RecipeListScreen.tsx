@@ -62,6 +62,8 @@ type RecipeListScreenProps = {
   thumbnailFor?: (recipe: RecipeSummary) => string | undefined;
   onReviewImport?: (job: ImportJob) => void;
   onRetryImport?: (job: ImportJob) => void;
+  /** Opens a failed import to be typed in by hand from what was sent. */
+  onTypeInImport?: (job: ImportJob) => void;
   onRemoveImport?: (job: ImportJob) => void;
 };
 
@@ -184,6 +186,7 @@ export function RecipeListScreen({
   thumbnailFor,
   onReviewImport,
   onRetryImport,
+  onTypeInImport,
   onRemoveImport,
 }: RecipeListScreenProps) {
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -310,6 +313,7 @@ export function RecipeListScreen({
                 job={job}
                 onReview={onReviewImport}
                 onRetry={onRetryImport}
+                onTypeIn={onTypeInImport}
                 onRemove={onRemoveImport}
               />
             ))}

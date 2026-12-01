@@ -80,7 +80,7 @@ export function validateMockEditorSearch(raw: Record<string, unknown>): {
   return scene === "editing" ? {} : { scene };
 }
 
-export const REVIEW_SCENES = ["link", "duplicate", "pasted", "foreign", "card"] as const;
+export const REVIEW_SCENES = ["link", "duplicate", "pasted", "foreign", "card", "hand"] as const;
 export type ReviewScene = (typeof REVIEW_SCENES)[number];
 export const REVIEW_SCENE_LABELS: Record<ReviewScene, string> = {
   link: "From a link",
@@ -88,6 +88,7 @@ export const REVIEW_SCENE_LABELS: Record<ReviewScene, string> = {
   pasted: "From pasted text",
   foreign: "In another language",
   card: "From a card (Phase 2)",
+  hand: "A card typed in by hand",
 };
 
 export function validateMockReviewSearch(raw: Record<string, unknown>): {

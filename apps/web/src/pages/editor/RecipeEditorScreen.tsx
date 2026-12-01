@@ -55,6 +55,12 @@ export type Review = {
   /** True when an AI model wrote the draft, not the source's own structured data. The screen says so. */
   byAi?: boolean;
   /**
+   * True when nothing was read at all: the import failed, and the recipe is
+   * typed in from what was sent, shown as the original. The screen says so,
+   * and does not list an empty recipe's gaps as things to check.
+   */
+  byHand?: boolean;
+  /**
    * What Save says when saving leads on to the next import waiting for review,
    * so that a sitting of cards is not a trip to the list for each: "Save and
    * next card". Left out, Save says "Save recipe".
@@ -710,12 +716,20 @@ export function RecipeEditorScreen({
 
         {review ? (
           <div className="border-b border-rule px-4 py-4">
-            <p className="[overflow-wrap:anywhere]">
-              {review.byAi ? "Written up by AI from " : "Read from "}
-              <span className="font-semibold">{review.from}</span>.
-              {review.byAi ? " Check it against the original: it can misread." : ""} Nothing is
-              saved until you press Save recipe.
-            </p>
+            {review.byHand ? (
+              <p className="[overflow-wrap:anywhere]">
+                Nothing was read from <span className="font-semibold">{review.from}</span>. Type the
+                recipe in from the original; it stays with the recipe. Nothing is saved until you
+                press Save recipe.
+              </p>
+            ) : (
+              <p className="[overflow-wrap:anywhere]">
+                {review.byAi ? "Written up by AI from " : "Read from "}
+                <span className="font-semibold">{review.from}</span>.
+                {review.byAi ? " Check it against the original: it can misread." : ""} Nothing is
+                saved until you press Save recipe.
+              </p>
+            )}
             {review.sourceUrl ? (
               <a
                 href={review.sourceUrl}

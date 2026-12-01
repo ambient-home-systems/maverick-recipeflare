@@ -4,6 +4,7 @@ import {
   ClipboardPaste,
   Link2,
   LoaderCircle,
+  PencilLine,
   RotateCw,
   Trash2,
   TriangleAlert,
@@ -19,7 +20,7 @@ const FAILURES: Record<string, string> = {
     "Nothing could be read from that page. If it shows a recipe, copy its text and use Paste text on the Add page.",
   too_thin: "There was not enough there to make a recipe from.",
   unreadable:
-    "Nothing could be read from the photo. Remove this, and photograph the card again, sharper and in better light.",
+    "Nothing could be read from the photo. Type it in from the photo, or remove this and photograph the card again, sharper and in better light.",
   not_queued: "The import could not be started. Try again.",
   ai_limit: "Today's allowance for importing with AI is used up. Try again tomorrow.",
   ai_unavailable: "The AI that reads recipes could not be reached. Try again later.",
@@ -65,7 +66,8 @@ export function importStatus(job: ImportJob): string {
       }
       return job.kind === "photo" ? "Reading the card" : "Reading the page";
     case "needs_review":
-      return "Ready to review";
+      // One that failed and was handed over has nothing to review: it is typed in from what was sent.
+      return job.result?.readBy === "hand" ? "Ready to type in" : "Ready to review";
     case "failed":
       return "Could not import";
     case "cancelled":
@@ -87,11 +89,17 @@ export function ImportRow({
   job,
   onReview,
   onRetry,
+  onTypeIn,
   onRemove,
 }: {
   job: ImportJob;
   onReview?: (job: ImportJob) => void;
   onRetry?: (job: ImportJob) => void;
+  /**
+   * Opens a failed import to be typed in by hand, beside what was sent. Offered
+   * for a photographed card and for pasted text: a link has nothing of its own to type from.
+   */
+  onTypeIn?: (job: ImportJob) => void;
   onRemove?: (job: ImportJob) => void;
 }) {
   const working = job.status === "queued" || job.status === "running";
@@ -151,9 +159,11 @@ export function ImportRow({
       </span>
       {/* An action is offered only when there is something to do it. */}
       {job.status === "needs_review" && onReview ? (
-        <Button onClick={() => onReview(job)}>Review</Button>
+        <Button onClick={() => onReview(job)}>
+          {job.result?.readBy === "hand" ? "Type it in" : "Review"}
+        </Button>
       ) : null}
-      {failed && (onRetry || onRemove) ? (
+      {failed && (onRetry || onRemove || onTypeIn) ? (
         <span className="flex flex-wrap gap-2">
           {onRetry ? (
             <Button
@@ -162,6 +172,15 @@ export function ImportRow({
               onClick={() => onRetry(job)}
             >
               Try again
+            </Button>
+          ) : null}
+          {onTypeIn && (job.kind === "photo" || job.kind === "text") ? (
+            <Button
+              variant="quiet"
+              icon={<PencilLine aria-hidden="true" size="1.125rem" />}
+              onClick={() => onTypeIn(job)}
+            >
+              Type it in
             </Button>
           ) : null}
           {onRemove ? (

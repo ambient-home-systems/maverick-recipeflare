@@ -94,13 +94,19 @@ export type ReportSum = {
   unflagged: number;
   /** The models' time for a card, on average. */
   milliseconds: number;
+  /**
+   * Cards with nothing to measure because nothing was read: for the cook's own
+   * reviews, those typed in by hand; for a profile, runs that failed.
+   */
+  unread: number;
 };
 
-function sumOf(profile: string | null, runs: readonly ImportRun[]): ReportSum {
+function sumOf(profile: string | null, runs: readonly ImportRun[], unread: number): ReportSum {
   const measured = runs.flatMap((run) => (run.review ? [{ review: run.review, run }] : []));
   return {
     profile,
     cards: measured.length,
+    unread,
     changes: measured.reduce((sum, { review }) => sum + reviewChanges(review), 0),
     minor: measured.filter(({ review }) => isMinorFixes(review)).length,
     unflagged: measured.reduce((sum, { review }) => sum + review.amounts.unflagged, 0),
@@ -125,15 +131,27 @@ export function summarise(cards: readonly ReportCard[]): ReportSum[] {
     }
   }
   return [
-    sumOf(null, cards),
+    sumOf(null, cards, cards.filter((card) => card.byHand).length),
     ...[...byProfile.entries()]
       .sort(([a], [b]) => a.localeCompare(b))
-      .map(([profile, runs]) => sumOf(profile, runs)),
-  ].filter((sum) => sum.cards > 0);
+      .map(([profile, runs]) =>
+        sumOf(profile, runs, runs.filter((run) => run.status === "failed").length),
+      ),
+  ].filter((sum) => sum.cards > 0 || sum.unread > 0);
 }
 
 /** "20 imports. 31 changes, 1.6 each. 17 of 20 within minor fixes. 2 amounts corrected without a warning." */
 export function sumWords(sum: ReportSum): string {
+  // What could not be read is said last, and by itself when nothing else was measured.
+  const unread =
+    sum.unread === 0
+      ? ""
+      : sum.profile === null
+        ? `${sum.unread} could not be read and ${sum.unread === 1 ? "was" : "were"} typed in by hand.`
+        : `${sum.unread} could not be read.`;
+  if (sum.cards === 0) {
+    return unread;
+  }
   const each = (sum.changes / sum.cards).toFixed(1).replace(/\.0$/, "");
   return [
     `${plural(sum.cards, "import")}.`,
@@ -142,6 +160,7 @@ export function sumWords(sum: ReportSum): string {
       : `${plural(sum.changes, "change")}, ${each} each.`,
     `${sum.minor} of ${sum.cards} within minor fixes.`,
     sum.unflagged > 0 ? `${plural(sum.unflagged, "amount")} corrected without a warning.` : "",
+    unread,
   ]
     .filter((part) => part !== "")
     .join(" ");

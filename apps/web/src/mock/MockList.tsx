@@ -66,6 +66,7 @@ export function MockList() {
         onReviewImport={() => navigate({ to: "/mock/review", search: {} })}
         // Drawn so the failed row can be judged whole. They do nothing here, as the note below says.
         onRetryImport={() => {}}
+        onTypeInImport={() => navigate({ to: "/mock/review", search: { scene: "hand" } })}
         onRemoveImport={() => {}}
         recipeLink={(recipe) => ({ to: "/mock/recipe/$slug", params: { slug: recipe.slug } })}
       />

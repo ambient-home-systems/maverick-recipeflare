@@ -303,6 +303,12 @@ Each task is one pull request with its ID in the title. Hours are estimates and 
   - *The photo kept is the one that will be sent*, made smaller first, not the camera's original.
   - *There is no "remove all".* A pile from before is imported, or its cards are removed one at a time.
   - *Removing a site's stored data removes the pile.* That is the one remedy for a device stuck signed out with the old service worker, so on such a device the cards cannot be saved; the fix to the service worker is what stops it happening again.
+- **A card that could not be read can be typed in** (an addition to T2.6, asked for by the owner on 1 Dec 2026 while reviewing cards on staging). A failed card offered only "Try again" and "Remove", so a card a model could make nothing of had to be photographed again or lost. It now also offers "Type it in": the import goes to review with an empty draft and its photos beside it, and is saved as any import is, with the photos as the recipe's original card. Checked with tests of the route, of the save and of the screens. **Not tried on a phone or with a real failed card.** What follows from it:
+  - *It is an import still*, saved through the same `POST /recipes` with its `importJobId`, so the photos move to the recipe as they always do. `readBy` gains a third value, `hand`.
+  - *It has no review record.* There was no draft for the saved recipe to be far from. The report says it was typed in by hand, and counts it apart.
+  - *It can be run again in a comparison.* A card one profile could not read is the card worth showing another, and the hand-typed recipe is what that draft is measured against.
+  - *Pasted text is offered it too*, with the text beside the empty recipe. A link is not.
+  - *On a phone the photo and the recipe are one at a time*, by the Recipe and Original switch that review already has. Typing from a photo is easier on a wide screen, where they are side by side.
 - **The deploy token** needs no new permission. The staging deploy that followed T2.1, on 23 Nov 2026, uploaded the Worker with its `AI` binding using the token as it was.
 
 Suggested order: T2.1 and T2.5 first, since both wait on the owner. Then T2.2 to T2.4, which give a working import with no camera in the way. Then T2.6, T2.7 and T2.8. T2.11 as soon as cards can be imported, because its result decides the models every later task is judged with. T2.9 and T2.10 can follow the gate if time is short: neither is in the gate's twenty cards.
