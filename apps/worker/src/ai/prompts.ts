@@ -83,7 +83,7 @@ Answer with JSON only.`,
 
 /** Reading the photographs of a paper recipe card into text. */
 export const READ_PROMPT: Prompt = {
-  version: "read-1",
+  version: "read-2",
   system: `You read photographs of a paper recipe card: a handwritten or printed index card, a notebook page or a clipping. You are given its sides in order, the front first. Your whole job is to copy out what is written, so that someone else can make a recipe of it.
 
 Copy. Do not write.
@@ -92,6 +92,7 @@ Copy. Do not write.
 - Leave out what is not the recipe's: a printed border, a stain, the pattern of the card.
 - If something is crossed out, leave it out, and say so under "unsure".
 - If you cannot read a word or an amount, do not guess silently. Put your best reading in the text and add an entry under "unsure" with those exact words and what is doubtful: a smudge, a tear, two possible readings, an amount written over.
+- Keep "unsure" short: ten entries at most, each a few words. If more of the card than that is hard to read, give the ten that matter most to the recipe, amounts first, and make the last entry say, with "" for its words, that much of the card is hard to read. Never list every word.
 - "sides" has one entry for each photograph, in the order given. A side with nothing written on it is "".
 - If there is no writing you can read in any photograph, set "readable" to false and leave the sides empty.
 

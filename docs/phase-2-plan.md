@@ -309,6 +309,13 @@ Each task is one pull request with its ID in the title. Hours are estimates and 
   - *It can be run again in a comparison.* A card one profile could not read is the card worth showing another, and the hand-typed recipe is what that draft is measured against.
   - *Pasted text is offered it too*, with the text beside the empty recipe. A link is not.
   - *On a phone the photo and the recipe are one at a time*, by the Recipe and Original switch that review already has. Typing from a photo is easier on a wide screen, where they are side by side.
+- **A reading that runs to its limit** (a fix to T2.6, 1 Dec 2026). Of twenty-three real cards the owner photographed on staging, eight failed at the read stage with "The model's answer was cut short", every time they were tried: the reader's answer ran to its limit of 8,000 tokens, where a card that reads well takes a few hundred. Nothing of an answer is kept, so where those answers ran on was not known when this was written. What was done, without knowing:
+  - *An answer cut off at its limit is used when it is whole all the same*, for every model call.
+  - *A reading is kept when only its list of doubts ran on.* Every side written out whole, with the doubts that were finished and one more saying the list was cut off. This is the likeliest cause on handwriting: a doubt for every word.
+  - *The reader is told to keep that list to ten* (prompt `read-2`).
+  - *A reading cut off inside the card's own text still fails.* Half a card must not pass for a whole one.
+  - *A failure now says where the answer stopped*: its length, which field it was in, whether its end was white space or going round in circles, and what the call cost. Counts and our own field names; never a word of the card. It shows in `calls` on `GET /imports/{id}`.
+  - **Not known: whether this cures the eight cards.** If they fail again, the record will say why, and the next step depends on it: an answer that goes round in circles inside the card's text would need the reader asked differently.
 - **The deploy token** needs no new permission. The staging deploy that followed T2.1, on 23 Nov 2026, uploaded the Worker with its `AI` binding using the token as it was.
 
 Suggested order: T2.1 and T2.5 first, since both wait on the owner. Then T2.2 to T2.4, which give a working import with no camera in the way. Then T2.6, T2.7 and T2.8. T2.11 as soon as cards can be imported, because its result decides the models every later task is judged with. T2.9 and T2.10 can follow the gate if time is short: neither is in the gate's twenty cards.

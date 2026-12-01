@@ -189,11 +189,16 @@ function aiForJob(
             model: request.model ?? profile().models[request.task].id,
             prompt: request.promptVersion ?? null,
             milliseconds: Date.now() - started,
-            inputTokens: null,
-            outputTokens: null,
+            inputTokens: error.usage?.inputTokens ?? null,
+            outputTokens: error.usage?.outputTokens ?? null,
             tries: 0,
             at: new Date().toISOString(),
-            failed: `${error.reason}: ${error.message}`.slice(0, 300),
+            // With where a cut-off answer stopped, when the runner could say: counts, never its words.
+            failed:
+              `${error.reason}: ${error.message}${error.detail ? ` (${error.detail})` : ""}`.slice(
+                0,
+                300,
+              ),
           });
         }
         throw error;
