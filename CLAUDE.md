@@ -166,7 +166,7 @@ To be signed in locally, copy `.dev.vars.example` to `.dev.vars` and run `pnpm d
 - The reader is told to keep its list of doubts to ten. On 1 Dec 2026 eight of the owner's twenty-three cards failed at the read stage with an answer cut off at its limit, each time it was tried.
 - The reader is shown a JPEG or a PNG as it was sent; the phone has already made it smaller. A card with nothing readable fails with `unreadable`; it is not guessed at.
 - The reader is waited for three minutes (`READ_TIMEOUT_MS`), twice as long as other calls: on the first real cards it was often still at work when the usual wait ran out. A call asks for its own wait with `timeoutMs` on the request.
-- In review, the original of a card is its photos and no text, and Save is "Save and next card" while another photographed card waits: it goes to the oldest one waiting (`EditorPage.tsx`).
+- In review, the original of a card is its photos and no text, and Save is "Save and next card" while another photographed card waits: it goes to the oldest one waiting (`nextCardAfter()` in `EditorPage.tsx`). Which one is asked of the imports list as it stands after the save, not as the page was drawn. After the last card, Save goes to the recipe list, not to the recipe. A card waiting to be typed in by hand is not next.
 - The camera is a file input with `capture`, so every photo leaves the page and comes back. Do not replace it with a live viewfinder: this works on both phones, behind sign-in, with no permission to ask for.
 - The two buttons pressed for every card, "Add the back" and "Next card", are the action bar. "Import" sits at the end of the pile. Do not move Import into the bar or the capture buttons out of it.
 - Nothing is sent until Import.

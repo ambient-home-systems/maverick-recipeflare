@@ -3,6 +3,8 @@ import {
   draftText,
   type Food,
   type ImportDetail,
+  type ImportJob,
+  type ImportListResponse,
   ingredientParser,
   looksEnglish,
   matchReading,
@@ -45,6 +47,22 @@ const reviewRoute = getRouteApi("/imports/$id/review");
 type Lists = { units: Unit[]; foods: Food[]; organizers: Organizer[] };
 
 /** Why a save did not go through, in words for the cook. What was typed is always still there. */
+/**
+ * The photographed card to review after `currentId`: the oldest one waiting
+ * with a draft a model made. The list is newest first, so it is the last one
+ * found. A card waiting to be typed in by hand is not next: there is nothing
+ * to review in it, and it is found on the list.
+ */
+export function nextCardAfter(imports: readonly ImportJob[], currentId: string) {
+  return imports.findLast(
+    (job) =>
+      job.kind === "photo" &&
+      job.status === "needs_review" &&
+      job.id !== currentId &&
+      job.result?.readBy !== "hand",
+  );
+}
+
 function saveProblemText(error: unknown): string {
   if (error instanceof PhotoNotSentError) {
     const why = error.cause;
@@ -199,15 +217,10 @@ function Editor({
     [base, round],
   );
 
-  // The next photographed card waiting for review, in the order the cards were taken:
-  // the list is newest first, so it is the last one found.
+  // The next photographed card waiting for review, in the order the cards were taken.
   const imports = useImports();
-  const nextCard =
-    importing?.kind === "photo"
-      ? (imports.data ?? []).findLast(
-          (job) => job.kind === "photo" && job.status === "needs_review" && job.id !== importing.id,
-        )
-      : undefined;
+  const fromCard = importing?.kind === "photo";
+  const nextCard = fromCard ? nextCardAfter(imports.data ?? [], importing.id) : undefined;
 
   // Leaving by the navigation or the back button asks first, as the editor's own Cancel does.
   const blocker = useBlocker({
@@ -229,11 +242,22 @@ function Editor({
       {
         onSuccess: (saved) => {
           leavingOnPurpose.current = true;
-          // A sitting of cards is reviewed one after another, without a trip to the list between.
-          if (nextCard) {
-            void navigate({ to: "/imports/$id/review", params: { id: nextCard.id } });
-          } else {
+          if (!fromCard) {
             void navigate({ to: "/recipes/$slug", params: { slug: saved.slug }, search: {} });
+            return;
+          }
+          // A sitting of cards is reviewed one after another, without a trip to
+          // the list between. Which card is next is asked of the list as it
+          // stands now, after the save: a card may have been read, or saved on
+          // another device, since this page was drawn.
+          const waiting = queryClient.getQueryData<ImportListResponse>(["imports"])?.items;
+          const next = nextCardAfter(waiting ?? imports.data ?? [], importing.id);
+          if (next) {
+            void navigate({ to: "/imports/$id/review", params: { id: next.id } });
+          } else {
+            // The last card of the sitting: back to the list, where a card that
+            // failed or is still being read is waiting, and the new recipes are.
+            void navigate({ to: "/", search: {} });
           }
         },
         onError: (error) => {
