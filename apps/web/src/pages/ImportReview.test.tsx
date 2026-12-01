@@ -503,7 +503,8 @@ describe("reviewing a photographed card", () => {
     const foods = await screen.findByRole("dialog", { name: /Add \d+ foods?\?/ });
     fireEvent.click(within(foods).getByRole("button", { name: /^Add/ }));
 
-    await waitFor(() => expect(router.state.location.pathname).toBe("/recipes/lemon-bars"));
+    // The last card of the sitting: back to the list, not on to the recipe.
+    await waitFor(() => expect(router.state.location.pathname).toBe("/"));
     expect(api.sent("POST", "/recipes")[0]?.body).toMatchObject({
       importJobId: ready.id,
       assets: SIDES.map(({ id }) => ({ id, role: "original" })),
@@ -542,6 +543,40 @@ describe("reviewing a photographed card", () => {
     fireEvent.click(within(foods).getByRole("button", { name: /^Add/ }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe(at(ready)));
+  });
+
+  it("does not count a card waiting to be typed in by hand as the next to review", async () => {
+    // Photographed before the one under review, and handed over to be typed in.
+    const toType: ImportJob = { ...importByHand, createdAt: "2026-11-23T10:00:00.000Z" };
+    fakeApi({ jobs: [later, toType], assets: SIDES });
+    const { router } = await renderAt(at(later));
+    await reviewOpen();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Save recipe" }));
+    const foods = await screen.findByRole("dialog", { name: /Add \d+ foods?\?/ });
+    fireEvent.click(within(foods).getByRole("button", { name: /^Add/ }));
+
+    // Back to the list, where that card is waiting.
+    await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+    const row = within(await screen.findByRole("list", { name: "Imports" }));
+    expect(row.getByText("Ready to type in")).toBeTruthy();
+  });
+
+  it("goes on to a card that became ready while this one was being reviewed", async () => {
+    const api = fakeApi({ jobs: [ready], assets: SIDES });
+    const { router } = await renderAt(at(ready));
+    await reviewOpen();
+    // Drawn with no other card waiting.
+    expect(await screen.findByRole("button", { name: "Save recipe" })).toBeTruthy();
+
+    // A card that had failed is read at last, while this one is still open.
+    api.jobs.set(later.id, later);
+    fireEvent.click(screen.getByRole("button", { name: "Save recipe" }));
+    const foods = await screen.findByRole("dialog", { name: /Add \d+ foods?\?/ });
+    fireEvent.click(within(foods).getByRole("button", { name: /^Add/ }));
+
+    // The list as it stands after the save decides, not the page as it was drawn.
+    await waitFor(() => expect(router.state.location.pathname).toBe(at(later)));
   });
 
   it("does not offer the next card for an import that is not a card", async () => {
@@ -623,9 +658,7 @@ describe("a card that could not be read", () => {
     fireEvent.change(title, { target: { value: "Aunt's Ginger Snaps" } });
     fireEvent.click(screen.getByRole("button", { name: "Save recipe" }));
 
-    await waitFor(() =>
-      expect(router.state.location.pathname).toBe("/recipes/aunt-s-ginger-snaps"),
-    );
+    await waitFor(() => expect(router.state.location.pathname).toBe("/"));
     expect(api.sent("POST", "/recipes")[0]?.body).toMatchObject({
       title: "Aunt's Ginger Snaps",
       importJobId: importByHand.id,

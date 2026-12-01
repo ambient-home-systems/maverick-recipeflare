@@ -102,8 +102,10 @@ test("a sitting of two cards is photographed, sent, reviewed one after the other
     await foods.getByRole("button", { name: /^Add/ }).click();
   }
 
-  // Both are recipes, and the first keeps both sides of its card as its original.
-  await expect(page).toHaveURL(/\/recipes\/card-two-shortbread$/);
+  // The last card of the sitting goes back to the list, where both are recipes now.
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("link", { name: /Card Two Shortbread/ })).toBeVisible();
+  // The first keeps both sides of its card as its original.
   await page.goto("/recipes/card-one-shortbread");
   await expect(page.getByRole("heading", { level: 1, name: "Card One Shortbread" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Original card/ })).toContainText("2");
