@@ -16,14 +16,20 @@ import { foods, labels, members, organizers, units } from "../src/db/schema";
 
 /**
  * Gives a test file's database the household the fixtures describe: one
- * member, and the fixture labels, foods, units and organizers. The units the
- * migration seeds are replaced by the fixtures' own, so that fixture recipes
+ * member, and the fixture labels, foods, units and organizers. The units and
+ * the foods the migrations seed are replaced by the fixtures' own, so that fixture recipes
  * can be saved as they are.
  */
 export async function seedLists(db: D1Database): Promise<void> {
   const orm = drizzle(db);
   const at = { createdAt: FIXTURE_TIME, updatedAt: FIXTURE_TIME };
-  await db.prepare("DELETE FROM units").run();
+  // What every install starts with gives way to the fixtures' own, so that a
+  // fixture food and a built-in one of the same name do not meet.
+  await db.batch([
+    db.prepare("DELETE FROM units"),
+    db.prepare("DELETE FROM foods"),
+    db.prepare("DELETE FROM labels"),
+  ]);
   await orm.insert(members).values({
     id: fixtureMember.id,
     email: fixtureMember.email,
