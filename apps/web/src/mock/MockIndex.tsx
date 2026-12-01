@@ -48,6 +48,11 @@ const READY = [
     name: "Import report",
     detail: "What review changed in each saved import, and how other models did on the same cards.",
   },
+  {
+    to: "/mock/ai-log",
+    name: "AI log",
+    detail: "How long each job the app asks a model to do has been taking, and what failed.",
+  },
 ] as const;
 
 const COMING: string[] = [];

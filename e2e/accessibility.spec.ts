@@ -159,6 +159,13 @@ const screens: { name: string; open: (page: Page) => Promise<void> }[] = [
     },
   },
   {
+    name: "the AI log",
+    open: async (page) => {
+      await page.goto("/mock/ai-log");
+      await expect(page.getByRole("list", { name: "Latest that failed" })).toBeVisible();
+    },
+  },
+  {
     name: "the import report",
     open: async (page) => {
       await page.goto("/mock/report");

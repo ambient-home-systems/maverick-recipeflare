@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { LIMITS } from "./primitives";
+import { Id, LIMITS, Timestamp } from "./primitives";
 
 /**
  * The jobs a model does in an import, as docs/phase-2-plan.md §4 names them.
@@ -111,3 +111,69 @@ export const ReadIngredientsResponse = z.object({
   lines: z.array(IngredientReading.nullable()),
 });
 export type ReadIngredientsResponse = z.infer<typeof ReadIngredientsResponse>;
+
+/** Who asked a model: an import, a comparison run of one, the editor's "Read with AI", or the owner's check. */
+export const AiCallSource = z.enum(["import", "comparison", "editor", "check"]);
+export type AiCallSource = z.infer<typeof AiCallSource>;
+
+/**
+ * One line of the AI log: a call to a model, with what it was for, how long it
+ * took and how it ended. Nothing that was asked or answered is in it.
+ */
+export const AiLogEntry = z.object({
+  at: Timestamp,
+  source: AiCallSource,
+  task: AiTask,
+  /** Which wording of the prompt was used: "read-2". Null for the connection check. */
+  prompt: z.string().nullable(),
+  profile: z.string(),
+  model: z.string(),
+  milliseconds: z.int().min(0),
+  inputTokens: z.int().min(0).nullable(),
+  outputTokens: z.int().min(0).nullable(),
+  /** How many times the model was asked before its answer fitted. Nought for a call that gave none. */
+  tries: z.int().min(0),
+  /** `ok`, `cut_short` for an answer cut off at its limit and kept, or why the call failed. */
+  outcome: z.string(),
+  /** More about a failure: the service's words, and where a cut-off answer stopped. */
+  detail: z.string().nullable(),
+  importJobId: Id.nullable(),
+});
+export type AiLogEntry = z.infer<typeof AiLogEntry>;
+
+/**
+ * The job a call was for, as the log groups them: the prompt's name without
+ * its version ("read", "build", "lines", "organize", "translate"), or "check".
+ */
+export function aiJobOf(entry: Pick<AiLogEntry, "prompt">): string {
+  return entry.prompt === null ? "check" : entry.prompt.replace(/-\d+$/, "");
+}
+
+/** The calls for one job by one model, added up. */
+export const AiLogSum = z.object({
+  job: z.string(),
+  model: z.string(),
+  calls: z.int().min(0),
+  /** Calls that gave no answer. */
+  failed: z.int().min(0),
+  /** Answers cut off at their limit of which what was whole was kept. */
+  cutShort: z.int().min(0),
+  /** The time half the calls came in under, failed ones included. */
+  medianMs: z.int().min(0),
+  slowestMs: z.int().min(0),
+});
+export type AiLogSum = z.infer<typeof AiLogSum>;
+
+/** Query of `GET /api/v1/ai/log`: how many days back. */
+export const AiLogQuery = z.object({ days: z.coerce.number().int().min(1).max(365).default(30) });
+export type AiLogQuery = z.infer<typeof AiLogQuery>;
+
+/** Body of `GET /api/v1/ai/log`: the calls of the last days, added up, with the slowest and the latest that failed. */
+export const AiLogResponse = z.object({
+  since: Timestamp,
+  calls: z.int().min(0),
+  sums: z.array(AiLogSum),
+  slowest: z.array(AiLogEntry),
+  failures: z.array(AiLogEntry),
+});
+export type AiLogResponse = z.infer<typeof AiLogResponse>;

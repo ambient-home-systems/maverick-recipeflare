@@ -2,7 +2,7 @@
 
 23 Nov 2026. Companion to the [build plan](build-plan.md), which stays the source of truth for scope, architecture, roadmap and decisions, and to the [implementation plan for Phases 0 and 1](implementation-plan.md), whose data model, shared schema, import jobs and rules this builds on. This document turns Phase 2 into buildable work.
 
-**Status.** The owner approved this plan on 23 Nov 2026 and said to go ahead with T2.1 to T2.5 before the Phase 1 gate has been run, and then, the same day, with T2.6. On 24 Nov 2026, with Phase 1's gate passed, the owner said to go on with T2.7 to T2.10. The other decisions in [section 9](#9-decisions-for-the-owner) stand at their defaults. The same day, having tried T2.7 to T2.10 on production, the owner said to build T2.11 and, with it, T2.12. T2.1 to T2.12 are built; the task list says what each built task could not check. T2.11's twenty cards and its choice of profile are the owner's and are still to do. T2.13 and T2.14 wait for the owner's word.
+**Status.** The owner approved this plan on 23 Nov 2026 and said to go ahead with T2.1 to T2.5 before the Phase 1 gate has been run, and then, the same day, with T2.6. On 24 Nov 2026, with Phase 1's gate passed, the owner said to go on with T2.7 to T2.10. The other decisions in [section 9](#9-decisions-for-the-owner) stand at their defaults. The same day, having tried T2.7 to T2.10 on production, the owner said to build T2.11 and, with it, T2.12. T2.1 to T2.12 are built; the task list says what each built task could not check. On 1 Dec 2026 the owner photographed and reviewed twenty-six cards on staging, ran them again under all three profiles, and chose `standard` as the default: T2.11 is done, and its numbers are under "As built". T2.13 and T2.14 wait for the owner's word.
 
 **Phase 1 is finished.** Its gate, T1.16 (ten family recipes entered on production without workarounds), was declared passed by the owner on 24 Nov 2026. Phase 2 work had begun beside it, by the owner's decision, and T2.1 to T2.6 were built before it passed.
 
@@ -128,6 +128,8 @@ All additive. Nothing here rebuilds a table.
 | --- | --- | --- |
 | `import_jobs.work` (TEXT, JSON, nullable) | One migration | What a staged import has gathered so far: the text read from photos, the profile and prompt versions, what each model call cost |
 | `import_jobs.review` (TEXT, JSON, nullable) | Same migration | Written when the cook saves: how much the saved recipe differs from the draft ([§8](#8-testing-cost-and-privacy)) |
+| `ai_calls` table | One migration | The log of AI calls: one row for each call, with its source, task, prompt version, profile, model, time, token counts, tries, outcome and, for a failure, why. No content. No foreign key to the import it was for: the log outlives it |
+| `GET /ai/log` | API | The log of the last days, added up by job and model, with the slowest calls and the latest that failed |
 | `ImportReview` | Shared schema | What `import_jobs.review` holds: the profile that wrote the draft, whether the title changed, what became of the ingredient lines and of the steps (same, moved, changed, added, removed), and how many amounts were corrected, with and without a doubt raised. `compareWithDraft()` works it out |
 | `ImportJobStatus` gains `compared` | Shared schema | Where a comparison ends: a saved import run again under another profile, measured and never reviewed. No migration; a job's status is validated in the schema |
 | `GET /imports/report`, `POST /imports/compare` | API | The report, and starting comparisons under one profile. The second is the owner's, and only where `AI_COMPARE` is `on` |
@@ -186,9 +188,9 @@ Each has a default. Saying nothing accepts the defaults.
 | # | Decision | Default |
 | --- | --- | --- |
 | 1 | **Start Phase 2 before the Phase 1 gate has passed?** The build plan says a phase ends when its gate passes | Planning now; no Phase 2 code until the gate has been run, or the owner says to go ahead without it. **Decided 23 Nov 2026: go ahead with T2.1 to T2.5** |
-| 2 | **May card photos go to a model outside Cloudflare** if Workers AI's models read handwriting badly? | No, until T2.11's comparison shows the difference. Then the owner is shown the numbers and asked |
+| 2 | **May card photos go to a model outside Cloudflare** if Workers AI's models read handwriting badly? | No, until T2.11's comparison shows the difference. Then the owner is shown the numbers and asked **Decided 1 Dec 2026, with T2.11's numbers: no. Stay on Workers AI models** |
 | 3 | **Should AI Gateway keep requests and answers in its logs?** They are useful for tuning prompts, and they are photos of family cards | Keep the record of each call (model, time, cost) and not its content |
-| 4 | **Where the model setting lives.** A setting in the deploy configuration means a deploy to change it. A settings screen is more work and is planned for Phase 6 | The deploy configuration |
+| 4 | **Where the model setting lives.** A setting in the deploy configuration means a deploy to change it. A settings screen is more work and is planned for Phase 6 | The deploy configuration **Decided 1 Dec 2026: the owner wants the models selectable in the app, among those on Workers AI, with `standard` as the default. To be built next; the deploy variable stays as the fallback** |
 | 5 | **Organizers a model suggests: ticked, or offered?** Phase 1 ticks the ones a page names that the household already has | Offered, not ticked. A page names its own category; a model is guessing |
 | 6 | **What counts as "minor fixes" at the gate** | At most three lines or steps changed per card, and no wrong amount that review did not flag |
 | 7 | **Translation.** Into which language, and is the untranslated text kept on the recipe? | English. Kept as a note on the recipe, which the cook can delete |
@@ -294,6 +296,30 @@ Each task is one pull request with its ID in the title. Hours are estimates and 
   - *Owner-only, and a setting.* `AI_COMPARE=on` switches it on; it is meant for staging and is not set on production. Twenty saved cards are started at a press, and each run counts towards the day's allowance of AI imports and the gateway's spend limit.
   - *The report* is at Manage, "Import report", for every member and on every install: each saved import with what review changed, the comparisons under it, and the sums by profile. `GET /api/v1/imports/report` is the same as data. It holds counts, times and titles, and nothing else of a recipe's words.
   - *An import saved before this was built has no record.* The report lists it and says so. It can still be run again and compared.
+- **T2.11's comparison, 1 Dec 2026. The default profile is `standard`.** The owner photographed twenty-six of the household's cards on staging, reviewed and saved each, and ran every card again under all three profiles. Each run's draft was measured against the recipe the owner saved. A change is an ingredient line or a step that was reworded, added, removed or moved.
+
+  | | `standard` | `gemma` | `qwen` |
+  | --- | --- | --- | --- |
+  | Cards measured | 26 | 26 | 24 |
+  | Changes | 55 | 79 | 103 |
+  | Changes for each card | 2.1 | 3.0 | 4.3 |
+  | Of them, to ingredient lines | 34 | 36 | 58 |
+  | Of them, to steps | 21 | 43 | 45 |
+  | Cards with no change | 13 | 9 | 6 |
+  | Cards within minor fixes | 19 | 16 | 12 |
+  | Amounts wrong with no doubt raised | 2 | 5 | 2 |
+  | Time for a card, the middle one | 29 s | 24 s | 29 s |
+  | Runs over 100 seconds | 7 | 7 | 0 |
+
+  - *On the twenty-four cards all three finished* the order is the same: 53, 79 and 103 changes. `standard` had the fewest changes, or tied for the fewest, on twenty-one of them; `qwen` on none by itself.
+  - *What the profiles are.* `standard` has one model read the photographs and the other write the recipe up. `gemma` and `qwen` each give one model both jobs. The model that reads best writes steps worse (43 step changes against 21: it joins and splits them), and the model that writes best reads worse (58 ingredient-line changes against 34). The split wins on both counts.
+  - *The owner's own reviews,* which are not runs: of twenty-six cards, eighteen were saved with no change and twenty-two within minor fixes; three amounts were corrected, one of which the draft had raised no doubt about.
+  - *Two `qwen` runs were not made:* the day's allowance of a hundred AI imports ran out. Two cards would not change the order.
+  - *What the numbers cannot say.* The saved recipes began from `standard`'s drafts, which favours it by some amount. A second reading by the same profile differs from the first: `standard`'s run again had the same count as its first reading on fourteen of twenty-six cards. So small differences are noise; the differences here are not small. How many of the cards were handwritten was not recorded.
+  - *The reader's prompt changed during the day* (`read-1` to `read-2`, with the fix for readings that ran to their limit). Eight cards were first read under `read-2`; every run again was.
+  - *Seven runs of `standard` and seven of `gemma` took over a hundred seconds,* against a middle time under thirty. Both use the same reader, and these are most likely readings that ran to their limit and were kept. The owner chose not to chase it now; the log of AI calls (below) is there to watch it.
+  - *The decisions that hung on this* ([§9](#9-decisions-for-the-owner)): card photos stay on Workers AI, and the owner wants the models selectable in the app, with `standard` the default.
+- **The log of AI calls** (added with the comparison's result, at the owner's ask). Every call to a model is written to a table of its own, `ai_calls`: what it was for, which model and profile, how long it took, what it read and wrote, and how it ended, with why for one that failed. Never what was asked or answered. It covers imports, comparisons, the editor's "Read with AI" and the owner's check, and it outlives an import that is discarded, which the per-import record of calls does not. Manage, "AI log", adds the last thirty days up by job and model, and lists the slowest calls and the latest that failed. Writing the log can never cost a call its answer. Rows are kept without limit for now.
 - **T2.12** is built, in the same pull request as T2.11 at the owner's word. The browser run of a card import was already in CI from T2.6 (a sitting of two cards to two saved recipes); it now goes on to the report and a comparison. The accessibility check gained the screens importing with AI added or changed, in both themes: the manage index, the list with cards coming in, review of a model's draft, of a draft in another language and of a photographed card, an ingredient line offered "Read with AI", and the import report. Two things it found:
   - *A picker's button was named by its label alone.* The unit and food buttons of an open ingredient line said "Unit" to a screen reader while showing "None" or the unit's name, so speaking what is on the button did not press it. They are now named by label and value together. This was there since Phase 1; no screen in the check had an ingredient line open.
   - *The check's page was too short for review.* A row that happened to sit under the Save bar was reported as too small to press. The page it is judged on is now taller than any screen; nothing in the app changed for it.

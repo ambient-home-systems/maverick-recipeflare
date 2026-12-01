@@ -1,0 +1,118 @@
+import type { AiLogEntry, AiLogResponse } from "../ai";
+
+const READER = "@cf/example/card-reader-1";
+const WRITER = "@cf/example/recipe-writer-2";
+
+const call = (changes: Partial<AiLogEntry>): AiLogEntry => ({
+  at: "2026-12-01T18:50:00.000Z",
+  source: "import",
+  task: "read",
+  prompt: "read-2",
+  profile: "standard",
+  model: READER,
+  milliseconds: 6200,
+  inputTokens: 1100,
+  outputTokens: 240,
+  tries: 1,
+  outcome: "ok",
+  detail: null,
+  importJobId: null,
+  ...changes,
+});
+
+/**
+ * The AI log as the page shows it: the usual jobs, a reading that ran to its
+ * limit and was kept, and two calls that failed. The numbers and the model
+ * names are invented.
+ */
+export const fixtureAiLog: AiLogResponse = {
+  since: "2026-11-01T19:00:00.000Z",
+  calls: 131,
+  sums: [
+    {
+      job: "read",
+      model: READER,
+      calls: 52,
+      failed: 2,
+      cutShort: 7,
+      medianMs: 6200,
+      slowestMs: 184000,
+    },
+    {
+      job: "build",
+      model: WRITER,
+      calls: 50,
+      failed: 0,
+      cutShort: 0,
+      medianMs: 13500,
+      slowestMs: 53000,
+    },
+    {
+      job: "organize",
+      model: WRITER,
+      calls: 24,
+      failed: 1,
+      cutShort: 0,
+      medianMs: 2100,
+      slowestMs: 9000,
+    },
+    {
+      job: "lines",
+      model: WRITER,
+      calls: 4,
+      failed: 0,
+      cutShort: 0,
+      medianMs: 3400,
+      slowestMs: 5200,
+    },
+    {
+      job: "translate",
+      model: WRITER,
+      calls: 1,
+      failed: 0,
+      cutShort: 0,
+      medianMs: 8800,
+      slowestMs: 8800,
+    },
+  ],
+  slowest: [
+    call({ milliseconds: 184000, outcome: "cut_short", outputTokens: 8000 }),
+    call({
+      at: "2026-12-01T17:22:00.000Z",
+      milliseconds: 180000,
+      outcome: "unavailable",
+      tries: 0,
+      inputTokens: null,
+      outputTokens: null,
+      detail: "The model took too long to answer.",
+    }),
+    call({
+      at: "2026-11-30T09:14:00.000Z",
+      task: "build",
+      prompt: "build-2",
+      model: WRITER,
+      milliseconds: 53000,
+      outputTokens: 1750,
+    }),
+  ],
+  failures: [
+    call({
+      at: "2026-12-01T17:22:00.000Z",
+      milliseconds: 180000,
+      outcome: "unavailable",
+      tries: 0,
+      inputTokens: null,
+      outputTokens: null,
+      detail: "The model took too long to answer.",
+    }),
+    call({
+      at: "2026-12-01T17:08:00.000Z",
+      milliseconds: 162000,
+      outcome: "bad_answer",
+      tries: 0,
+      outputTokens: 8000,
+      detail:
+        'The model\'s answer was cut short. (14210 characters; stopped in "sides"; its end repeats every 23 characters)',
+    }),
+  ],
+};
