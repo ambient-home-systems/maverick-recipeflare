@@ -155,6 +155,8 @@ export const CAPTURE_SCENES = [
   "sending",
   "stopped",
   "offline",
+  "returned",
+  "unkept",
 ] as const;
 export type CaptureScene = (typeof CAPTURE_SCENES)[number];
 export const CAPTURE_SCENE_LABELS: Record<CaptureScene, string> = {
@@ -164,6 +166,8 @@ export const CAPTURE_SCENE_LABELS: Record<CaptureScene, string> = {
   sending: "Sending",
   stopped: "Sending stopped",
   offline: "Offline",
+  returned: "Come back to",
+  unkept: "Phone will not keep them",
 };
 
 export function validateMockCaptureSearch(raw: Record<string, unknown>): {

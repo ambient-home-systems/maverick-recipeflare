@@ -45,8 +45,17 @@ type CaptureScreenProps = {
   numberFrom?: number;
   /** Where the divider-shaped back button leads, in its own words. */
   backLabel: string;
-  /** Leaves the screen. Called once the cook has agreed to lose the pile, when there is one. */
+  /** Leaves the screen. Called once the cook has agreed to lose the pile, when there is one to lose. */
   onLeave: () => void;
+  /**
+   * True when the pile is kept on the device: it is still here after a reload
+   * or after leaving, so leaving asks nothing and the screen says where it is.
+   */
+  kept?: boolean;
+  /** True while the page looks for a pile kept from before. Nothing is offered until it knows. */
+  restoring?: boolean;
+  /** How many cards were here when the page opened, kept from an earlier visit. */
+  fromBefore?: number;
   /**
    * True when the cook has tried to leave some other way, by the navigation or
    * the back button, and the page is holding them here: the screen then asks
@@ -106,6 +115,9 @@ export function CaptureScreen({
   problem,
   offline = false,
   signedOut = false,
+  kept = false,
+  restoring = false,
+  fromBefore = 0,
   most = LIMITS.sittingCards,
 }: CaptureScreenProps) {
   const [openId, setOpenId] = useState<string | null>(null);
@@ -169,7 +181,8 @@ export function CaptureScreen({
     }
   };
 
-  const leave = () => (cards.length > 0 ? setAsking(true) : onLeave());
+  // A pile that is kept is not lost by leaving, so there is nothing to ask.
+  const leave = () => (cards.length > 0 && !kept ? setAsking(true) : onLeave());
   const stay = () => {
     setAsking(false);
     onStay?.();
@@ -194,10 +207,20 @@ export function CaptureScreen({
           // top is soon scrolled away. The way back in is the band's, as everywhere.
           <Notice problem>
             You are signed out, so no card can be sent. Sign in again at the top of the page
-            {cards.length > 0
-              ? "; your cards stay here while you do"
-              : " before you photograph any"}
+            {cards.length === 0
+              ? " before you photograph any"
+              : kept
+                ? "; your cards are kept on this phone while you do"
+                : "; your cards stay here while you do"}
             .
+          </Notice>
+        ) : null}
+        {fromBefore > 0 && cards.length > 0 && !busy && !problem ? (
+          <Notice>
+            {fromBefore === 1
+              ? "1 card from before is still here"
+              : `${fromBefore} cards from before are still here`}
+            , kept on this phone.{numberFrom === 1 ? " Nothing has been sent yet." : ""}
           </Notice>
         ) : null}
         {full && !busy ? (
@@ -206,7 +229,20 @@ export function CaptureScreen({
           </Notice>
         ) : null}
 
-        {cards.length === 0 ? (
+        {restoring && cards.length === 0 ? (
+          // Until the page knows whether a pile was kept, it does not say there is none.
+          <ul aria-label="Looking for cards from before" aria-busy="true">
+            {[0, 1].map((row) => (
+              <li key={row} className="flex items-center gap-3 border-b border-rule px-4 py-3.5">
+                <span className="skeleton h-12 w-12 flex-none" />
+                <span className="grid flex-1 gap-2">
+                  <span className="skeleton h-4 w-1/4" />
+                  <span className="skeleton h-3 w-1/3" />
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : cards.length === 0 ? (
           <EmptyState
             title="No cards yet"
             actions={
@@ -455,7 +491,11 @@ export function CaptureScreen({
                 {busy
                   ? "Each card leaves this list as it is sent."
                   : // After a stop some have gone, and the notice above says how many.
-                    `${problem ? "" : "Nothing has been sent yet. "}Press a card to retake, swap or remove a photo. Each card becomes a recipe to check against its photos.`}
+                    `${problem || numberFrom > 1 ? "" : "Nothing has been sent yet. "}${
+                      kept
+                        ? "The cards are kept on this phone until they are sent. "
+                        : "This phone cannot keep the cards if the page is closed, so import them before leaving. "
+                    }Press a card to retake, swap or remove a photo. Each card becomes a recipe to check against its photos.`}
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {onImport ? (

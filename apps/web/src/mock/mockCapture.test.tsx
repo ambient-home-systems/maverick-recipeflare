@@ -313,8 +313,30 @@ describe("the edges of a sitting", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/mock/add"));
   });
 
-  it("asks before leaving a pile behind, and stays unless told to go", async () => {
+  it("leaves a pile that is kept on the phone without a question, and says where it is", async () => {
     const { router } = await renderAt("/mock/capture");
+
+    expect(screen.getByText(/The cards are kept on this phone until they are sent\./)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Add a recipe" }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe("/mock/add"));
+    expect(screen.queryByRole("dialog", { name: "Leave these cards?" })).toBeNull();
+  });
+
+  it("says which cards were here from before", async () => {
+    await renderAt("/mock/capture?scene=returned");
+
+    expect(
+      screen.getByText(
+        "7 cards from before are still here, kept on this phone. Nothing has been sent yet.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("asks before leaving a pile the phone will not keep, and stays unless told to go", async () => {
+    const { router } = await renderAt("/mock/capture?scene=unkept");
+
+    expect(screen.getByText(/This phone cannot keep the cards if the page is closed/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Add a recipe" }));
     const asked = within(screen.getByRole("dialog", { name: "Leave these cards?" }));

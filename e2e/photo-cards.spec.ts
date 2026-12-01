@@ -37,6 +37,29 @@ test("a sitting of two cards is photographed, sent, reviewed one after the other
   );
   await expect(pile.getByRole("button", { name: /^Change Card 2\b/ })).toContainText("Front only");
 
+  // The pile is kept on the phone as it is made. The page is loaded afresh, as
+  // when a phone drops it while the camera is open, and every card is still there.
+  await expect(
+    page.getByText(/The cards are kept on this phone until they are sent\./),
+  ).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByText(
+      "2 cards from before are still here, kept on this phone. Nothing has been sent yet.",
+    ),
+  ).toBeVisible();
+  await expect(pile.getByRole("button", { name: /^Change Card 1\b/ })).toContainText(
+    "Front and back",
+  );
+  await expect(pile.getByRole("button", { name: /^Change Card 2\b/ })).toContainText("Front only");
+  // Its photos came back with it, and are pictures that can be shown.
+  await expect(pile.locator("img")).toHaveCount(3);
+  for (const picture of await pile.locator("img").all()) {
+    await expect
+      .poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBeGreaterThan(0);
+  }
+
   // Nothing has left the phone yet. Import sends each card, and the list shows them coming in.
   await page.getByRole("button", { name: "Import 2 cards" }).click();
   await expect(page).toHaveURL(/\/$/, { timeout: 30_000 });
