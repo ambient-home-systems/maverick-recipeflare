@@ -63,7 +63,7 @@ beforeAll(async () => {
 });
 
 describe("the migrations", () => {
-  it("are the five on disk, applied in order", async () => {
+  it("are the six on disk, applied in order", async () => {
     const applied = await db
       .prepare("SELECT name FROM d1_migrations ORDER BY id")
       .all<{ name: string }>();
@@ -73,6 +73,7 @@ describe("the migrations", () => {
       "version_guard/migration.sql",
       "seed_units/migration.sql",
       "import_work_and_review/migration.sql",
+      "seed_common_foods/migration.sql",
     ]);
   });
 
@@ -400,15 +401,16 @@ describe("deleting", () => {
   it("refuses to delete a food or a unit that a recipe uses", async () => {
     const teaspoon = "00000000-0000-7000-8000-020000000001";
     await db.batch([
-      insertRecipe(id(60), "Uses salt"),
+      insertRecipe(id(60), "Uses samphire"),
       db
         .prepare(
-          "INSERT INTO foods (id, name, name_key, created_at, updated_at) VALUES (?, 'salt', 'salt', ?, ?)",
+          // Not one of the foods every install starts with, whose names are taken.
+          "INSERT INTO foods (id, name, name_key, created_at, updated_at) VALUES (?, 'samphire', 'samphire', ?, ?)",
         )
         .bind(id(61), NOW, NOW),
       db
         .prepare(
-          "INSERT INTO recipe_ingredients (id, recipe_id, position, original_text, quantity, unit_id, food_id) VALUES (?, ?, 0, '1 tsp salt', 1, ?, ?)",
+          "INSERT INTO recipe_ingredients (id, recipe_id, position, original_text, quantity, unit_id, food_id) VALUES (?, ?, 0, '1 tsp samphire', 1, ?, ?)",
         )
         .bind(id(62), id(60), teaspoon, id(61)),
     ]);
@@ -437,7 +439,7 @@ describe("deleting", () => {
         .bind(id(80), NOW, NOW),
       db
         .prepare(
-          "INSERT INTO foods (id, name, name_key, label_id, created_at, updated_at) VALUES (?, 'milk', 'milk', ?, ?, ?)",
+          "INSERT INTO foods (id, name, name_key, label_id, created_at, updated_at) VALUES (?, 'goat milk', 'goat milk', ?, ?, ?)",
         )
         .bind(id(81), id(80), NOW, NOW),
       insertRecipe(id(82), "Imported"),

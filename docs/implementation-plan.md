@@ -77,6 +77,7 @@ Made by the owner on 22 Nov 2026 in answer to this plan's open questions, with l
 | Attachments (23 Nov 2026) | Files that are not images are supported | The editor and the recipe list them ([§4.3](#43-tables), as built in T1.10) |
 | Importing from sites that refuse apps (23 Nov 2026) | The importer asks for a page as a desktop browser does | [§7.3](#73-the-url-handler), as built in T1.12. The owner was told it gets past a site's refusal, may be against a site's terms, and will not always work |
 | Sending a recipe from the browser (23 Nov 2026) | A bookmark for the desktop browser sends the recipe page the browser is showing to the app | [§7.3](#73-the-url-handler). The browser headers did not get past the site in question; the owner's Mealie imports it because it runs on the home network and imitates a browser's connection, which a Worker cannot |
+| Foods a household starts with (1 Dec 2026) | The owner asked for common spices and dairy to be built in, with the ways cards write them: "salt & pepper" and "salt and pepper" had become two foods | A second seed migration adds 91 foods under two labels. It adds a food only where nothing of the household's own has its name, plural or other spellings ([data model](#31-tables), `foods`) |
 
 ## 1. Frontend framework
 
@@ -390,7 +391,7 @@ Index: `(label_id)`.
 | `standard_unit` | TEXT | yes | |
 | `created_at`, `updated_at` | TEXT | no | |
 
-A migration inserts 25 common units with fixed IDs. Teaspoon gets the alias `t`, tablespoon `T` and cup `C`, so that handwritten abbreviations match (see [§5.1](#51-rule-based-ingredient-parser)). `name_key` uniqueness applies to unit names; aliases are compared as written. Foods and labels start empty and are created as recipes are entered.
+A migration inserts 25 common units with fixed IDs. Teaspoon gets the alias `t`, tablespoon `T` and cup `C`, so that handwritten abbreviations match (see [§5.1](#51-rule-based-ingredient-parser)). `name_key` uniqueness applies to unit names; aliases are compared as written. Foods and labels started empty, created as recipes were entered. Since 1 Dec 2026 a second seed migration (`seed_common_foods`) gives every install 91 foods under two labels, "Spices and seasonings" and "Dairy and eggs", each with its plural and the other ways a card writes it ("oleo" for margarine, "salt & pepper" for salt and pepper). It runs on installs that already have recipes, so each food is inserted only when no food already there has its name, its plural or any of its other spellings, as a name, a plural or an alias: the household's own entries are never changed and never doubled. An alias is another spelling of the same thing, never a wider or narrower one: "basil" is not an alias of "dried basil". A household can rename or delete any of them; the migration is applied once and does not put them back.
 
 **`assets`** — images and attachments, owned by a recipe, an import job, or both in turn.
 

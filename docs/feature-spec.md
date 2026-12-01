@@ -195,6 +195,7 @@ The cook types a line the way it is written on the card. The rule-based parser (
 
 - Categories, tags and tools are picked in the editor from a searchable list, and a name that does not exist can be created in place.
 - Each kind has a manage screen that lists entries with the number of recipes using each, and allows renaming. Manage opens on an index of the six lists with a count each. A list has a box to add an entry at its top, and pressing an entry opens it in a sheet with its boxes, Save and Delete.
+- **The app starts with common foods.** Spices and seasonings, and dairy and eggs, are there from the first day, 91 in all, each with the other ways a card writes it. So "1/2 t. salt" is read at once, "oleo" is margarine, and "Salt & pepper", "salt and pepper" and "S & P" are one food, shown on the recipe as "salt and pepper". They are ordinary foods: each can be renamed, given other spellings, or deleted while no recipe uses it. A food the household had already entered under one of those names or spellings is left as it is, and the built-in one is not added beside it.
 - A food also takes a plural, a label, and other ways it is written: this is where a card's shorthand such as "B. Sugar" is given to brown sugar. A unit takes a plural, an abbreviation, other ways it is written, and whether amounts show as fractions.
 - A list offers a box to find an entry once it holds more than twelve.
 - Names are unique within a kind, ignoring case and extra spaces. Creating a duplicate selects the existing one.

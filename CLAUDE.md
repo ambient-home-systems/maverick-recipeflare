@@ -234,6 +234,7 @@ To be signed in locally, copy `.dev.vars.example` to `.dev.vars` and run `pnpm d
 - Never run `drizzle-kit push`.
 - A migration must work with the previously deployed code, because it is applied before the new code goes live. Dropping or renaming a column takes two releases.
 - Do not rebuild a parent table without the procedure in the plan's migration section.
+- Every install starts with units (`seed_units`) and with common foods under two labels (`seed_common_foods`). A food added to that list goes in a new migration, written the same way: inserted only when no food already there has its name, its plural or one of its other spellings, as a name, a plural or an alias. A seed must never change or double what a household has entered. An alias is another spelling of the same thing, never a wider or a narrower one.
 - The D1 binding is `DB`. Do not rename it.
 
 ### Auth
@@ -343,7 +344,7 @@ To be signed in locally, copy `.dev.vars.example` to `.dev.vars` and run `pnpm d
 - Web tests use Testing Library on happy-dom. Render a screen with `renderAt(path)` from `src/test-utils.tsx`, which mounts the whole app at an address with its own query cache and returns the `router` and the `queryClient`. Stub `fetch` with `vi.stubGlobal`; stubs and mocks are reset after each test by the config. `RecipesPage.test.tsx` shows how to stand in for the API, including a session that has run out.
 - Test tooling (`vitest`, the Cloudflare plugin, happy-dom) is installed at the workspace root only. Do not add `vitest` to a package: a second copy breaks the run.
 - Storage is isolated per test file, not per test. Use distinct IDs within a file, or reset and re-apply migrations.
-- `test/helpers.ts` has `seedLists()`, which gives a test file the fixtures' member, foods, units, labels and organizers, and `countingDatabase()`, which counts round trips.
+- `test/helpers.ts` has `seedLists()`, which gives a test file the fixtures' member, foods, units, labels and organizers, and `countingDatabase()`, which counts round trips. It first removes the units, foods and labels the migrations seed. A test that inserts a food by hand in a database that still has them needs a name that is not one of theirs.
 - A Worker test that needs a signed-in member builds its own app with `createApp({ fetchKeys })` and states every auth setting itself, as `test/auth.test.ts` does, so that a developer's `.dev.vars` cannot change the result. Test email addresses are at `example.com`.
 - Worker tests apply the real migration files before each test file (`test/apply-migrations.ts`), so a schema change needs its migration before its tests can pass.
 - New behaviour comes with a test. A bug fix comes with a test that fails without it.
