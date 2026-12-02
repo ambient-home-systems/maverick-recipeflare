@@ -8,6 +8,7 @@ import {
 import {
   validateMockAddSearch,
   validateMockAiLogSearch,
+  validateMockAiModelsSearch,
   validateMockCaptureSearch,
   validateMockCookSearch,
   validateMockEditorSearch,
@@ -18,6 +19,7 @@ import {
 } from "./mock/scenes";
 import { AddPage } from "./pages/AddPage";
 import { AiLogPage } from "./pages/AiLogPage";
+import { AiModelsPage } from "./pages/AiModelsPage";
 import { CapturePage } from "./pages/CapturePage";
 import { CookPage } from "./pages/CookPage";
 import { EditRecipePage, NewRecipePage, ReviewImportPage } from "./pages/EditorPage";
@@ -77,6 +79,12 @@ const mockAiLogRoute = createRoute({
   path: "/mock/ai-log",
   validateSearch: validateMockAiLogSearch,
   component: lazyRouteComponent(() => import("./mock/MockAiLog"), "MockAiLog"),
+});
+const mockAiModelsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/mock/ai-models",
+  validateSearch: validateMockAiModelsSearch,
+  component: lazyRouteComponent(() => import("./mock/MockAiModels"), "MockAiModels"),
 });
 const mockReportRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -162,6 +170,7 @@ const routeTree = rootRoute.addChildren([
   // Not one of the lists. A fixed address is matched before `$list`.
   at("/manage/import-report", ImportReportPage),
   at("/manage/ai-log", AiLogPage),
+  at("/manage/ai-models", AiModelsPage),
   at("/manage/$list", ManageListPage),
   at("/mock", MockIndex),
   at("/mock/tokens", MockTokens),
@@ -172,6 +181,7 @@ const routeTree = rootRoute.addChildren([
   mockCaptureRoute,
   mockReportRoute,
   mockAiLogRoute,
+  mockAiModelsRoute,
   mockRecipeRoute,
   mockEditRoute,
   mockNewRoute,

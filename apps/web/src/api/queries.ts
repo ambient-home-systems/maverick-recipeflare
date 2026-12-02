@@ -1,5 +1,6 @@
 import {
   AiLogResponse,
+  AiModelsResponse,
   CompareResponse,
   FoodListResponse,
   ImportDetail,
@@ -235,6 +236,24 @@ export function useAiLog() {
   return useQuery({
     queryKey: ["ai", "log"],
     queryFn: ({ signal }) => api("/ai/log", { schema: AiLogResponse, signal }),
+  });
+}
+
+/** The sets of AI models there are, and the one in use. */
+export function useAiModels() {
+  return useQuery({
+    queryKey: ["ai", "models"],
+    queryFn: ({ signal }) => api("/ai/models", { schema: AiModelsResponse, signal }),
+  });
+}
+
+/** Chooses the set of models the app uses from now on. The answer is the choice as it now stands. */
+export function useChooseAiModels() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (profile: string) =>
+      api("/ai/models", { method: "PUT", body: { profile }, schema: AiModelsResponse }),
+    onSuccess: (models) => queryClient.setQueryData(["ai", "models"], models),
   });
 }
 

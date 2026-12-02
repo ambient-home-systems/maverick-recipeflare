@@ -147,6 +147,36 @@ export function validateMockAiLogSearch(raw: Record<string, unknown>): {
   return scene === "log" ? {} : { scene };
 }
 
+/** The choice of AI models as its states: the owner's, another member's, and the rest. */
+export const AI_MODELS_SCENES = [
+  "owner",
+  "picked",
+  "saved",
+  "member",
+  "loading",
+  "failed",
+  "offline",
+] as const;
+export type AiModelsScene = (typeof AI_MODELS_SCENES)[number];
+export const AI_MODELS_SCENE_LABELS: Record<AiModelsScene, string> = {
+  owner: "The owner",
+  picked: "Another picked",
+  saved: "Just saved",
+  member: "Not the owner",
+  loading: "Loading",
+  failed: "Could not load",
+  offline: "Offline",
+};
+
+export function validateMockAiModelsSearch(raw: Record<string, unknown>): {
+  scene?: AiModelsScene;
+} {
+  const scene = (AI_MODELS_SCENES as readonly unknown[]).includes(raw.scene)
+    ? (raw.scene as AiModelsScene)
+    : "owner";
+  return scene === "owner" ? {} : { scene };
+}
+
 /** The import report as its states: what the owner sees on staging, what everyone else sees, and the rest. */
 export const REPORT_SCENES = ["owner", "plain", "empty", "loading", "failed", "offline"] as const;
 export type ReportScene = (typeof REPORT_SCENES)[number];
