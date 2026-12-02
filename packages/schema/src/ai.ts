@@ -178,10 +178,18 @@ export const AiLogResponse = z.object({
 });
 export type AiLogResponse = z.infer<typeof AiLogResponse>;
 
-/** One set of models the household can choose: its name, and the model that does each job. */
+/** A model as a choice names it: the ID it is asked by, and what a person calls it. */
+export const AiModelName = z.object({ id: z.string(), name: z.string() });
+export type AiModelName = z.infer<typeof AiModelName>;
+
+/** One set of models the household can choose: the name it is kept by, and the model that does each job. */
 export const AiProfileChoice = z.object({
   name: z.string(),
-  models: z.record(AiTask, z.string()),
+  models: z.record(AiTask, AiModelName),
+  /** True when one of its models needs the account to have a paid billing method. */
+  paid: z.boolean(),
+  /** True when nobody has yet run it on real cards. */
+  untried: z.boolean(),
 });
 export type AiProfileChoice = z.infer<typeof AiProfileChoice>;
 

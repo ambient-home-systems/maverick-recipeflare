@@ -1,10 +1,12 @@
-import { fixtureImportReport } from "@recipeflare/schema/fixtures";
+import { fixtureAiModels, fixtureImportReport } from "@recipeflare/schema/fixtures";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { titleFor } from "../pages/manage/aiModelsWords";
 import { type CompareSaid, ImportReportScreen } from "../pages/report/ImportReportScreen";
 import { REPORT_SCENE_LABELS, REPORT_SCENES } from "./scenes";
 
 const route = getRouteApi("/mock/report");
+const titleOf = titleFor(fixtureAiModels);
 
 /** The import report, drawn from sample numbers. Pressing a compare button starts nothing. */
 export function MockReport() {
@@ -17,10 +19,11 @@ export function MockReport() {
       <ImportReportScreen
         cards={scene === "empty" ? [] : shown}
         compareWith={scene === "owner" ? fixtureImportReport.compareWith : []}
+        titleOf={titleOf}
         onCompare={(profile) =>
           setSaid({
             problem: false,
-            words: `Started 3 runs with ${profile}. Each appears under its import as it finishes.`,
+            words: `Started 3 runs with ${titleOf(profile)}. Each appears under its import as it finishes.`,
           })
         }
         compareSaid={scene === "owner" ? said : null}

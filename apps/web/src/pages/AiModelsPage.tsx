@@ -4,7 +4,7 @@ import { useAiModels, useChooseAiModels } from "../api/queries";
 import { useSignedOut } from "../api/session";
 import { useOnline } from "../api/useOnline";
 import { AiModelsScreen, type ModelsSaid } from "./manage/AiModelsScreen";
-import { savedWords } from "./manage/aiModelsWords";
+import { savedWords, titleFor } from "./manage/aiModelsWords";
 
 /**
  * The choice of AI models at `/manage/ai-models`. It fetches the sets there
@@ -27,7 +27,7 @@ export function AiModelsPage() {
     choose.mutate(marked, {
       onSuccess: (now) => {
         setPicked(null);
-        setSaid({ problem: false, words: savedWords(now.profile) });
+        setSaid({ problem: false, words: savedWords(titleFor(now)(now.profile)) });
       },
       onError: (error) =>
         setSaid({

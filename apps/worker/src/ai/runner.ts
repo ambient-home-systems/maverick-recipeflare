@@ -326,7 +326,9 @@ export function createAiRunner(
     profile,
     async run<T>(request: AiRequest<T>): Promise<AiAnswer<T>> {
       const chosen = request.profile ? profileNamed(request.profile) : profile();
-      const model: AiModel = request.model ? { id: request.model } : chosen.models[request.task];
+      const model: AiModel = request.model
+        ? { id: request.model, name: request.model }
+        : chosen.models[request.task];
       const input = inputFor(request, model);
       const started = now();
       let last: BadAnswer | null = null;

@@ -42,15 +42,20 @@ const CHECK = {
 async function modelsFor(env: AppEnv["Bindings"], canChange: boolean): Promise<AiModelsResponse> {
   return {
     ...(await profileInUse(env)),
-    profiles: Object.values(AI_PROFILES).map(({ name, models }) => ({
-      name,
-      models: {
-        read: models.read.id,
-        build: models.build.id,
-        details: models.details.id,
-        translate: models.translate.id,
-      },
-    })),
+    profiles: Object.values(AI_PROFILES).map(({ name, models, untried }) => {
+      const said = ({ id, name }: (typeof models)[keyof typeof models]) => ({ id, name });
+      return {
+        name,
+        models: {
+          read: said(models.read),
+          build: said(models.build),
+          details: said(models.details),
+          translate: said(models.translate),
+        },
+        paid: Object.values(models).some((model) => model.paid === true),
+        untried: untried === true,
+      };
+    }),
     canChange,
   };
 }

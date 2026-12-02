@@ -72,7 +72,7 @@ function RunResult({ lead, run }: { lead: string; run: ImportRun }) {
   );
 }
 
-function CardRow({ card }: { card: ReportCard }) {
+function CardRow({ card, titleOf }: { card: ReportCard; titleOf: (profile: string) => string }) {
   const title = card.title || "Untitled";
   const meta = [
     card.kind === "photo" && card.card !== undefined
@@ -105,20 +105,26 @@ function CardRow({ card }: { card: ReportCard }) {
         {card.review ? (
           <RunResult
             lead={
-              card.profile ? `As you saved it, from the ${card.profile} draft` : "As you saved it"
+              card.profile
+                ? `As you saved it, from the draft by ${titleOf(card.profile)}`
+                : "As you saved it"
             }
             run={card}
           />
         ) : card.byHand ? (
           <p className="text-sm">
             <span className="font-semibold">Typed in by hand.</span> Nothing could be read from it
-            {card.profile ? ` with the ${card.profile} models` : ""}.
+            {card.profile ? ` with ${titleOf(card.profile)}` : ""}.
           </p>
         ) : (
           <p className="text-sm">Saved before changes were recorded.</p>
         )}
         {card.comparisons.map((run) => (
-          <RunResult key={run.id} lead={`Run again with ${run.profile ?? "AI"}`} run={run} />
+          <RunResult
+            key={run.id}
+            lead={`Run again with ${run.profile ? titleOf(run.profile) : "AI"}`}
+            run={run}
+          />
         ))}
       </div>
     </li>
@@ -133,6 +139,7 @@ function CardRow({ card }: { card: ReportCard }) {
 export function ImportReportScreen({
   cards,
   compareWith = [],
+  titleOf = (profile) => profile,
   onCompare,
   comparing = null,
   compareSaid = null,
@@ -145,6 +152,8 @@ export function ImportReportScreen({
   cards: ReportCard[] | null;
   /** The profiles the saved cards can be run again with. Empty for most people, and on most installs. */
   compareWith?: string[];
+  /** What a set of models is called, for the name it is kept by. Without it the kept name is shown. */
+  titleOf?: (profile: string) => string;
   onCompare?: (profile: string) => void;
   /** The profile whose runs are being started. */
   comparing?: string | null;
@@ -225,7 +234,7 @@ export function ImportReportScreen({
                       <span className="block font-semibold">
                         {sum.profile === null
                           ? "As you saved them"
-                          : `Run again with ${sum.profile}`}
+                          : `Run again with ${titleOf(sum.profile)}`}
                       </span>
                       <span className="block text-sm">
                         {sumWords(sum)}
@@ -242,7 +251,7 @@ export function ImportReportScreen({
               <SectionHead id="report-cards" title="Each import" />
               <ul aria-labelledby="report-cards">
                 {cards.map((card) => (
-                  <CardRow key={card.id} card={card} />
+                  <CardRow key={card.id} card={card} titleOf={titleOf} />
                 ))}
               </ul>
             </section>
@@ -269,7 +278,7 @@ export function ImportReportScreen({
                   disabled={comparing !== null || offline}
                   onClick={() => onCompare(profile)}
                 >
-                  {comparing === profile ? "Starting…" : `Run again with ${profile}`}
+                  {comparing === profile ? "Starting…" : `Run again with ${titleOf(profile)}`}
                 </Button>
               ))}
             </div>

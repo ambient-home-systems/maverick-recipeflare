@@ -3,7 +3,7 @@ import { AiCheckResponse, ErrorBody } from "@recipeflare/schema";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { AiFailure, classifyFailure } from "../src/ai/failure";
-import { AI_PROFILES, profileNamed } from "../src/ai/profiles";
+import { AI_PROFILES, profileNamed, toldNotToReason } from "../src/ai/profiles";
 import { createAiRunner, describeCut, jsonIn } from "../src/ai/runner";
 import { chatAnswer, signedIn, standInBinding } from "./helpers";
 
@@ -110,9 +110,10 @@ describe("asking a model", () => {
     // Left to reason, one card took minutes. A model added to a profile without the switch fails here.
     for (const profile of Object.values(AI_PROFILES)) {
       for (const [task, model] of Object.entries(profile.models)) {
-        expect(model.input?.chat_template_kwargs, `${profile.name}: ${task}`).toEqual({
-          enable_thinking: false,
-        });
+        expect(toldNotToReason(model), `${profile.name}: ${task}`).toBe(true);
+        // Its name is what the app shows in place of the ID.
+        expect(model.name.trim(), `${profile.name}: ${task}`).not.toBe("");
+        expect(model.name).not.toContain("/");
       }
     }
   });

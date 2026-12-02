@@ -1,4 +1,4 @@
-import type { AiProfileChoice } from "@recipeflare/schema";
+import type { AiModelsResponse, AiProfileChoice } from "@recipeflare/schema";
 import { modelName } from "../report/aiLogWords";
 
 /**
@@ -6,26 +6,65 @@ import { modelName } from "../report/aiLogWords";
  * lays them out.
  */
 
-/** A set's name as a heading: "standard" is "Standard". */
-export const setName = (name: string): string => name.charAt(0).toUpperCase() + name.slice(1);
+/** The models of a set, each once: the one that reads cards first. */
+const namesOf = ({ models }: AiProfileChoice): string[] => [
+  ...new Set(
+    [models.read, models.build, models.details, models.translate].map((model) => model.name),
+  ),
+];
 
-/**
- * What a set of models is, in a sentence or two: which model reads the cards
- * and which writes recipes up. "Writing up" is every job done on text.
- */
+/** What a set is called: its models by their own names. "Gemma 4 26B + Qwen 3.8 27B". */
+export const setTitle = (set: AiProfileChoice): string => namesOf(set).join(" + ");
+
+/** What a set does, in a sentence or two. "Writing up" is every job done on text. */
 export function setSentence({ models }: AiProfileChoice): string {
-  const reader = modelName(models.read);
+  const reader = models.read.name;
   const writers = [
-    ...new Set([models.build, models.details, models.translate].map((model) => modelName(model))),
+    ...new Set([models.build, models.details, models.translate].map((model) => model.name)),
   ];
   if (writers.length === 1 && writers[0] === reader) {
-    return `${reader} reads the cards and writes the recipes up.`;
+    return "One model reads the cards and writes the recipes up.";
   }
   return `${reader} reads the cards. ${writers.join(" and ")} ${
     writers.length === 1 ? "writes" : "write"
   } the recipes up.`;
 }
 
+/** What someone should know before choosing a set, when there is anything. */
+export function setCautions(set: Pick<AiProfileChoice, "paid" | "untried">): string {
+  return [
+    set.paid ? "Needs a paid Workers plan on the Cloudflare account." : "",
+    set.untried ? "Not tried on recipe cards yet." : "",
+  ]
+    .filter((caution) => caution !== "")
+    .join(" ");
+}
+
 /** What is said once a choice is kept. */
-export const savedWords = (name: string): string =>
-  `Saved. Imports use ${setName(name)} from now on, those already under way included.`;
+export const savedWords = (title: string): string =>
+  `Saved. Imports use ${title} from now on, those already under way included.`;
+
+/**
+ * Gives a set's title for the name it is kept by, for a page that is handed
+ * only that name, such as the import report. A name with no set, or no sets
+ * yet, is shown as it is.
+ */
+export const titleFor =
+  (models: AiModelsResponse | null | undefined) =>
+  (kept: string): string => {
+    const set = models?.profiles.find((profile) => profile.name === kept);
+    return set ? setTitle(set) : kept;
+  };
+
+/** Gives a model's own name for its ID. One no set has is shown by the end of its ID. */
+export const modelNameFor =
+  (models: AiModelsResponse | null | undefined) =>
+  (id: string): string => {
+    for (const profile of models?.profiles ?? []) {
+      const found = Object.values(profile.models).find((model) => model.id === id);
+      if (found) {
+        return found.name;
+      }
+    }
+    return modelName(id);
+  };

@@ -2,7 +2,7 @@ import { fixtureAiModels } from "@recipeflare/schema/fixtures";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { AiModelsScreen } from "../pages/manage/AiModelsScreen";
-import { savedWords } from "../pages/manage/aiModelsWords";
+import { savedWords, titleFor } from "../pages/manage/aiModelsWords";
 import { AI_MODELS_SCENE_LABELS, AI_MODELS_SCENES } from "./scenes";
 
 const route = getRouteApi("/mock/ai-models");
@@ -26,7 +26,11 @@ export function MockAiModels() {
         picked={picked ?? (scene === "picked" ? second : null)}
         onPick={setPicked}
         onSave={() => {}}
-        said={scene === "saved" && second ? { problem: false, words: savedWords(second) } : null}
+        said={
+          scene === "saved" && second
+            ? { problem: false, words: savedWords(titleFor(fixtureAiModels)(second)) }
+            : null
+        }
         failed={scene === "failed"}
         onRetry={() => {}}
         offline={scene === "offline"}
