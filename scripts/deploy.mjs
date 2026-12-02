@@ -34,6 +34,9 @@
 //   AI_COMPARE           Optional. "on" lets the owner run saved imports again
 //                        under another AI profile, from the import report. For
 //                        a staging install; every run is billed.
+//   INSTAGRAM_COOKIES    Optional. The cookies of an Instagram account made for
+//                        the video fetcher alone, in the Netscape format yt-dlp
+//                        reads. Stored as a Worker secret; never printed.
 //
 // Wrangler reads CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID itself.
 //
@@ -59,6 +62,7 @@ const SECRET_NAMES = [
   "AI_LOG_CONTENT",
   "AI_DAILY_IMPORTS",
   "AI_COMPARE",
+  "INSTAGRAM_COOKIES",
 ];
 
 function fail(message) {
@@ -201,6 +205,29 @@ function dockerRuns() {
   return succeeds("docker", ["info"]);
 }
 
+/** The bucket this environment's Worker keeps its files in (the MEDIA binding). */
+function mediaBucket(envName) {
+  const config = parseJsonc(readFileSync(join(root, "wrangler.jsonc"), "utf8"));
+  const buckets = (envName ? config.env?.[envName]?.r2_buckets : config.r2_buckets) ?? [];
+  const name = buckets.find((bucket) => bucket.binding === "MEDIA")?.bucket_name;
+  return typeof name === "string" && /^[a-z0-9-]{3,63}$/.test(name) ? name : null;
+}
+
+/** The lifecycle rule that deletes what video imports fetched (docs/phase-3-plan.md §5.5). */
+const MEDIA_RULE = { name: "import-media-7-days", prefix: "import-media/", days: "7" };
+
+/** What a command printed, or null if it failed. Nothing is shown: a listing may name the account. */
+function output(command, args) {
+  const result = spawnSync(command, args, {
+    cwd: root,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+    shell: process.platform === "win32",
+    env: { ...process.env, CI: process.env.CI ?? "true" },
+  });
+  return result.status === 0 ? `${result.stdout}\n${result.stderr}` : null;
+}
+
 function hasMigrations() {
   return (
     existsSync(migrationsDir) && readdirSync(migrationsDir).some((name) => !name.startsWith("."))
@@ -250,6 +277,35 @@ if (!dryRun) {
       console.log(`\ndeploy: queue ${queue} exists`);
     } else {
       runRedacted(`create queue ${queue}`, "pnpm", ["exec", "wrangler", "queues", "create", queue]);
+    }
+  }
+}
+
+if (!dryRun) {
+  const bucket = mediaBucket(env);
+  if (bucket !== null) {
+    const rules = output("pnpm", ["exec", "wrangler", "r2", "bucket", "lifecycle", "list", bucket]);
+    if (rules?.includes(MEDIA_RULE.name)) {
+      console.log(`\ndeploy: ${bucket} deletes video imports' media after ${MEDIA_RULE.days} days`);
+    } else {
+      runRedacted(
+        `make ${bucket} delete video imports' media after ${MEDIA_RULE.days} days`,
+        "pnpm",
+        [
+          "exec",
+          "wrangler",
+          "r2",
+          "bucket",
+          "lifecycle",
+          "add",
+          bucket,
+          MEDIA_RULE.name,
+          MEDIA_RULE.prefix,
+          "--expire-days",
+          MEDIA_RULE.days,
+          "--force",
+        ],
+      );
     }
   }
 }

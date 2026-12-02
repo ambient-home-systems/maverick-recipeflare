@@ -155,7 +155,7 @@ export function postOf(info: Info): Post {
 }
 
 /** The arguments for reading a post's metadata. The link comes last, after `--`, so it is never read as an option. */
-export function probeArgs(url: string): string[] {
+export function probeArgs(url: string, cookies: string[] = []): string[] {
   return [
     "--dump-single-json",
     "--skip-download",
@@ -164,15 +164,22 @@ export function probeArgs(url: string): string[] {
     "--no-progress",
     "--socket-timeout",
     "20",
+    ...cookies,
     "--",
     url,
   ];
 }
 
 /** Asks yt-dlp about one post. Never throws: a failure is an answer. */
-export async function probe(run: Run, ytDlp: string, version: string, url: string): Promise<Probe> {
+export async function probe(
+  run: Run,
+  ytDlp: string,
+  version: string,
+  url: string,
+  cookies: string[] = [],
+): Promise<Probe> {
   const started = Date.now();
-  const result = await run(ytDlp, probeArgs(url), PROBE_TIMEOUT_MS);
+  const result = await run(ytDlp, probeArgs(url, cookies), PROBE_TIMEOUT_MS);
   const milliseconds = Date.now() - started;
   if (result.timedOut) {
     return {

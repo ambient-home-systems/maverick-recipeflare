@@ -42,6 +42,9 @@ function standIn(answer: FetcherAnswer): FetcherTool & { asked: string[] } {
       asked.push(url);
       return answer;
     },
+    async download() {
+      return { ok: false, ytDlp: "unknown", milliseconds: 0, reason: "unavailable", detail: "" };
+    },
   };
 }
 
@@ -167,5 +170,91 @@ describe("fetcherFor", () => {
   it("is null on an install with no fetcher", () => {
     expect(fetcherFor({})).toBeNull();
     expect(fetcherFor(env)).not.toBeNull();
+  });
+});
+
+describe("fetcherFrom's download", () => {
+  const WANT = { subtitles: ["en"], audio: false, frames: 1, pictures: false, seconds: 60 };
+  const FETCHED = {
+    ok: true,
+    ytDlp: "2026.11.23",
+    milliseconds: 4200,
+    id: "fetch-0001",
+    files: [
+      { name: "subs.en.vtt", kind: "subtitles", bytes: 6, language: "en" },
+      { name: "frame-1.jpg", kind: "frame", bytes: 4, language: null },
+    ],
+    cut: false,
+  };
+
+  /** The fetcher's program, standing in: a fetch, its files, and letting them go. */
+  function program(
+    files: Record<string, string | null> = { "subs.en.vtt": "WEBVTT", "frame-1.jpg": "jpeg" },
+  ) {
+    const asked: string[] = [];
+    const namespace = {
+      getByName: () => ({
+        fetch: async (input: string, init?: RequestInit) => {
+          const path = new URL(input).pathname;
+          asked.push(`${init?.method ?? "GET"} ${path}`);
+          if (path === "/fetch") {
+            return Response.json(FETCHED);
+          }
+          const name = path.split("/").at(-1) ?? "";
+          if (init?.method === "DELETE") {
+            return new Response(null, { status: 204 });
+          }
+          const body = files[name];
+          return body === null || body === undefined
+            ? new Response("gone", { status: 404 })
+            : new Response(body);
+        },
+      }),
+    } as unknown as DurableObjectNamespace;
+    return { namespace, asked };
+  }
+
+  it("hands each file over as it arrives, then lets the fetcher forget them", async () => {
+    const { namespace, asked } = program();
+    const kept: [string, string][] = [];
+
+    const answer = await fetcherFrom(namespace).download(
+      "https://youtu.be/abc",
+      WANT,
+      async (file, body) => {
+        kept.push([file.name, new TextDecoder().decode(body)]);
+      },
+    );
+
+    expect(answer).toMatchObject({ ok: true, id: "fetch-0001" });
+    expect(kept).toEqual([
+      ["subs.en.vtt", "WEBVTT"],
+      ["frame-1.jpg", "jpeg"],
+    ]);
+    expect(asked).toEqual([
+      "POST /fetch",
+      "GET /files/fetch-0001/subs.en.vtt",
+      "GET /files/fetch-0001/frame-1.jpg",
+      "DELETE /files/fetch-0001",
+    ]);
+  });
+
+  it("fails as a whole when a file cannot be had, and still lets the fetcher forget them", async () => {
+    const { namespace, asked } = program({ "subs.en.vtt": "WEBVTT", "frame-1.jpg": null });
+
+    const answer = await fetcherFrom(namespace).download(
+      "https://youtu.be/abc",
+      WANT,
+      async () => {},
+    );
+
+    expect(answer).toMatchObject({ ok: false, reason: "failed" });
+    expect(asked.at(-1)).toBe("DELETE /files/fetch-0001");
+  });
+
+  it("is unavailable where there is no Container, as in the tests", async () => {
+    const tool = fetcherFor(env);
+    const answer = await tool?.download("https://youtu.be/abc", WANT, async () => {});
+    expect(answer).toMatchObject({ ok: false, reason: "unavailable" });
   });
 });

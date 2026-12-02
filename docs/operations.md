@@ -259,6 +259,14 @@ This is the first task of Phase 3, and its numbers decide how much the rest can 
 
 A refusal is not tried again from somewhere else, as a recipe page's is not.
 
+### What a video import fetches (T3.4)
+
+When a video's post text holds no recipe, the import fetches what the video has: its captions, or its audio when it has none, six frames, or a picture post's pictures. They are kept in R2 under `import-media/<import's id>/`, never served to the app, and deleted when the import is removed. Each deploy makes sure the bucket has a lifecycle rule, `import-media-7-days`, that deletes everything under `import-media/` after seven days.
+
+To see it work on staging: import a TikTok, an Instagram Reel and a YouTube Short whose post text holds no recipe. Each should end on the list ready to review as a bookmark, saying what the video has was fetched. In the Cloudflare dashboard, **R2** > the staging bucket > `import-media/`, there is a folder for each import with its files: `subs.<language>.vtt` or `audio.mp3`, and `frame-1.jpg` to `frame-6.jpg`. The bucket's **Settings** show the rule `import-media-7-days`. An import's ID is in `/api/v1/imports`, opened in the browser.
+
+**Instagram cookies.** Instagram answered the checks of T3.1 without a sign-in, so there are none. If it starts to refuse ("requires a log in", "login required"), make an Instagram account for this alone, never the household's own, sign in to it in a browser, export its cookies in the Netscape format, and add the whole file as the secret `INSTAGRAM_COOKIES` of the GitHub environment. Deploy; the fetcher uses them for Instagram links only, from its next start. That account may be flagged by Instagram; the build plan accepted that.
+
 ## The database
 
 Each deploy applies any new database migrations before it uploads the code. The first deploy after the schema was added (T0.11) creates every table, the search index and its triggers, and 25 units.

@@ -119,3 +119,51 @@ export const FetcherCheckResponse = z.object({
   oembed: OembedCheck.nullable().default(null),
 });
 export type FetcherCheckResponse = z.infer<typeof FetcherCheckResponse>;
+
+/** What the `download` stage asks the fetcher for (`POST /fetch` in its program). */
+export type FetcherWant = {
+  /** Languages of captions to fetch, the video's own first. Empty for none. */
+  subtitles: string[];
+  audio: boolean;
+  /** How many frames, spread through the video. Nought for none. */
+  frames: number;
+  /** A post of pictures: fetch its pictures. */
+  pictures: boolean;
+  /** The video's length, when the probe said. */
+  seconds: number | null;
+};
+
+export const FetchedFileKind = z.enum(["subtitles", "audio", "frame", "picture"]);
+export type FetchedFileKind = z.infer<typeof FetchedFileKind>;
+
+/** One file the fetcher fetched, as its program names it. */
+export const FetchedFile = z.object({
+  name: z.string().regex(/^[a-z0-9][a-z0-9._-]{0,80}$/i),
+  kind: FetchedFileKind,
+  bytes: z.int().min(0),
+  /** For captions, the language they are in. */
+  language: z.string().max(40).nullable(),
+});
+export type FetchedFile = z.infer<typeof FetchedFile>;
+
+/** The fetcher's answer to `POST /fetch`: the files it has ready, or why it has none. */
+export const FetcherDownload = z.discriminatedUnion("ok", [
+  z.object({
+    ok: z.literal(true),
+    ytDlp: z.string().max(40),
+    milliseconds: z.int().min(0),
+    /** Which fetch the files belong to, to ask for each and to let them go. */
+    id: z.string().regex(/^[a-z0-9-]{8,64}$/),
+    files: z.array(FetchedFile).max(40),
+    /** True when the audio was cut at the hour (decision 9 of the plan). */
+    cut: z.boolean(),
+  }),
+  z.object({
+    ok: z.literal(false),
+    ytDlp: z.string().max(40),
+    milliseconds: z.int().min(0),
+    reason: FetcherReason,
+    detail: z.string().max(300),
+  }),
+]);
+export type FetcherDownload = z.infer<typeof FetcherDownload>;
