@@ -1,5 +1,6 @@
 import {
   canonicalVideo,
+  FetchedFile,
   type FetchedPost,
   type FetcherReason,
   type FetcherWant,
@@ -11,9 +12,16 @@ import {
   type VideoPlatform,
   videoLink,
 } from "@recipeflare/schema";
-import { keepImportMedia } from "../media";
+import { AiFailure } from "../ai/failure";
+import { FRAMES_PROMPT, LISTEN_VERSION } from "../ai/prompts";
+import type { AiImage } from "../ai/runner";
+import { importMediaKey, keepImportMedia } from "../media";
+import { doubtsAbout } from "./build";
+import { captionsText } from "./captions";
 import { afterBuild, detailsStage } from "./details";
+import { heardDoubts } from "./heard";
 import { draftWithOrganizers } from "./organizers";
+import { CardReading } from "./photo";
 import {
   type ImportHandler,
   isLastAttempt,
@@ -36,8 +44,12 @@ import { checkedUrl } from "./url";
  * When the post text holds no recipe, `download` fetches what the video itself
  * has: its captions in its own language when it has some, its audio when it
  * has none, six frames, or a picture post's pictures, into R2 under
- * `import-media/<job>/`. Reading them is T3.5's; until then the import ends
- * there as a bookmark.
+ * `import-media/<job>/`. Then each ten-minute piece of audio is listened to,
+ * one `listen:<n>` stage each, so that a retry goes on from the piece that
+ * failed; the frames or pictures are read for the words on screen (`frames`);
+ * and `build` writes the recipe up from everything gathered, each part
+ * labelled. A line only the sound has, or an amount the video says otherwise,
+ * is marked for review (`heardDoubts()`).
  */
 
 /** What the `post` stage keeps of a post for `build`, `download`, or a bookmark. */
@@ -84,12 +96,9 @@ const NOT_HAD: Record<FetcherReason, string> = {
 };
 
 const NOTES = {
-  fetched:
-    "The post's text holds no recipe. What the video has was fetched, but the app cannot read it yet.",
+  nothingSaid: "Nothing in the post, its sound or its pictures could be read as a recipe.",
   noFetcher:
     "Videos cannot be read on this install. If the post's text holds the recipe, paste it on the Add page.",
-  notInPost:
-    "The post's text holds no recipe, and the app cannot read the video itself yet. The post's text is beside it.",
   noRecipe: "No recipe could be read from the post's text, which is beside it.",
 };
 
@@ -238,9 +247,189 @@ async function downloadStage(
     }
     return bookmark(link, platform, post, NOT_HAD[fetched.reason]);
   }
-  // Reading what was fetched is T3.5's. Until then the import ends here.
-  return bookmark(link, platform, post, fetched.files.length > 0 ? NOTES.fetched : NOTES.notInPost);
+  const gathered: Gathered = { files: fetched.files, cut: fetched.cut, heard: [], screen: null };
+  return new NextStage(nextStage(gathered), { post, ...gathered });
 }
+
+/** What the stages after `download` gather, kept in `work` beside the post. */
+type Gathered = {
+  files: FetchedFile[];
+  /** True when the audio ran past the hour and was cut there. */
+  cut: boolean;
+  /** What each piece of audio said, in order, as far as it has been listened to. */
+  heard: string[];
+  /** The words on screen, once the frames were read; null before. */
+  screen: { text: string; unsure: { words: string; why: string }[] } | null;
+};
+
+function gatheredIn(work: Record<string, unknown>): Gathered {
+  const files = FetchedFile.array().safeParse(work.files);
+  const screen = work.screen as Gathered["screen"] | undefined;
+  return {
+    files: files.success ? files.data : [],
+    cut: work.cut === true,
+    heard: strings(work.heard),
+    screen:
+      screen && typeof screen.text === "string"
+        ? { text: screen.text, unsure: Array.isArray(screen.unsure) ? screen.unsure : [] }
+        : null,
+  };
+}
+
+const pieces = (gathered: Gathered) =>
+  gathered.files
+    .filter((file) => file.kind === "audio")
+    .map((file) => file.name)
+    .sort();
+const pictures = (gathered: Gathered) =>
+  gathered.files.filter((file) => file.kind === "frame" || file.kind === "picture");
+
+/** The stage that comes next: the next piece to listen to, then the words on screen, then the write-up. */
+function nextStage(gathered: Gathered): string {
+  if (gathered.heard.length < pieces(gathered).length) {
+    return `listen:${gathered.heard.length + 1}`;
+  }
+  if (gathered.screen === null && pictures(gathered).length > 0) {
+    return "frames";
+  }
+  return "build";
+}
+
+/** A ten-minute piece of audio may take a while to write down. */
+const LISTEN_TIMEOUT_MS = 180_000;
+/** Reading pictures is the slowest thing a model is asked, as for a card. */
+const FRAMES_TIMEOUT_MS = 180_000;
+
+async function mediaBytes(media: R2Bucket, jobId: string, name: string): Promise<Uint8Array> {
+  const file = await media.get(importMediaKey(jobId, name));
+  if (!file) {
+    // Gone: older than the seven days media is kept, or removed. Fetch it again.
+    throw new RetryableImportError(`What the video had (${name}) is no longer kept.`);
+  }
+  return new Uint8Array(await file.arrayBuffer());
+}
+
+/** `listen:<n>`: the n-th piece of audio, written down. One piece a stage. */
+async function listenStage(
+  job: Parameters<ImportHandler>[0],
+  post: Post,
+  gathered: Gathered,
+  tools: Parameters<ImportHandler>[2],
+) {
+  const number = Number(job.stage?.slice("listen:".length));
+  const name = pieces(gathered)[number - 1];
+  if (name === undefined || number !== gathered.heard.length + 1) {
+    // A message for a piece already listened to, or none: go on from where the work is.
+    return new NextStage(nextStage(gathered), { post, ...gathered });
+  }
+  const audio = await mediaBytes(tools.env.MEDIA, job.id, name);
+  const answer = await tools.ai.transcribe({
+    audio,
+    language: post.language,
+    promptVersion: LISTEN_VERSION,
+    timeoutMs: LISTEN_TIMEOUT_MS,
+  });
+  const next = { ...gathered, heard: [...gathered.heard, answer.value.text] };
+  return new NextStage(nextStage(next), { post, ...next });
+}
+
+const pictureType = (name: string) =>
+  name.endsWith(".png") ? "image/png" : name.endsWith(".webp") ? "image/webp" : "image/jpeg";
+
+/** `frames`: the words shown in the frames, or in a post's pictures, copied as written. */
+async function framesStage(
+  job: Parameters<ImportHandler>[0],
+  post: Post,
+  gathered: Gathered,
+  tools: Parameters<ImportHandler>[2],
+) {
+  const shown = pictures(gathered);
+  const images: AiImage[] = [];
+  for (const file of shown) {
+    images.push({
+      type: pictureType(file.name),
+      bytes: await mediaBytes(tools.env.MEDIA, job.id, file.name),
+    });
+  }
+  const ask = (some: AiImage[]) =>
+    tools.ai.run({
+      task: "read",
+      promptVersion: FRAMES_PROMPT.version,
+      system: FRAMES_PROMPT.system,
+      prompt:
+        some.length === 1
+          ? "One picture from a cooking video or a post."
+          : `${some.length} pictures from a cooking video or a post, in order.`,
+      images: some,
+      schema: CardReading,
+      schemaName: "screen_reading",
+      timeoutMs: FRAMES_TIMEOUT_MS,
+    });
+  let readings: CardReading[];
+  try {
+    readings = [(await ask(images)).value];
+  } catch (error) {
+    // A model that will not take every picture in one message is shown them one at a time.
+    if (!(error instanceof AiFailure && error.reason === "request" && images.length > 1)) {
+      throw error;
+    }
+    readings = [];
+    for (const image of images) {
+      readings.push((await ask([image])).value);
+    }
+  }
+  const screen = {
+    text: readings
+      .filter((reading) => reading.readable)
+      .flatMap((reading) => reading.sides)
+      .filter((side) => side.trim() !== "")
+      .join("\n\n"),
+    unsure: readings.flatMap((reading) => reading.unsure),
+  };
+  const next = { ...gathered, screen };
+  return new NextStage(nextStage(next), { post, ...next });
+}
+
+/** The captions of the video, as one text, from the file in its own language: the first fetched. */
+async function captionsOf(
+  job: Parameters<ImportHandler>[0],
+  gathered: Gathered,
+  tools: Parameters<ImportHandler>[2],
+): Promise<string> {
+  const file = gathered.files.find((one) => one.kind === "subtitles");
+  if (file === undefined) {
+    return "";
+  }
+  return captionsText(
+    new TextDecoder().decode(await mediaBytes(tools.env.MEDIA, job.id, file.name)),
+  );
+}
+
+/**
+ * The words a draft is written up from, each part labelled by where it came
+ * from, as the build plan has it: the post text leads for the title and the
+ * ingredients, what was said for the steps. A post text alone is given as it is.
+ */
+export function videoSource(parts: {
+  post: string | null;
+  captions: string;
+  heard: string;
+  screen: string;
+}): string {
+  const labelled = [
+    ["Post text", parts.post ?? ""],
+    ["Captions on the video", parts.captions],
+    ["Said in the video", parts.heard],
+    ["Words on screen", parts.screen],
+  ].filter(([, text]) => (text ?? "").trim() !== "");
+  if (labelled.length === 1 && labelled[0]?.[0] === "Post text") {
+    return labelled[0][1] ?? "";
+  }
+  return labelled.map(([label, text]) => `${label}:\n${(text ?? "").trim()}`).join("\n\n");
+}
+
+/** Said when only the first hour of a long video was listened to. */
+export const CUT_DOUBT = "The video runs past an hour; only its first hour was listened to.";
 
 export const importFromVideo: ImportHandler = async (job, input, tools, work) => {
   if (job.stage === "translate") {
@@ -254,12 +443,26 @@ export const importFromVideo: ImportHandler = async (job, input, tools, work) =>
 
   if (job.stage === "build") {
     const post = postIn(work);
-    const source = post.text ?? "";
+    const gathered = gatheredIn(work);
+    const captions = await captionsOf(job, gathered, tools);
+    const heard = gathered.heard.join("\n");
+    const screen = gathered.screen?.text ?? "";
+    const source = videoSource({ post: post.text, captions, heard, screen });
+    if (source.trim() === "") {
+      return bookmark(link, platform, post, NOTES.nothingSaid);
+    }
     try {
       const draft = await draftWithOrganizers(source, tools);
+      const doubts = [
+        ...draft.doubts,
+        ...heardDoubts(draft, `${post.text ?? ""}\n${screen}`, `${captions}\n${heard}`),
+        ...doubtsAbout(draft, gathered.screen?.unsure ?? []),
+        ...(gathered.cut ? [{ where: "title", why: CUT_DOUBT }] : []),
+      ];
       return await afterBuild(
         {
           ...draft,
+          doubts,
           sourceUrl: canonicalVideo(link) ?? link,
           sourceName: draft.sourceName ?? post.uploader?.slice(0, LIMITS.sourceNameLength) ?? null,
           imageUrl: pictureOf(post.picture),
@@ -269,13 +472,24 @@ export const importFromVideo: ImportHandler = async (job, input, tools, work) =>
         post.sites,
       );
     } catch (error) {
-      // The rule thought the post held a recipe and the model found none: a
-      // video, unlike pasted text, still has its link worth keeping.
+      // A model found no recipe in what the video gave: its link is still worth keeping.
       if (error instanceof PermanentImportError && error.code === "too_thin") {
-        return bookmark(link, platform, post, NOTES.noRecipe);
+        return bookmark(
+          link,
+          platform,
+          post,
+          gathered.files.length > 0 ? NOTES.nothingSaid : NOTES.noRecipe,
+        );
       }
       throw error;
     }
+  }
+
+  if (job.stage?.startsWith("listen:")) {
+    return listenStage(job, postIn(work), gatheredIn(work), tools);
+  }
+  if (job.stage === "frames") {
+    return framesStage(job, postIn(work), gatheredIn(work), tools);
   }
 
   if (job.stage === "download") {

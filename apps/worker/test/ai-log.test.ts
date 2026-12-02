@@ -209,6 +209,7 @@ describe("GET /api/v1/ai/log", () => {
     milliseconds: 6000,
     inputTokens: 1000,
     outputTokens: 200,
+    audioSeconds: null,
     tries: 1,
     outcome: "ok",
     detail: null,

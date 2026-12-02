@@ -1,4 +1,5 @@
 import {
+  type AiTask,
   checkDraft,
   compareWithDraft,
   type ImportJob,
@@ -9,7 +10,7 @@ import { z } from "zod";
 import { AiFailure } from "../ai/failure";
 import { loggedRunner } from "../ai/log";
 import { profileNamed } from "../ai/profiles";
-import type { AiAnswer, AiRequest, AiRunner, AiSettings } from "../ai/runner";
+import type { AiAnswer, AiRequest, AiRunner, AiSettings, AiTranscribeRequest } from "../ai/runner";
 import {
   type AiCallRecord,
   advanceImportJob,
@@ -185,7 +186,9 @@ const LAST_ATTEMPT = 4;
 /** Whether this run of a job is its last: a handler that would ask for another try gives its fallback instead. */
 export const isLastAttempt = (job: Pick<ImportJob, "attempts">) => job.attempts >= LAST_ATTEMPT;
 /** No import has this many stages. One that asks for more is going round in circles. */
-const MAX_STAGES = 8;
+// A video can take a dozen: its post, its download, up to six pieces of audio, its
+// frames, its write-up, the lines the rules cannot read, and a translation.
+const MAX_STAGES = 16;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** A minute, then two, then four: a site that is down is given time to come back. */
@@ -226,60 +229,73 @@ function aiForJob(
     source: under ? "comparison" : "import",
     importJobId: jobId,
   });
+  /** Makes one call for the job, after the day's limit is checked, and keeps it in the job's record. */
+  async function counted<T>(
+    asked: { task: AiTask; promptVersion?: string; model?: string },
+    call: () => Promise<AiAnswer<T>>,
+  ): Promise<AiAnswer<T>> {
+    if (calls.length === 0) {
+      // A job that has already asked a model is let finish: stopping it
+      // half-way would waste what it has spent.
+      const since = new Date(Date.now() - DAY_MS).toISOString();
+      if ((await countAiImports(tools.env.DB, since, jobId)) >= limit) {
+        throw new AiFailure("limit", false, "Today's allowance of AI imports is used up.");
+      }
+    }
+    const started = Date.now();
+    let answer: AiAnswer<T>;
+    try {
+      answer = await call();
+    } catch (error) {
+      // A call that gave no answer is kept too, with how long it was waited
+      // for: without it nobody can say afterwards why an import was slow.
+      // One that was never made (no such profile) has nothing to record.
+      if (error instanceof AiFailure && error.reason !== "settings") {
+        calls.push({
+          task: asked.task,
+          profile: profile().name,
+          model: asked.model ?? profile().models[asked.task].id,
+          prompt: asked.promptVersion ?? null,
+          milliseconds: Date.now() - started,
+          inputTokens: error.usage?.inputTokens ?? null,
+          outputTokens: error.usage?.outputTokens ?? null,
+          tries: 0,
+          at: new Date().toISOString(),
+          // With where a cut-off answer stopped, when the runner could say: counts, never its words.
+          failed:
+            `${error.reason}: ${error.message}${error.detail ? ` (${error.detail})` : ""}`.slice(
+              0,
+              300,
+            ),
+        });
+      }
+      throw error;
+    }
+    calls.push({
+      task: answer.task,
+      profile: answer.profile,
+      model: answer.model,
+      prompt: answer.promptVersion,
+      milliseconds: answer.milliseconds,
+      inputTokens: answer.usage?.inputTokens ?? null,
+      outputTokens: answer.usage?.outputTokens ?? null,
+      reasoningTokens: answer.usage?.reasoningTokens ?? null,
+      audioSeconds: answer.audioSeconds ?? null,
+      tries: answer.tries,
+      at: new Date().toISOString(),
+    });
+    return answer;
+  }
+
   return {
     profile,
-    async run<T>(asked: AiRequest<T>) {
+    run<T>(asked: AiRequest<T>) {
       const request: AiRequest<T> = under ? { ...asked, profile: under } : asked;
-      if (calls.length === 0) {
-        // A job that has already asked a model is let finish: stopping it
-        // half-way would waste what it has spent.
-        const since = new Date(Date.now() - DAY_MS).toISOString();
-        if ((await countAiImports(tools.env.DB, since, jobId)) >= limit) {
-          throw new AiFailure("limit", false, "Today's allowance of AI imports is used up.");
-        }
-      }
-      const started = Date.now();
-      let answer: AiAnswer<T>;
-      try {
-        answer = await ai.run(request);
-      } catch (error) {
-        // A call that gave no answer is kept too, with how long it was waited
-        // for: without it nobody can say afterwards why an import was slow.
-        // One that was never made (no such profile) has nothing to record.
-        if (error instanceof AiFailure && error.reason !== "settings") {
-          calls.push({
-            task: request.task,
-            profile: profile().name,
-            model: request.model ?? profile().models[request.task].id,
-            prompt: request.promptVersion ?? null,
-            milliseconds: Date.now() - started,
-            inputTokens: error.usage?.inputTokens ?? null,
-            outputTokens: error.usage?.outputTokens ?? null,
-            tries: 0,
-            at: new Date().toISOString(),
-            // With where a cut-off answer stopped, when the runner could say: counts, never its words.
-            failed:
-              `${error.reason}: ${error.message}${error.detail ? ` (${error.detail})` : ""}`.slice(
-                0,
-                300,
-              ),
-          });
-        }
-        throw error;
-      }
-      calls.push({
-        task: answer.task,
-        profile: answer.profile,
-        model: answer.model,
-        prompt: answer.promptVersion,
-        milliseconds: answer.milliseconds,
-        inputTokens: answer.usage?.inputTokens ?? null,
-        outputTokens: answer.usage?.outputTokens ?? null,
-        reasoningTokens: answer.usage?.reasoningTokens ?? null,
-        tries: answer.tries,
-        at: new Date().toISOString(),
-      });
-      return answer;
+      return counted(request, () => ai.run(request));
+    },
+    transcribe(asked: AiTranscribeRequest) {
+      const request: AiTranscribeRequest = under ? { ...asked, profile: under } : asked;
+      return counted({ ...request, task: "listen" }, () => ai.transcribe(request));
     },
   };
 }

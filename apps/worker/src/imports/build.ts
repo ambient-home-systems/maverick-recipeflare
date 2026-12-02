@@ -79,7 +79,7 @@ function stated(value: string | null, source: Source, max: number): string | nul
   return text !== "" && source.missing(text).length === 0 ? text.slice(0, max) : null;
 }
 
-const doubtText = (why: string) => why.trim().slice(0, LIMITS.doubtLength);
+export const doubtText = (why: string) => why.trim().slice(0, LIMITS.doubtLength);
 
 /**
  * Makes a draft of what a model read, checked against the text it read from.

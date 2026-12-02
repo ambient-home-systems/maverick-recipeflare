@@ -45,7 +45,9 @@ function programs(refuse: { what: string; stderr: string } | null = null) {
     calls.push({ program, args });
     const what =
       program === "ffmpeg"
-        ? "frame"
+        ? args.includes("segment")
+          ? "split"
+          : "frame"
         : program === "gallery-dl"
           ? "pictures"
           : args.includes("--write-subs")
@@ -62,6 +64,11 @@ function programs(refuse: { what: string; stderr: string } | null = null) {
       await writeFile(outOf(args, "mp3"), "ID3 audio");
     } else if (what === "video") {
       await writeFile(outOf(args, "mp4"), "video");
+    } else if (what === "split") {
+      // Two pieces of ten minutes or less.
+      const pattern = args.at(-1) ?? "";
+      await writeFile(pattern.replace("%02d", "00"), "ID3 piece one");
+      await writeFile(pattern.replace("%02d", "01"), "ID3 piece two");
     } else if (what === "frame") {
       await writeFile(args.at(-1) ?? "", "jpeg");
     } else {
@@ -105,12 +112,16 @@ describe("download", () => {
     }
     expect(answer.files.map(({ name, kind, language }) => [name, kind, language])).toEqual([
       ["subs.en-orig.vtt", "subtitles", "en-orig"],
-      ["audio.mp3", "audio", null],
+      ["audio-00.mp3", "audio", null],
+      ["audio-01.mp3", "audio", null],
       ["frame-1.jpg", "frame", null],
       ["frame-2.jpg", "frame", null],
       ["frame-3.jpg", "frame", null],
     ]);
-    expect(await readdir(join(root, "fetch-0001"))).not.toContain("video.mp4");
+    const left = await readdir(join(root, "fetch-0001"));
+    expect(left).not.toContain("video.mp4");
+    // The whole audio is not kept beside its pieces.
+    expect(left).not.toContain("audio.mp3");
     // Every program was given its link after "--", and the audio as mono MP3 up to the hour.
     for (const call of calls.filter((c) => c.program === "yt-dlp")) {
       expect(call.args.slice(-2)).toEqual(["--", WANT.url]);
@@ -142,12 +153,26 @@ describe("download", () => {
     });
   });
 
+  it("keeps the audio whole, as one piece, when it cannot be split", async () => {
+    const { run } = programs({ what: "split", stderr: "ffmpeg failed" });
+
+    const answer = await download(tools(run), "v", "fetch-0008", { ...WANT, frames: 0 });
+
+    expect(
+      answer.ok && answer.files.filter((file) => file.kind === "audio").map((file) => file.name),
+    ).toEqual(["audio-00.mp3"]);
+  });
+
   it("goes on without frames when the video copy cannot be had", async () => {
     const { run } = programs({ what: "video", stderr: "ERROR: something" });
 
     const answer = await download(tools(run), "v", "fetch-0004", WANT);
 
-    expect(answer.ok && answer.files.map((file) => file.kind)).toEqual(["subtitles", "audio"]);
+    expect(answer.ok && answer.files.map((file) => file.kind)).toEqual([
+      "subtitles",
+      "audio",
+      "audio",
+    ]);
   });
 
   it("fetches a picture post's pictures with gallery-dl, as flat names", async () => {
@@ -260,13 +285,13 @@ describe("the fetcher's file answers", () => {
     const fetched = await fetch(`${base}/fetch`, { method: "POST", body: JSON.stringify(WANT) });
     expect(await fetched.json()).toMatchObject({ ok: true, id: "fetch-0100" });
 
-    const audio = await fetch(`${base}/files/fetch-0100/audio.mp3`);
+    const audio = await fetch(`${base}/files/fetch-0100/audio-00.mp3`);
     expect(audio.status).toBe(200);
-    expect(audio.headers.get("content-length")).toBe("9");
-    expect(await audio.text()).toBe("ID3 audio");
+    expect(audio.headers.get("content-length")).toBe("13");
+    expect(await audio.text()).toBe("ID3 piece one");
 
     expect((await fetch(`${base}/files/fetch-0100`, { method: "DELETE" })).status).toBe(204);
-    expect((await fetch(`${base}/files/fetch-0100/audio.mp3`)).status).toBe(404);
+    expect((await fetch(`${base}/files/fetch-0100/audio-00.mp3`)).status).toBe(404);
   });
 
   it("serves nothing outside a fetch's directory", async () => {

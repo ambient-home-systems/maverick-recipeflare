@@ -94,12 +94,32 @@ export type AiAnswer<T> = {
   tries: number;
   /** True when the answer was cut off at its limit and `salvage` kept what was whole. */
   cutShort?: boolean;
+  /** For a call that listened to audio: how many seconds of it, which is what it is billed by. */
+  audioSeconds?: number | null;
 };
+
+/** A piece of audio to be written down: what a video says (docs/phase-3-plan.md §4.2, `listen`). */
+export type AiTranscribeRequest = {
+  /** MP3, as the fetcher makes it. */
+  audio: Uint8Array;
+  /** The language it is in, when the platform said; left out, the model hears which. */
+  language?: string | null;
+  /** Which wording of the stage this is, kept with the call: a speech model has no prompt. */
+  promptVersion?: string;
+  /** One profile by name, in place of the setting's. For a comparison. */
+  profile?: string;
+  timeoutMs?: number;
+};
+
+/** What a speech model heard. */
+export type AiTranscript = { text: string; language: string | null };
 
 export type AiRunner = {
   /** The profile in use. Throws an `AiFailure` when the setting names none. */
   profile(): AiProfile;
   run<T>(request: AiRequest<T>): Promise<AiAnswer<T>>;
+  /** Writes down what a piece of audio says, with the profile's speech model. */
+  transcribe(request: AiTranscribeRequest): Promise<AiAnswer<AiTranscript>>;
 };
 
 export type AiRunnerOptions = {
@@ -308,6 +328,14 @@ function inputFor<T>(request: AiRequest<T>, model: AiModel): Record<string, unkn
   };
 }
 
+/** What a speech model answers with. Its timed pieces and word timings are not needed. */
+const Heard = z.object({
+  text: z.string(),
+  transcription_info: z
+    .object({ language: z.string().nullish(), duration: z.number().nullish() })
+    .nullish(),
+});
+
 /**
  * Builds the runner. `binding` is `env.AI` in the Worker; a test hands in a
  * stand-in, because the real one always calls, and bills, the real service.
@@ -322,8 +350,60 @@ export function createAiRunner(
   const gateway = settings.AI_GATEWAY?.trim() || "default";
   const keepContent = settings.AI_LOG_CONTENT?.trim().toLowerCase() === "true";
 
+  /** The options every call goes through the gateway with. */
+  const via = (task: AiTask, profileName: string, timeoutMs: number) => ({
+    gateway: {
+      id: gateway,
+      // Shows in the gateway's log of the call, and can scope a spend limit.
+      metadata: { app: "recipeflare", task, profile: profileName },
+    },
+    // The gateway keeps who was asked, when and at what cost. What was
+    // asked and answered is a family's recipe, and is kept only on request.
+    extraHeaders: keepContent ? {} : { "cf-aig-collect-log-payload": "false" },
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+
   return {
     profile,
+    async transcribe(request: AiTranscribeRequest): Promise<AiAnswer<AiTranscript>> {
+      const chosen = request.profile ? profileNamed(request.profile) : profile();
+      const model = chosen.models.listen;
+      const started = now();
+      let raw: unknown;
+      try {
+        raw = await binding.run(
+          model.id,
+          {
+            audio: base64(request.audio),
+            task: "transcribe",
+            // Silence is left out, so music under a cook's hands is not written down as words.
+            vad_filter: true,
+            ...(request.language ? { language: request.language } : {}),
+          },
+          via("listen", chosen.name, request.timeoutMs ?? options.timeoutMs ?? TIMEOUT_MS),
+        );
+      } catch (error) {
+        throw classifyFailure(error, binding.lastRequestHttpStatusCode);
+      }
+      const heard = Heard.safeParse(raw);
+      if (!heard.success) {
+        throw new AiFailure("bad_answer", false, "The speech model's answer could not be used.");
+      }
+      const info = heard.data.transcription_info;
+      return {
+        value: { text: heard.data.text.trim(), language: info?.language ?? null },
+        task: "listen",
+        profile: chosen.name,
+        requested: model.id,
+        model: model.id,
+        promptVersion: request.promptVersion ?? null,
+        milliseconds: Math.max(0, Math.round(now() - started)),
+        usage: null,
+        logId: binding.aiGatewayLogId ?? null,
+        tries: 1,
+        audioSeconds: typeof info?.duration === "number" ? info.duration : null,
+      };
+    },
     async run<T>(request: AiRequest<T>): Promise<AiAnswer<T>> {
       const chosen = request.profile ? profileNamed(request.profile) : profile();
       const model: AiModel = request.model
@@ -336,17 +416,11 @@ export function createAiRunner(
       for (let attempt = 1; attempt <= TRIES; attempt++) {
         let raw: unknown;
         try {
-          raw = await binding.run(model.id, input, {
-            gateway: {
-              id: gateway,
-              // Shows in the gateway's log of the call, and can scope a spend limit.
-              metadata: { app: "recipeflare", task: request.task, profile: chosen.name },
-            },
-            // The gateway keeps who was asked, when and at what cost. What was
-            // asked and answered is a family's recipe card, and is kept only on request.
-            extraHeaders: keepContent ? {} : { "cf-aig-collect-log-payload": "false" },
-            signal: AbortSignal.timeout(request.timeoutMs ?? options.timeoutMs ?? TIMEOUT_MS),
-          });
+          raw = await binding.run(
+            model.id,
+            input,
+            via(request.task, chosen.name, request.timeoutMs ?? options.timeoutMs ?? TIMEOUT_MS),
+          );
         } catch (error) {
           const failure = classifyFailure(error, binding.lastRequestHttpStatusCode);
           if (failure.reason !== "bad_answer") {

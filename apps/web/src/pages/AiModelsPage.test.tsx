@@ -52,6 +52,8 @@ describe("the words of the choice of models", () => {
     build: model(name),
     details: model(name),
     translate: model(name),
+    // Every set has the same speech model; it is not what a set is called by.
+    listen: model("Listener"),
   });
   const set = (models: ReturnType<typeof all>) => ({
     name: "kept-by-this",

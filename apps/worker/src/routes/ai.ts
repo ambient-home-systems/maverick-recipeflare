@@ -51,6 +51,7 @@ async function modelsFor(env: AppEnv["Bindings"], canChange: boolean): Promise<A
           build: said(models.build),
           details: said(models.details),
           translate: said(models.translate),
+          listen: said(models.listen),
         },
         paid: Object.values(models).some((model) => model.paid === true),
         untried: untried === true,

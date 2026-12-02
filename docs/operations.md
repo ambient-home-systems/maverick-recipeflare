@@ -259,6 +259,12 @@ This is the first task of Phase 3, and its numbers decide how much the rest can 
 
 A refusal is not tried again from somewhere else, as a recipe page's is not.
 
+### What a video import reads (T3.5)
+
+Once fetched, a video's captions are read from their file, its audio is listened to in ten-minute pieces by Whisper on Workers AI, its frames or pictures are read for the words on screen, and a model writes the recipe up from all of it. Review shows what it was written from, each part labelled, and marks with "check" every line that was only heard and every amount the video says otherwise. Listening costs 46.63 Neurons an audio minute, which the AI log and the import report count from the seconds heard; the gateway shows it as costing nothing, since a speech model reports no tokens.
+
+To see it work on staging: import two videos from each platform whose recipe is only spoken or written on screen, not in the post text. Each should land in review written up. Say for each how close it was, and whether the lines marked "check" were the right ones.
+
 ### What a video import fetches (T3.4)
 
 When a video's post text holds no recipe, the import fetches what the video has: its captions, or its audio when it has none, six frames, or a picture post's pictures. They are kept in R2 under `import-media/<import's id>/`, never served to the app, and deleted when the import is removed. Each deploy makes sure the bucket has a lifecycle rule, `import-media-7-days`, that deletes everything under `import-media/` after seven days.

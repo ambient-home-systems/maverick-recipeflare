@@ -28,6 +28,11 @@ export type AiModel = {
    * connection check does not, and its cost is not counted.
    */
   price?: { input: number; output: number };
+  /**
+   * For a speech model, what an audio minute costs in Neurons, as the pricing
+   * page gives it. It is billed by the minute, not by the token.
+   */
+  perMinute?: number;
 };
 
 export type AiProfile = {
@@ -87,11 +92,21 @@ const DEEPSEEK: AiModel = {
   price: { input: 27273, output: 109091 },
 };
 
+// The speech model, the same in every set: it is the only one on Workers AI at
+// its price, and it answers to no prompt (docs/phase-3-plan.md §2.2). Read on
+// 2 Dec 2026: not deprecated, no longer beta, $0.0005 an audio minute.
+const WHISPER: AiModel = {
+  id: "@cf/openai/whisper-large-v3-turbo",
+  name: "Whisper large v3 turbo",
+  perMinute: 46.63,
+};
+
 const all = (model: AiModel): Record<AiTask, AiModel> => ({
   read: model,
   build: model,
   details: model,
   translate: model,
+  listen: WHISPER,
 });
 
 export const AI_PROFILES: Record<string, AiProfile> = {
@@ -110,6 +125,10 @@ export const AI_PROFILES: Record<string, AiProfile> = {
  * left to it one card took minutes.
  */
 export function toldNotToReason(model: AiModel): boolean {
+  // A speech model writes what it hears and does not reason.
+  if (model.perMinute !== undefined) {
+    return true;
+  }
   const kwargs = model.input?.chat_template_kwargs as { enable_thinking?: unknown } | undefined;
   return kwargs?.enable_thinking === false || model.input?.reasoning_effort === "none";
 }

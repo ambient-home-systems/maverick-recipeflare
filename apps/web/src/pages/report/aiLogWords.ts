@@ -17,6 +17,8 @@ const JOBS: Record<string, string> = {
   lines: "Reading ingredient lines",
   organize: "Suggesting organizers",
   translate: "Translating",
+  listen: "Listening to a video",
+  frames: "Reading words on screen",
   check: "Connection check",
 };
 

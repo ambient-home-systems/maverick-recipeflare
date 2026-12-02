@@ -483,7 +483,7 @@ describe("an import in stages", () => {
     };
 
     let stage: string | null = null;
-    for (let turn = 0; turn < 12; turn++) {
+    for (let turn = 0; turn < 20; turn++) {
       await runImportJob(created.id, handlers, stagedTools, stage);
       const now = await job(created.id);
       if (now.status !== "running") {
@@ -738,6 +738,7 @@ describe("an import that asks a model", () => {
     // Times and counts only: the same keys for every call.
     expect(Object.keys(shown.calls[1] ?? {}).sort()).toEqual([
       "at",
+      "audioSeconds",
       "failed",
       "inputTokens",
       "milliseconds",

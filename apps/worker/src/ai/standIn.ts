@@ -98,6 +98,10 @@ function pictures(inputs: Inputs): string[] {
   return parts.flatMap((part) => (part.type === "image_url" ? [part.image_url?.url ?? ""] : []));
 }
 
+/** What the stand-in hears in any audio: a short recipe, said as a cook says one. */
+export const STAND_IN_HEARD =
+  "Toast for one. You need 2 slices bread and 1 tbsp butter. Toast the bread. Spread the butter on it.";
+
 type Inputs = {
   messages?: { role: string; content: unknown }[];
   response_format?: { json_schema?: { name?: string } };
@@ -116,7 +120,11 @@ function asked(inputs: Inputs): string {
 export const standInBinding: AiBinding = {
   aiGatewayLogId: null,
   lastRequestHttpStatusCode: null,
-  async run(_model, inputs: Inputs) {
+  async run(_model, inputs: Inputs & { audio?: unknown }) {
+    // A piece of a video's audio: the stand-in hears the same short recipe in every one.
+    if (typeof inputs.audio === "string") {
+      return { text: STAND_IN_HEARD, transcription_info: { language: "en", duration: 60 } };
+    }
     switch (inputs.response_format?.json_schema?.name) {
       case "connection_check":
         return answer({ word: "ready", sum: 5 });
@@ -133,6 +141,15 @@ export const standInBinding: AiBinding = {
                 unsure: [{ words: "1/2 cup sugar", why: "The amount is written over." }],
               },
         );
+      }
+      case "screen_reading": {
+        // Words shown on the first picture; the rest show none.
+        const shown = pictures(inputs);
+        return answer({
+          readable: shown.length > 0,
+          sides: shown.map((_url, index) => (index === 0 ? "Toast for one" : "")),
+          unsure: [],
+        });
       }
       case "ingredient_lines":
         // Each numbered line: its first number as the amount and its last word as the food.

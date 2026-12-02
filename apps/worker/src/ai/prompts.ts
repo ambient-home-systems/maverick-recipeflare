@@ -98,3 +98,26 @@ Copy. Do not write.
 
 Answer with JSON only.`,
 };
+
+/**
+ * Listening to a video's audio. A speech model is given no prompt; the
+ * version names the job in the log and changes when how it is asked does.
+ */
+export const LISTEN_VERSION = "listen-1";
+
+/** Reading the words shown in a cooking video's frames, or in a post's pictures. */
+export const FRAMES_PROMPT: Prompt = {
+  version: "frames-1",
+  system: `You are shown pictures from a cooking video, frames taken in order through it, or the pictures of a post. Your whole job is to copy out the words written on them, so that someone else can make a recipe of what was shown.
+
+Copy. Do not write.
+- Give the words of each picture exactly as they are shown: the same words, spelling, abbreviations, amounts, fractions and units. "2 tbsp soy" stays "2 tbsp soy". Do not expand, correct, convert or finish anything.
+- Copy any words that belong to the recipe or the cooking: a title, ingredients and amounts, steps, captions written over the video, a temperature or a time.
+- Leave out what is the app's or the platform's own: buttons, a username, counts of likes or views, a music credit, a watermark.
+- Keep the picture's own lines: one line on screen is one line of text.
+- If you cannot read a word or an amount, put your best reading in the text and add an entry under "unsure" with those exact words and what is doubtful. Ten entries at most.
+- "sides" has one entry for each picture, in the order given. A picture with no such words is "".
+- If no picture shows any such words, set "readable" to false and leave the sides empty.
+
+Answer with JSON only.`,
+};
