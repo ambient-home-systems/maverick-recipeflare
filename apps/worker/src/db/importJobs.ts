@@ -363,11 +363,21 @@ export async function countAiImports(
   return row?.n ?? 0;
 }
 
+/** What a finished import keeps for review: an `ImportResult` as the runner makes it. */
+export type StoredResult = {
+  draft: RecipeDraft;
+  issues: DraftIssue[];
+  sourceText?: string | null;
+  readBy?: ReadBy;
+  namedSites?: string[];
+  note?: string | null;
+};
+
 /** Stores what the importer found and hands the job to a person. Only a running job can be finished. */
 export async function finishImportJob(
   db: D1Database,
   id: string,
-  result: { draft: RecipeDraft; issues: DraftIssue[]; sourceText?: string | null; readBy?: ReadBy },
+  result: StoredResult,
   work?: JobWork,
 ): Promise<void> {
   const at = now();
@@ -402,7 +412,7 @@ export async function recipeOfImport(db: D1Database, id: string): Promise<string
 export async function finishComparison(
   db: D1Database,
   id: string,
-  result: { draft: RecipeDraft; issues: DraftIssue[]; sourceText?: string | null; readBy?: ReadBy },
+  result: StoredResult,
   review: ImportReview,
   work: JobWork,
 ): Promise<void> {

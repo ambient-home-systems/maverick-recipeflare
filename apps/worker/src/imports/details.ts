@@ -184,12 +184,19 @@ export async function afterBuild(
   draft: RecipeDraft,
   text: string,
   tools: ImportTools,
+  namedSites: string[] = [],
 ): Promise<AiDraft | NextStage> {
   const parse = await householdParser(tools.env.DB);
   return unreadLines(draft, parse).length === 0
-    ? new AiDraft(draft, text)
-    : new NextStage("details", { draft, text });
+    ? new AiDraft(draft, text, namedSites)
+    : new NextStage("details", { draft, text, namedSites });
 }
+
+/** The sites a video's post named, as `afterBuild()` kept them for the `details` stage. */
+const sitesIn = (work: Record<string, unknown>): string[] =>
+  Array.isArray(work.namedSites)
+    ? work.namedSites.filter((site): site is string => typeof site === "string")
+    : [];
 
 /**
  * The `details` stage. It is an extra: a draft is already written, so a model
@@ -211,7 +218,7 @@ export async function detailsStage(
     );
   } catch (error) {
     if (error instanceof AiFailure) {
-      return new AiDraft(draft, text);
+      return new AiDraft(draft, text, sitesIn(work));
     }
     throw error;
   }
@@ -225,5 +232,5 @@ export async function detailsStage(
       return reading ? { ...item, ...reading } : item;
     }),
   }));
-  return new AiDraft({ ...draft, ingredientSections }, text);
+  return new AiDraft({ ...draft, ingredientSections }, text, sitesIn(work));
 }

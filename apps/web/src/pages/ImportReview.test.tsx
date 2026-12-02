@@ -131,7 +131,14 @@ function fakeApi(
         ...job,
         status: "needs_review",
         error: null,
-        result: { draft: RecipeDraft.parse({}), issues: [], sourceText: null, readBy: "hand" },
+        result: {
+          draft: RecipeDraft.parse({}),
+          issues: [],
+          sourceText: null,
+          readBy: "hand",
+          namedSites: [],
+          note: null,
+        },
       };
       jobs.set(job.id, handed);
       return Response.json(handed);
@@ -939,5 +946,88 @@ describe("a recipe sent from the browser's bookmark", () => {
     // Pressed on the Add page itself it only explains where it goes.
     fireEvent.click(bookmark);
     expect(screen.getByText(/It does nothing here/)).toBeTruthy();
+  });
+});
+
+describe("reviewing a video kept as a bookmark", () => {
+  const POST =
+    "Just another easy dinner you can make at home Recipe on AtHolmescooking.com #dinner";
+  const bookmarked: ImportJob = {
+    ...importNeedsReview,
+    id: newId(),
+    kind: "video",
+    platform: "facebook",
+    sourceUrl: "https://www.facebook.com/watch/?v=1234567890123456",
+    result: {
+      draft: RecipeDraft.parse({
+        title: "Easy dinner",
+        sourceUrl: "https://www.facebook.com/watch/?v=1234567890123456",
+      }),
+      issues: [],
+      sourceText: POST,
+      readBy: "link",
+      namedSites: ["https://atholmescooking.com"],
+      note: "The post's text holds no recipe, and the app cannot read the video itself yet. The post's text is beside it. It is kept as a link.",
+    },
+  };
+  const review = `/imports/${bookmarked.id}/review`;
+
+  it("says why it is only a link, lists nothing to check, and shows the post's text", async () => {
+    fakeApi({ jobs: [bookmarked] });
+    await renderAt(review);
+    await reviewOpen();
+
+    expect(screen.getByText(/No recipe could be read from/).textContent).toContain(
+      "It is kept as a link.",
+    );
+    expect(screen.queryByText(/things? to check/)).toBeNull();
+    expect(screen.getByText("The post's text, as it was read.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Open the video/ })).toBeTruthy();
+  });
+
+  it("offers the website the post names, in a box that can be corrected, and imports it only when pressed", async () => {
+    const { sent } = fakeApi({ jobs: [bookmarked] });
+    await renderAt(review);
+    await reviewOpen();
+
+    const box = screen.getByLabelText("Website") as HTMLInputElement;
+    expect(box.value).toBe("https://atholmescooking.com");
+    expect(sent("POST", "/imports")).toHaveLength(0);
+
+    fireEvent.change(box, { target: { value: "https://holmescooking.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Import this page" }));
+
+    await screen.findByText(/Importing it\. It is in the list/);
+    expect(sent("POST", "/imports").map((call) => call.body)).toEqual([
+      { kind: "url", url: "https://holmescooking.com" },
+    ]);
+    // Started once: the button does not offer it again.
+    expect(
+      (screen.getByRole("button", { name: "Import this page" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+  });
+
+  it("says so when the site's import could not be started", async () => {
+    fakeApi({ jobs: [bookmarked], refuseStart: true });
+    await renderAt(review);
+    await reviewOpen();
+
+    fireEvent.click(screen.getByRole("button", { name: "Import this page" }));
+
+    expect((await screen.findByRole("alert")).textContent).toContain("It was not imported");
+  });
+
+  it("saves a bookmark with nothing but its title", async () => {
+    const { sent } = fakeApi({ jobs: [bookmarked] });
+    await renderAt(review);
+    await reviewOpen();
+
+    fireEvent.click(screen.getByRole("button", { name: "Save recipe" }));
+
+    await waitFor(() => expect(sent("POST", "/recipes")).toHaveLength(1));
+    expect(sent("POST", "/recipes")[0]?.body).toMatchObject({
+      title: "Easy dinner",
+      importJobId: bookmarked.id,
+    });
   });
 });

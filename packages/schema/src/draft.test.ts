@@ -510,7 +510,11 @@ describe("import jobs", () => {
       updatedAt: "2026-11-22T12:00:03.000Z",
       finishedAt: null,
     };
-    expect(ImportJob.parse(job)).toEqual(job);
+    // A result kept before Phase 3 has no named sites and no note: they come back empty.
+    expect(ImportJob.parse(job)).toEqual({
+      ...job,
+      result: { ...job.result, namedSites: [], note: null },
+    });
   });
 
   it.each(fixtureImportJobs.map((job) => [job.status, job] as const))(

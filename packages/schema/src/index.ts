@@ -12,6 +12,7 @@ export * from "./lists";
 export * from "./matching";
 export * from "./name-key";
 export * from "./parse-ingredient";
+export * from "./post-text";
 export * from "./primitives";
 export * from "./recipe";
 export * from "./review";

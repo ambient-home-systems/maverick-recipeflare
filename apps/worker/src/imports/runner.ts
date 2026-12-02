@@ -23,8 +23,10 @@ import {
   keepImportWork,
   loadImportJobForRun,
   recipeOfImport,
+  type StoredResult,
 } from "../db/importJobs";
 import { loadRecipe } from "../db/recipes";
+import type { FetcherTool } from "../fetcher";
 import { keepPicture } from "./picture";
 
 /**
@@ -71,6 +73,11 @@ export type ImportTools = {
   fetch: typeof fetch;
   env: Env & AiSettings;
   ai: AiRunner;
+  /**
+   * The video fetcher (docs/phase-3-plan.md §5), for a video import. Left out
+   * or null, this install has none, and a video is kept as a bookmark.
+   */
+  fetcher?: FetcherTool | null;
   /** Puts a message on the import queue. Left out, it is the queue itself. */
   send?: (message: ImportMessage) => Promise<unknown>;
 };
@@ -97,11 +104,59 @@ export class NextStage {
 export class AiDraft {
   readonly draft: unknown;
   readonly sourceText: string;
+  /** The websites the source names, for review to offer (a video's post text). */
+  readonly namedSites: string[];
 
-  constructor(draft: unknown, sourceText: string) {
+  constructor(draft: unknown, sourceText: string, namedSites: string[] = []) {
     this.draft = draft;
     this.sourceText = sourceText;
+    this.namedSites = namedSites;
   }
+}
+
+/**
+ * A handler's answer when no recipe could be read: a bookmark, the draft's
+ * title, link and picture and nothing more, with why (docs/phase-3-plan.md
+ * §4.3). Review lists nothing to check for it, as for one typed in by hand.
+ */
+export class LinkOnly {
+  readonly draft: unknown;
+  /** What there was to read, such as a post's text, shown beside it in review; null for nothing. */
+  readonly sourceText: string | null;
+  /** Why it is only a link, in a sentence for the cook. */
+  readonly note: string;
+  readonly namedSites: string[];
+
+  constructor(draft: unknown, note: string, sourceText: string | null, namedSites: string[] = []) {
+    this.draft = draft;
+    this.note = note;
+    this.sourceText = sourceText;
+    this.namedSites = namedSites;
+  }
+}
+
+/** What a finished answer keeps for review, beside its draft. */
+function resultOf(answer: unknown, draft: RecipeDraft): StoredResult {
+  if (answer instanceof LinkOnly) {
+    return {
+      draft,
+      issues: [],
+      sourceText: answer.sourceText,
+      readBy: "link",
+      namedSites: answer.namedSites,
+      note: answer.note,
+    };
+  }
+  if (answer instanceof AiDraft) {
+    return {
+      draft,
+      issues: checkDraft(draft),
+      sourceText: answer.sourceText,
+      readBy: "ai",
+      namedSites: answer.namedSites,
+    };
+  }
+  return { draft, issues: checkDraft(draft), sourceText: null, readBy: "structured-data" };
 }
 
 /**
@@ -126,6 +181,9 @@ export type RunOutcome = { ack: true } | { ack: false; delaySeconds: number };
 export const DAILY_AI_IMPORTS = 100;
 /** The queue brings a message back three times: the fourth delivery is the last. */
 const LAST_ATTEMPT = 4;
+
+/** Whether this run of a job is its last: a handler that would ask for another try gives its fallback instead. */
+export const isLastAttempt = (job: Pick<ImportJob, "attempts">) => job.attempts >= LAST_ATTEMPT;
 /** No import has this many stages. One that asks for more is going round in circles. */
 const MAX_STAGES = 8;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -308,8 +366,9 @@ export async function runImportJob(
       return { ack: true };
     }
 
-    const byAi = answer instanceof AiDraft;
-    const draft = RecipeDraft.parse(byAi ? answer.draft : answer);
+    const draft = RecipeDraft.parse(
+      answer instanceof AiDraft || answer instanceof LinkOnly ? answer.draft : answer,
+    );
     if (input.compare) {
       // A comparison is not for review. Its draft is measured against the
       // recipe the cook settled on for the same card, and the job ends there.
@@ -320,12 +379,7 @@ export async function runImportJob(
       await finishComparison(
         db,
         jobId,
-        {
-          draft,
-          issues: checkDraft(draft),
-          sourceText: byAi ? answer.sourceText : null,
-          readBy: byAi ? "ai" : "structured-data",
-        },
+        resultOf(answer, draft),
         {
           ...compareWithDraft(draft, recipe),
           profile: input.compare.profile,
@@ -341,12 +395,7 @@ export async function runImportJob(
     await finishImportJob(
       db,
       jobId,
-      {
-        draft,
-        issues: checkDraft(draft),
-        sourceText: byAi ? answer.sourceText : null,
-        readBy: byAi ? "ai" : "structured-data",
-      },
+      resultOf(answer, draft),
       calls.length > 0 ? withCalls(loaded.work) : undefined,
     );
     return { ack: true };

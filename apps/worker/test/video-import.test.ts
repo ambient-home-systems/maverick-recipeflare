@@ -1,13 +1,15 @@
 import { env } from "cloudflare:workers";
-import { ImportDetail, ImportJob, type RecipeDraft } from "@recipeflare/schema";
+import { type FetcherReason, ImportDetail, ImportJob } from "@recipeflare/schema";
 import { fixtureMember } from "@recipeflare/schema/fixtures";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { createAiRunner } from "../src/ai/runner";
 import { createImportJob, loadImportJob } from "../src/db/importJobs";
+import type { FetcherAnswer, FetcherTool } from "../src/fetcher";
+import type { Reading } from "../src/imports/build";
 import { IMPORT_HANDLERS } from "../src/imports/handlers";
-import { runImportJob } from "../src/imports/runner";
+import { type ImportTools, runImportJob } from "../src/imports/runner";
 import { followShortLink } from "../src/imports/video";
-import { plainPage } from "./fixtures/recipe-pages";
-import { noAi, seedLists, signedIn } from "./helpers";
+import { chatAnswer, seedLists, signedIn, standInBinding } from "./helpers";
 
 const db = env.DB;
 // Invented IDs, shaped as each platform writes them.
@@ -169,24 +171,236 @@ describe("followShortLink", () => {
   });
 });
 
-describe("a video import, until it has stages of its own", () => {
-  it("is read as a link import reads a page", async () => {
-    const url = `https://www.tiktok.com/@a_cook/video/${TT}`;
-    const created = await createImportJob(
+// Invented post texts, shaped as the ones the owner's checks met.
+const POST_WITH_RECIPE = `Garlic Bread for soup night
+Ingredients:
+- 1 loaf crusty bread
+- 4 tbsp butter, soft
+- 2 cloves garlic, crushed
+Method:
+1. Mix the butter and garlic. Spread on the bread.
+2. Bake at 400 until crisp.
+More at kitchen.example.com #easyrecipe`;
+const POST_ELSEWHERE =
+  "Just another easy dinner you can make at home Recipe on AtHolmescooking.com #dinner #easyrecipes";
+
+/** A faithful reading of POST_WITH_RECIPE, as the build stage asks a model for. */
+const READING: Reading = {
+  recipe: true,
+  title: "Garlic Bread for soup night",
+  description: "",
+  yield: null,
+  prepTime: null,
+  cookTime: null,
+  totalTime: null,
+  source: null,
+  ingredients: [
+    { section: null, line: "1 loaf crusty bread", doubt: null },
+    { section: null, line: "4 tbsp butter, soft", doubt: null },
+    { section: null, line: "2 cloves garlic, crushed", doubt: null },
+  ],
+  steps: [
+    { section: null, text: "Mix the butter and garlic. Spread on the bread.", doubt: null },
+    { section: null, text: "Bake at 400 until crisp.", doubt: null },
+  ],
+  notes: [],
+};
+
+/** What the fetcher says of a post, as `/probe` answers. */
+function seen(caption: string | null): FetcherAnswer {
+  return {
+    probe: {
+      ok: true,
+      ytDlp: "2026.11.23",
+      milliseconds: 2400,
+      post: {
+        site: "TikTok",
+        id: TT,
+        title: "Garlic bread for soup night",
+        caption,
+        picture: "https://cdn.example.com/cover.jpg",
+        seconds: 68,
+        uploader: "a_cook",
+        subtitles: [],
+        autoSubtitles: [],
+        language: null,
+        hasAudio: true,
+        hasVideo: true,
+        items: null,
+      },
+    },
+    startedIn: null,
+  };
+}
+
+/** A fetcher that answers every probe as `answer` says, and counts them. */
+function fetcherSaying(answer: FetcherAnswer): FetcherTool & { asked: string[] } {
+  const asked: string[] = [];
+  return {
+    asked,
+    async probe(url) {
+      asked.push(url);
+      return answer;
+    },
+  };
+}
+
+const refused = (reason: FetcherReason): FetcherAnswer => ({
+  probe: { ok: false, ytDlp: "2026.11.23", milliseconds: 900, reason, detail: "said no" },
+  startedIn: null,
+});
+
+describe("a video import", () => {
+  const url = `https://www.tiktok.com/@a_cook/video/${TT}`;
+  const queued = () =>
+    createImportJob(
       db,
       { kind: "video", sourceUrl: url, input: { url, platform: "tiktok" } },
       fixtureMember.id,
     );
-    const { fetcher } = network({
-      [url]: () => new Response(plainPage, { headers: { "Content-Type": "text/html" } }),
+  const job = async (id: string) => ImportJob.parse(await loadImportJob(db, id));
+  const toolsWith = (fetcher: FetcherTool | null, answers: unknown[] = []) => {
+    const binding = standInBinding(answers);
+    const tools: ImportTools = {
+      fetch: (async () => {
+        throw new Error("no network here");
+      }) as unknown as typeof fetch,
+      env,
+      ai: createAiRunner(binding, {}),
+      fetcher,
+      send: async () => {},
+    };
+    return { binding, tools };
+  };
+
+  it("writes up a post whose text holds the recipe, with nothing downloaded", async () => {
+    const created = await queued();
+    const fetcher = fetcherSaying(seen(POST_WITH_RECIPE));
+    const { tools, binding } = toolsWith(fetcher, [chatAnswer(READING)]);
+
+    expect(await runImportJob(created.id, IMPORT_HANDLERS, tools, null)).toEqual({ ack: true });
+    expect(await job(created.id)).toMatchObject({ status: "running", stage: "build" });
+    expect(binding.calls).toHaveLength(0);
+    await runImportJob(created.id, IMPORT_HANDLERS, tools, "build");
+
+    const after = await job(created.id);
+    expect(after).toMatchObject({ status: "needs_review", kind: "video" });
+    expect(after.result).toMatchObject({
+      readBy: "ai",
+      sourceText: POST_WITH_RECIPE,
+      namedSites: ["https://kitchen.example.com"],
+      note: null,
+      issues: [],
+    });
+    expect(after.result?.draft).toMatchObject({
+      title: "Garlic Bread for soup night",
+      sourceUrl: url,
+      sourceName: "a_cook",
+      imageUrl: "https://cdn.example.com/cover.jpg",
+    });
+    // The fetcher was asked for the post's metadata, once.
+    expect(fetcher.asked).toEqual([url]);
+  });
+
+  it("keeps a post whose text holds no recipe as a bookmark, and offers the site it names", async () => {
+    const created = await queued();
+    const { tools, binding } = toolsWith(fetcherSaying(seen(POST_ELSEWHERE)));
+
+    expect(await runImportJob(created.id, IMPORT_HANDLERS, tools, null)).toEqual({ ack: true });
+
+    const after = await job(created.id);
+    expect(after.status).toBe("needs_review");
+    expect(after.result).toMatchObject({
+      readBy: "link",
+      sourceText: POST_ELSEWHERE,
+      namedSites: ["https://atholmescooking.com"],
+      issues: [],
+    });
+    expect(after.result?.note).toMatch(/holds no recipe.*kept as a link/);
+    expect(after.result?.draft).toMatchObject({
+      title: "Garlic bread for soup night",
+      sourceUrl: url,
+      imageUrl: "https://cdn.example.com/cover.jpg",
+    });
+    expect(after.result?.draft.ingredientSections).toEqual([]);
+    // No model was asked: there was nothing to write up.
+    expect(binding.calls).toHaveLength(0);
+  });
+
+  it("keeps a video as a bookmark on an install with no fetcher", async () => {
+    const created = await queued();
+    const { tools } = toolsWith(null);
+
+    await runImportJob(created.id, IMPORT_HANDLERS, tools, null);
+
+    const after = await job(created.id);
+    expect(after.result).toMatchObject({ readBy: "link", sourceText: null, namedSites: [] });
+    expect(after.result?.note).toMatch(/cannot be read on this install/);
+    expect(after.result?.draft).toMatchObject({ title: "TikTok video", sourceName: "TikTok" });
+  });
+
+  it("keeps a video the site refused as a bookmark, saying why, and does not try again", async () => {
+    const created = await queued();
+    const fetcher = fetcherSaying(refused("refused"));
+    const { tools } = toolsWith(fetcher);
+
+    expect(await runImportJob(created.id, IMPORT_HANDLERS, tools, null)).toEqual({ ack: true });
+
+    const after = await job(created.id);
+    expect(after.result).toMatchObject({ readBy: "link" });
+    expect(after.result?.note).toMatch(/turned the app away/);
+    expect(fetcher.asked).toHaveLength(1);
+  });
+
+  it("tries again when the fetcher failed, and keeps a bookmark on the last try", async () => {
+    const created = await queued();
+    const fetcher = fetcherSaying(refused("failed"));
+    const { tools } = toolsWith(fetcher);
+
+    const first = await runImportJob(created.id, IMPORT_HANDLERS, tools, null);
+    expect(first).toMatchObject({ ack: false });
+    // The queue brings the message back; by its last delivery the import gives the link back.
+    await runImportJob(created.id, IMPORT_HANDLERS, tools, null);
+    await runImportJob(created.id, IMPORT_HANDLERS, tools, null);
+    expect(await runImportJob(created.id, IMPORT_HANDLERS, tools, null)).toEqual({ ack: true });
+
+    const after = await job(created.id);
+    expect(after.status).toBe("needs_review");
+    expect(after.result?.note).toMatch(/after several tries/);
+  });
+
+  it("keeps a bookmark when the model finds no recipe in a post the rule thought held one", async () => {
+    const created = await queued();
+    const { tools } = toolsWith(fetcherSaying(seen(POST_WITH_RECIPE)), [
+      chatAnswer({ ...READING, recipe: false, ingredients: [], steps: [] }),
+    ]);
+
+    await runImportJob(created.id, IMPORT_HANDLERS, tools, null);
+    await runImportJob(created.id, IMPORT_HANDLERS, tools, "build");
+
+    const after = await job(created.id);
+    expect(after).toMatchObject({ status: "needs_review", result: { readBy: "link" } });
+    expect(after.result?.note).toMatch(/No recipe could be read/);
+  });
+
+  it("saves a bookmark as a recipe with a title and a link, and keeps no review record", async () => {
+    const created = await queued();
+    await runImportJob(created.id, IMPORT_HANDLERS, toolsWith(null).tools, null);
+    const draft = (await job(created.id)).result?.draft;
+    const api = signedIn(env, fixtureMember.email ?? "");
+
+    const saved = await api.post("/recipes", {
+      title: draft?.title,
+      sourceUrl: draft?.sourceUrl,
+      importJobId: created.id,
     });
 
-    expect(
-      await runImportJob(created.id, IMPORT_HANDLERS, { fetch: fetcher, env, ai: noAi }),
-    ).toEqual({ ack: true });
-
-    const job = await loadImportJob(db, created.id);
-    expect(job).toMatchObject({ kind: "video", platform: "tiktok", status: "needs_review" });
-    expect((job?.result?.draft as RecipeDraft | undefined)?.title).toBe("Skillet Corn Cakes");
+    expect(saved.status).toBe(201);
+    expect(await loadImportJob(db, created.id)).toMatchObject({ status: "completed" });
+    const row = await db
+      .prepare("SELECT review FROM import_jobs WHERE id = ?1")
+      .bind(created.id)
+      .first<{ review: string | null }>();
+    expect(row?.review).toBeNull();
   });
 });

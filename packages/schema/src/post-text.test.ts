@@ -1,0 +1,99 @@
+import { describe, expect, it } from "vitest";
+import { namedSites, postHasRecipe, postPieces } from "./post-text";
+
+// Invented post texts, shaped as the ones the owner's checks met (T3.1 of the Phase 3 plan).
+const WHOLE_RECIPE = `Twenty Minute Lemon Chicken- Ingredients:
+- 2 chicken breasts, sliced into cutlets
+- 1 cup chicken stock
+- 2 tbsp butter
+- 1/2 cup grated parmesan
+Instructions:
+1. Brown the chicken in the butter.
+2. Pour in the stock and simmer.
+#easyrecipe #dinner`;
+
+const ONE_LINE =
+  "Lemon chicken! Ingredients: - 2 chicken breasts - 1 cup stock - 2 tbsp butter - ½ cup parmesan. Brown the chicken in the butter until golden. Add the stock and simmer for ten minutes.";
+
+describe("postHasRecipe", () => {
+  it.each([
+    ["a list with numbered steps", WHOLE_RECIPE],
+    ["a list run onto one line, then sentences", ONE_LINE],
+    [
+      "a list under a heading, then a method",
+      "Ingredients\n3 eggs\n1 cup milk\n2 cups flour\nMethod\nWhisk it all and rest it.",
+    ],
+  ])("finds %s", (_what, text) => {
+    expect(postHasRecipe(text)).toBe(true);
+  });
+
+  it.each([
+    ["hashtags alone", "cravings.. #easyrecipe #homecooking #fyp #momtok"],
+    [
+      "a recipe kept back",
+      "An easy pork chop recipe! Comment RECIPE and I'll send it to you #easyrecipes",
+    ],
+    [
+      "a recipe elsewhere",
+      "Just another easy dinner you can make at home Recipe on AtHolmescooking.com #dinner",
+    ],
+    ["a list with no steps", "Shopping list:\n2 onions\n3 carrots\n1 kg potatoes"],
+    [
+      "two amounts and a story",
+      "2 kids, 3 dogs and 1 husband later, here is dinner. It took us all week to agree on it.",
+    ],
+    ["nothing", ""],
+    ["no text at all", null],
+  ])("finds none in %s", (_what, text) => {
+    expect(postHasRecipe(text)).toBe(false);
+  });
+});
+
+describe("postPieces", () => {
+  it("splits lines, and bullets within a line, and drops the bullets", () => {
+    expect(postPieces("Ingredients: - 2 eggs - 1 cup milk\n• 3 tbsp sugar")).toEqual([
+      "Ingredients:",
+      "2 eggs",
+      "1 cup milk",
+      "3 tbsp sugar",
+    ]);
+  });
+});
+
+describe("namedSites", () => {
+  it("takes a site named loosely, as written, for the cook to correct", () => {
+    expect(
+      namedSites(
+        "Just another easy dinner you can make at home Recipe on AtHolmescooking.com #din",
+      ),
+    ).toEqual(["https://atholmescooking.com"]);
+  });
+
+  it("takes full links and bare names with a path, without the trailing full stop", () => {
+    expect(
+      namedSites(
+        "Full recipe: https://kitchen.example.com/recipes/noodles?ref=tt. Or see example.co.uk/pie.",
+      ),
+    ).toEqual(["https://kitchen.example.com/recipes/noodles?ref=tt", "https://example.co.uk/pie"]);
+  });
+
+  it.each([
+    [
+      "the platforms' own addresses",
+      "Watch the long one at youtube.com/@a_cook or tiktok.com/@a_cook",
+    ],
+    ["a video link", "Part 2: https://www.instagram.com/reel/C0ffeeTin_1/"],
+    ["hashtags and @-names", "#holmescooking.com @kitchen.example.com"],
+    ["an email address", "Questions to me@kitchen.example.com"],
+    ["numbers and abbreviations", "Bake 1.5 hours, e.g. until golden. Stir the pot.It thickens."],
+    ["no text at all", null],
+  ])("leaves out %s", (_what, text) => {
+    expect(namedSites(text)).toEqual([]);
+  });
+
+  it("names each site once, and at most three", () => {
+    expect(
+      namedSites("a.example.com A.example.com b.example.com c.example.com d.example.com"),
+    ).toEqual(["https://a.example.com", "https://b.example.com", "https://c.example.com"]);
+  });
+});

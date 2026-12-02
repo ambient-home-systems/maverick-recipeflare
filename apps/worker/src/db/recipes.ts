@@ -460,8 +460,9 @@ function reviewOfSave(
   try {
     const stored: unknown = job.result === null ? null : JSON.parse(job.result);
     const kept = stored as { draft?: unknown; readBy?: unknown } | null;
-    // Typed in by hand after the import failed: there was no draft to be far from.
-    if (kept?.readBy === "hand") {
+    // Typed in by hand after the import failed, or a video kept as a bookmark:
+    // there was no draft to be far from.
+    if (kept?.readBy === "hand" || kept?.readBy === "link") {
       return null;
     }
     const draft = RecipeDraft.safeParse(kept?.draft);
