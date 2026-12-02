@@ -2,7 +2,7 @@
 
 2 Dec 2026. Companion to the [build plan](build-plan.md), which stays the source of truth for scope, architecture, roadmap and decisions except where this plan records the owner amending one; to the [implementation plan for Phases 0 and 1](implementation-plan.md), whose import jobs, auth and rules this builds on; and to the [Phase 2 plan](phase-2-plan.md), whose staged imports, model runner and rules for every AI step carry over unchanged. This document turns Phase 3 into buildable work.
 
-**Status.** A draft for the owner's approval. On 2 Dec 2026, with Phase 2 complete, the owner said to go on to Phase 3. The same day, on the first draft, the owner decided that **nothing may depend on something installed at home**: the downloader runs on Cloudflare, in a Container ([decision 1](#9-decisions-for-the-owner)), which amends the build plan's "Downloader host" decision. This draft is written to that. **Nothing of Phase 3 is built**, and nothing will be until the owner has approved this plan, answered or accepted the defaults of [section 9](#9-decisions-for-the-owner), and said which tasks to start with.
+**Status.** On 2 Dec 2026, with Phase 2 complete, the owner said to go on to Phase 3. The same day, on the first draft, the owner decided that **nothing may depend on something installed at home**: the downloader runs on Cloudflare, in a Container ([decision 1](#9-decisions-for-the-owner)), which amends the build plan's "Downloader host" decision. **The owner approved this plan on 2 Dec 2026**, with the defaults of [section 9](#9-decisions-for-the-owner) standing. Work starts with T3.1, which measures what the Container is given before the rest is built on it. Nothing of Phase 3 is built yet.
 
 ## Contents
 
@@ -230,7 +230,7 @@ No migration is needed for the video import itself. `import_jobs` already has `k
 
 ## 9. Decisions for the owner
 
-Each has a default. Saying nothing accepts the defaults.
+Each has a default. Saying nothing accepts the defaults. **The owner approved the plan on 2 Dec 2026 with every default standing**; decision 2 comes back to the owner with T3.1's numbers, and decision 6 rests on whether the household's domain is on Cloudflare DNS.
 
 | # | Decision | Default |
 | --- | --- | --- |
