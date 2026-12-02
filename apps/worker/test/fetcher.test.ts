@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
-import { FetcherCheckResponse as Answer, type FetcherCheckResponse } from "@recipeflare/schema";
+import { FetcherCheckResponse as Answer } from "@recipeflare/schema";
 import { beforeAll, describe, expect, it } from "vitest";
-import { type FetcherTool, fetcherFor, fetcherFrom } from "../src/fetcher";
+import { type FetcherAnswer, type FetcherTool, fetcherFor, fetcherFrom } from "../src/fetcher";
 import { STARTED_IN_HEADER } from "../src/fetcher/container";
 import { signedIn } from "./helpers";
 
@@ -9,7 +9,7 @@ const OWNER = "fetcher-owner@example.com";
 const MEMBER = "fetcher-member@example.com";
 
 // Invented: no real post's text.
-const SEEN: FetcherCheckResponse = {
+const SEEN: FetcherAnswer = {
   probe: {
     ok: true,
     ytDlp: "2026.11.23",
@@ -34,7 +34,7 @@ const SEEN: FetcherCheckResponse = {
 };
 
 /** A fetcher that answers as it is told, and remembers what it was asked. */
-function standIn(answer: FetcherCheckResponse): FetcherTool & { asked: string[] } {
+function standIn(answer: FetcherAnswer): FetcherTool & { asked: string[] } {
   const asked: string[] = [];
   return {
     asked,
@@ -66,7 +66,10 @@ describe("POST /api/v1/fetcher/check", () => {
     const response = await api.post("/fetcher/check", { url: "https://www.tiktok.com/@a/video/1" });
 
     expect(response.status).toBe(200);
-    expect(Answer.parse(await response.json())).toEqual(SEEN);
+    const body = Answer.parse(await response.json());
+    expect(body).toMatchObject(SEEN);
+    // TikTok's oEmbed is asked too. The tests have no network, so it cannot be reached.
+    expect(body.oembed).toMatchObject({ provider: "tiktok", ok: false, status: 503 });
     expect(fetcher.asked).toEqual(["https://www.tiktok.com/@a/video/1"]);
   });
 
@@ -78,6 +81,17 @@ describe("POST /api/v1/fetcher/check", () => {
     );
 
     expect(body.probe).toMatchObject({ ok: false, reason: "unavailable" });
+    expect(body.oembed).toMatchObject({ provider: "youtube" });
+  });
+
+  it("asks no oEmbed for a link on no platform it knows", async () => {
+    const api = signedIn(env, OWNER, { fetcher: standIn(SEEN) });
+
+    const body = Answer.parse(
+      await (await api.post("/fetcher/check", { url: "https://example.com/recipe" })).json(),
+    );
+
+    expect(body.oembed).toBeNull();
   });
 
   it("takes only an http or https link", async () => {

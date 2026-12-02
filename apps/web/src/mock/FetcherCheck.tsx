@@ -1,4 +1,9 @@
-import { FetcherCheckResponse, type FetcherReason } from "@recipeflare/schema";
+import {
+  FetcherCheckResponse,
+  type FetcherReason,
+  type OembedCheck,
+  type OembedProvider,
+} from "@recipeflare/schema";
 import { useState } from "react";
 import { ApiError, api, SignedOutError } from "../api/client";
 import { Button } from "../ui/Button";
@@ -31,11 +36,9 @@ export function captionEnds(caption: string): string {
 
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} seconds`;
 
-function Outcome({ result }: { result: Result }) {
-  if ("refused" in result) {
-    return <Notice problem>{result.refused}</Notice>;
-  }
-  const { probe, startedIn } = result.answer;
+/** What the fetcher saw of the post, or why it saw nothing. */
+function ProbeOutcome({ answer }: { answer: FetcherCheckResponse }) {
+  const { probe, startedIn } = answer;
   const start = startedIn === null ? "" : ` It took ${seconds(startedIn)} to start.`;
   if (!probe.ok) {
     return (
@@ -46,19 +49,64 @@ function Outcome({ result }: { result: Result }) {
     );
   }
   const { post } = probe;
-  const subtitles = [...post.subtitles, ...post.autoSubtitles.map((lang) => `${lang} (made)`)];
+  const captions = [...post.subtitles, ...post.autoSubtitles.map((lang) => `${lang} (made)`)];
   return (
     <Notice>
       {post.site} answered in {seconds(probe.milliseconds)}, with yt-dlp {probe.ytDlp}.{start}{" "}
       {post.caption === null
-        ? "No caption."
-        : `Caption of ${post.caption.length} characters, ${captionEnds(post.caption)}.`}{" "}
+        ? "No post text."
+        : `Post text of ${post.caption.length} characters, ${captionEnds(post.caption)}.`}{" "}
       {post.hasAudio ? "Audio" : "No audio"}, {post.hasVideo ? "video" : "no video"}
       {post.seconds === null ? "" : `, ${post.seconds} seconds long`}.{" "}
       {post.language === null ? "" : `In ${post.language}. `}
-      {subtitles.length > 0 ? `Subtitles: ${subtitles.join(", ")}.` : "No subtitles."}
+      {captions.length > 0
+        ? `Captions on the video: ${captions.join(", ")}.`
+        : "No captions on the video that yt-dlp can get."}
       {post.items === null ? "" : ` A post of ${post.items} items.`}
     </Notice>
+  );
+}
+
+const PLATFORMS: Record<OembedProvider, string> = {
+  tiktok: "TikTok",
+  instagram: "Instagram",
+  facebook: "Facebook",
+  youtube: "YouTube",
+};
+
+/** What the platform's oEmbed said, asked from the Worker without downloading anything. */
+function OembedOutcome({ oembed }: { oembed: OembedCheck }) {
+  const who = `${PLATFORMS[oembed.provider]}'s oEmbed`;
+  if (!oembed.ok) {
+    return (
+      <Notice problem>
+        {who} did not answer{oembed.status === null ? "" : ` (${oembed.status})`}:{" "}
+        {oembed.detail || "it said nothing"}
+      </Notice>
+    );
+  }
+  return (
+    <Notice>
+      {who} answered.{" "}
+      {oembed.caption === null
+        ? oembed.provider === "youtube"
+          ? "It gives no post text for YouTube, only the title."
+          : "No post text."
+        : `Post text of ${oembed.caption.length} characters, ${captionEnds(oembed.caption)}.`}
+      {oembed.picture === null ? " No picture." : " A picture."}
+    </Notice>
+  );
+}
+
+function Outcome({ result }: { result: Result }) {
+  if ("refused" in result) {
+    return <Notice problem>{result.refused}</Notice>;
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      <ProbeOutcome answer={result.answer} />
+      {result.answer.oembed === null ? null : <OembedOutcome oembed={result.answer.oembed} />}
+    </div>
   );
 }
 
