@@ -1,0 +1,4 @@
+# The image needs the program and its start script, nothing else.
+*
+!src
+!entrypoint.sh

@@ -204,6 +204,79 @@ describe("the AI connection check on the mock index", () => {
   });
 });
 
+describe("the video fetcher check on the mock index", () => {
+  /** The API with `/fetcher/check` answering as given, and everything else well. */
+  function stubCheck(check: Response) {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) =>
+      String(input).endsWith("/fetcher/check") ? check.clone() : Response.json({ status: "ok" }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+  const LINK = "https://www.tiktok.com/@a/video/1";
+
+  it("says what the fetcher saw of a post", async () => {
+    const fetchMock = stubCheck(
+      Response.json({
+        probe: {
+          ok: true,
+          ytDlp: "2026.11.23",
+          milliseconds: 1800,
+          post: {
+            site: "TikTok",
+            id: "1",
+            title: "Noodles",
+            caption: "200 g noodles",
+            picture: null,
+            seconds: 42,
+            uploader: null,
+            subtitles: [],
+            autoSubtitles: ["eng-US"],
+            hasAudio: true,
+            hasVideo: true,
+            items: null,
+          },
+        },
+        startedIn: 2300,
+      }),
+    );
+    await renderAt("/mock");
+
+    fireEvent.change(screen.getByLabelText("Link to a post"), { target: { value: LINK } });
+    fireEvent.click(screen.getByRole("button", { name: "Check the video fetcher" }));
+
+    const outcome = await screen.findByText(/TikTok answered in 1\.8 seconds/);
+    expect(outcome.textContent).toContain("2.3 seconds to start");
+    expect(outcome.textContent).toContain("Caption of 13 characters");
+    expect(outcome.textContent).toContain("eng-US (made)");
+    const call = fetchMock.mock.calls.find(([input]) => String(input).endsWith("/fetcher/check"));
+    expect(call?.[1]?.body).toBe(JSON.stringify({ url: LINK }));
+  });
+
+  it("says why a post could not be had", async () => {
+    stubCheck(
+      Response.json({
+        probe: {
+          ok: false,
+          ytDlp: "2026.11.23",
+          milliseconds: 900,
+          reason: "refused",
+          detail: "[youtube] abc: Sign in to confirm you are not a bot",
+        },
+        startedIn: null,
+      }),
+    );
+    await renderAt("/mock");
+
+    fireEvent.change(screen.getByLabelText("Link to a post"), { target: { value: LINK } });
+    fireEvent.click(screen.getByRole("button", { name: "Check the video fetcher" }));
+
+    const outcome = await screen.findByRole("alert");
+    expect(outcome.textContent).toContain("turned the fetcher away");
+    expect(outcome.textContent).toContain("not a bot");
+  });
+});
+
 describe("the fixture recipes screen", () => {
   it("lists all nine fixture recipes, most recently changed first", async () => {
     await renderAt("/mock/fixtures");

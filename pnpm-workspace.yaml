@@ -1,6 +1,7 @@
 packages:
   - "apps/*"
   - "packages/*"
+  - "services/*"
 
 # pnpm runs install scripts only for packages listed here.
 onlyBuiltDependencies:

@@ -80,12 +80,34 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  deploy-staging:
-    name: Deploy to staging
-    needs: checks
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+  # The video fetcher's image (services/fetcher): built as a deploy would build
+  # it, so that a Dockerfile that no longer builds fails here. Nothing is
+  # pushed and no video is downloaded.
+  fetcher-image:
+    name: Build the video fetcher's image
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v5
+
+      - name: Build the image
+        run: docker build --tag recipeflare-fetcher services/fetcher
+
+      # The image's own programs, as the Container will run them, with
+      # nothing upgraded first.
+      - name: Check what the image holds
+        run: |
+          docker run --rm --entrypoint sh recipeflare-fetcher -c \
+            'yt-dlp --version && deno --version && ffmpeg -version | head -1 && gallery-dl --version && node --version'
+
+  deploy-staging:
+    name: Deploy to staging
+    needs: [checks, fetcher-image]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # Building and pushing the fetcher's image adds a few minutes; the first takes longest.
+    timeout-minutes: 30
     environment: staging
     concurrency:
       group: deploy-staging
@@ -123,3 +145,4 @@ jobs:
           AI_DAILY_IMPORTS: ${{ vars.AI_DAILY_IMPORTS }}
           AI_COMPARE: ${{ vars.AI_COMPARE }}
           REQUIRE_HOSTNAME: "true"
+          REQUIRE_FETCHER: "true"

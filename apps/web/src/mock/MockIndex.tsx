@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { Page } from "../ui/Page";
 import { AiCheck } from "./AiCheck";
 import { ApiStatus } from "./ApiStatus";
+import { FetcherCheck } from "./FetcherCheck";
 import { ThemeSwitch } from "./ThemeSwitch";
 
 const READY = [
@@ -135,6 +136,7 @@ export function MockIndex() {
         </ul>
       </Page>
       <AiCheck />
+      <FetcherCheck />
     </>
   );
 }

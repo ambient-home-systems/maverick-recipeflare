@@ -48,6 +48,8 @@ apps/worker/          Hono API, queue consumer, auth, Drizzle schema, migrations
   src/db/aiCalls.ts   The log of AI calls: recordAiCall, and aiLog, which adds it up
   src/db/settings.ts  What the household set in the app: the set of AI models the owner chose
   src/media.ts        Files in R2: store (with the two smaller sizes), remove, sweep; sniffType()
+  src/fetcher/        The video fetcher: container.ts (the Durable Object that starts the Container),
+                      index.ts (fetcherFor(), the tool the rest of the Worker asks). The only code that uses env.FETCHER
   src/imports/        runner.ts (the queue handler and one stage of one run), handlers.ts (one handler per kind), url.ts (a link),
                       text.ts (pasted text), photo.ts (a photographed card), build.ts (a draft from text, by a model),
                       sourceCheck.ts (is it in the text?), picture.ts (the picture a link's page names),
@@ -74,7 +76,8 @@ apps/web/             Vite React PWA; builds to apps/web/dist, served as static 
 packages/schema/      @recipeflare/schema: Zod schemas, types, formatting, fixtures
 scripts/              Small Node scripts used by the root package scripts
 e2e/                  The end-to-end run (Playwright): the main path, accessibility, load time
-services/fetch-agent/ Placeholder until Phase 3 (yt-dlp and ffmpeg Docker image)
+services/fetcher/     The video fetcher: a Dockerfile (yt-dlp, Deno, ffmpeg, gallery-dl) and the small
+                      Node program in it that answers the Worker. Runs as a Cloudflare Container
 docs/                 Build plan, implementation plan, feature spec, operations
 ```
 
@@ -88,7 +91,7 @@ Run from the repository root. Needs Node 22.12 or later and pnpm 10 (`corepack e
 | `pnpm dev` | Worker (`wrangler dev --local`, port 8787) and web app (Vite, port 5173) together. Open `http://localhost:5173`; Vite proxies `/api` to the Worker. No Cloudflare account is needed, and no model can be reached |
 | `pnpm build` | Build the web app into `apps/web/dist` |
 | `pnpm lint` | Biome lint and format check. `pnpm format` applies fixes. Markdown is not formatted |
-| `pnpm test` | All Vitest projects once: `schema` (Node), `worker` (Workers runtime), `web` (happy-dom). `pnpm test:watch` re-runs on change |
+| `pnpm test` | All Vitest projects once: `schema` (Node), `worker` (Workers runtime), `web` (happy-dom), `fetcher` (Node). `pnpm test:watch` re-runs on change |
 | `pnpm test --project worker` | One project. A file path or `-t "name"` narrows it further |
 | `pnpm e2e` | The end-to-end run: builds the app, serves it from a local Worker on port 8799 with an empty database of its own, and drives it in a phone-sized Chromium. Needs `pnpm exec playwright install chromium` once, or `PLAYWRIGHT_CHROMIUM_PATH` set to a Chromium already on the machine. A file path narrows it |
 | `pnpm typecheck` | Regenerate the Worker's types, then run TypeScript in every package and in `e2e/` |
@@ -289,7 +292,7 @@ To be signed in locally, copy `.dev.vars.example` to `.dev.vars` and run `pnpm d
 - A comparison has no photos of its own. A photographed card's is shown the ones the saved recipe has (`photosOfSavedImport()`); do not copy or re-own assets for it.
 - Only photographed cards and pasted text are run again. A link is not: its site would be asked for the page a second time.
 - `POST /imports/compare` is the owner's, and only where `AI_COMPARE` is `on`. It is meant for staging: every run is billed. The report itself (`GET /imports/report`) is every member's, on every install.
-- The Worker's default export is an object with `fetch` and `queue`. The dead-letter queue is told from the import queue by its name ending in `-dlq`; keep that ending when naming one.
+- The Worker's default export is an object with `fetch` and `queue`; `index.ts` also exports the `Fetcher` Durable Object class, which the Wrangler file names. The dead-letter queue is told from the import queue by its name ending in `-dlq`; keep that ending when naming one.
 
 ### AI
 
@@ -322,6 +325,17 @@ To be signed in locally, copy `.dev.vars.example` to `.dev.vars` and run `pnpm d
 - A draft a model made is returned as `new AiDraft(draft, sourceText)`, so that review shows the text beside it and says a model wrote it.
 - The stand-in (`AI_MODE=stand-in`) is for localhost: `.dev.vars` and the end-to-end server set it, and the deploy script never does. Do not add it to `SECRET_NAMES` in `scripts/deploy.mjs`.
 
+### Video fetcher
+
+- The fetcher is yt-dlp in a Cloudflare Container, on the `durable_object` scheduling policy (`wrangler.jsonc`, both configurations). The policy cannot be changed once a Container exists. Nothing of Phase 3 runs at home: the owner decided on 2 Dec 2026 that nothing may depend on something installed there.
+- Only `apps/worker/src/fetcher/` touches `env.FETCHER`. Everything else asks through the `FetcherTool` from `fetcherFor()`; a route takes one through `createApp({ fetcher })`, and tests hand in a stand-in or `null` for an install with none.
+- The fetcher is optional, as `env.IMAGES` is. An install with no Container (the Deploy button makes none, a deploy without Docker builds none, `pnpm dev` and the tests start none) answers `unavailable`, and nothing may fail because of it.
+- The program in `services/fetcher` has no dependencies and Node runs its TypeScript as written: syntax Node can strip only (`erasableSyntaxOnly`), imports that name the `.ts` file. It runs yt-dlp, ffmpeg and gallery-dl with `execFile` and a list of arguments, never a shell, and the link after `--`.
+- What the fetcher answers is checked by the Worker against the shared schema (`FetcherProbe` in `packages/schema/src/fetcher.ts`). The program writes those shapes without the package; when one changes, change both, and the fetcher's tests and the Worker's together.
+- A refusal by a platform (a bot check, 403, 429) is final for that try, as a recipe page's is. Do not add proxies, other addresses or retries of a refusal. yt-dlp's `curl-cffi` extra is installed by the owner's decision (Phase 3 plan, decision 3); nothing of ours chooses or changes an identity.
+- yt-dlp comes from PyPI, never as a PyInstaller build, which carries GPL code. The image pins a version; the start script upgrades it at every cold start and keeps the pinned one if that fails.
+- A deploy builds the image with Docker. The deploy script's dry run passes `--containers-rollout=none` and builds nothing; CI builds the image in a job of its own. `REQUIRE_FETCHER=true`, set by our workflows, makes a deploy without Docker fail rather than drop the fetcher.
+
 ### Photos and attachments
 
 - A file is uploaded first (`POST /assets`) and belongs to nothing. A recipe's save attaches it: `assets` on the input is the recipe's whole list, in order, and an asset left out is deleted. Do not add a second way to attach, reorder or remove.
@@ -350,7 +364,7 @@ To be signed in locally, copy `.dev.vars.example` to `.dev.vars` and run `pnpm d
 
 ## Testing
 
-- Three Vitest projects, run together from the root config: `packages/schema` (tests beside the source), `apps/worker` (tests in `apps/worker/test/`), `apps/web` (tests beside the source).
+- Four Vitest projects, run together from the root config: `packages/schema` (tests beside the source), `apps/worker` (tests in `apps/worker/test/`), `apps/web` (tests beside the source), `services/fetcher` (tests in `services/fetcher/test/`).
 - Worker tests run in workerd through `@cloudflare/vitest-plugin` (`cloudflareTest()` in the Vitest config). Import `env` and `exports` from `cloudflare:workers` and call `exports.default.fetch()`; queue and migration helpers come from `cloudflare:test`.
 - Web tests use Testing Library on happy-dom. Render a screen with `renderAt(path)` from `src/test-utils.tsx`, which mounts the whole app at an address with its own query cache and returns the `router` and the `queryClient`. Stub `fetch` with `vi.stubGlobal`; stubs and mocks are reset after each test by the config. `RecipesPage.test.tsx` shows how to stand in for the API, including a session that has run out.
 - Test tooling (`vitest`, the Cloudflare plugin, happy-dom) is installed at the workspace root only. Do not add `vitest` to a package: a second copy breaks the run.
@@ -362,7 +376,7 @@ To be signed in locally, copy `.dev.vars.example` to `.dev.vars` and run `pnpm d
 - The end-to-end run (`e2e/`) is Playwright, not Vitest: specs end in `.spec.ts`. They share one database and run in order, one at a time, so each spec starts by emptying the library (`emptyLibrary()`). It runs against the built app, service worker included, so going offline in a spec is real.
 - The accessibility spec fails on a serious or critical axe finding on any screen it lists. A new screen is added to its list. A state the end-to-end library cannot reach is checked as the mock draws it. Its page is taller than any screen, so that nothing is judged while it sits under the action bar; if a longer screen is added, make it taller, do not drop the screen.
 - `@playwright/test` is pinned to an exact version. Move it on purpose, and install the matching browser.
-- CI (`.github/workflows/ci.yml`) runs lint, typecheck, the schema-drift check, test, build, a deploy dry run and the end-to-end run on every pull request and on pushes to `main`. On `main` it then deploys staging. `.github/workflows/deploy.yml` is the manual deploy.
+- CI (`.github/workflows/ci.yml`) runs lint, typecheck, the schema-drift check, test, build, a deploy dry run and the end-to-end run on every pull request and on pushes to `main`, and builds the video fetcher's image in a job of its own. On `main` it then deploys staging. `.github/workflows/deploy.yml` is the manual deploy.
 
 ## Style
 
