@@ -35,7 +35,7 @@ import {
 import { errorBody, invalid, jsonBody, notFound } from "../http";
 import type { ImportMessage } from "../imports/runner";
 import { followShortLink } from "../imports/video";
-import { removeAssets } from "../media";
+import { removeAssets, removeImportMedia } from "../media";
 
 /**
  * Puts a job on the queue. Saving the job and sending its message are two
@@ -214,5 +214,11 @@ export const importRoutes = new Hono<AppEnv>()
       return notFound(c);
     }
     await removeAssets(c.env, pictures);
+    // A video's fetched captions, audio and frames go too, once the answer is sent.
+    c.executionCtx.waitUntil(
+      removeImportMedia(c.env.MEDIA, id).catch((error: unknown) => {
+        console.error("import: its media could not be removed", error);
+      }),
+    );
     return c.body(null, 204);
   });

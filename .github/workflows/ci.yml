@@ -144,5 +144,7 @@ jobs:
           AI_LOG_CONTENT: ${{ vars.AI_LOG_CONTENT }}
           AI_DAILY_IMPORTS: ${{ vars.AI_DAILY_IMPORTS }}
           AI_COMPARE: ${{ vars.AI_COMPARE }}
+          # Optional secret: the cookies of an Instagram account made for the video fetcher alone.
+          INSTAGRAM_COOKIES: ${{ secrets.INSTAGRAM_COOKIES }}
           REQUIRE_HOSTNAME: "true"
           REQUIRE_FETCHER: "true"

@@ -239,3 +239,37 @@ export async function sweepUnattachedAssets(env: MediaEnv): Promise<void> {
   const before = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
   await removeAssets(env, await staleUnattachedAssetIds(env.DB, before));
 }
+
+/**
+ * What a video import fetched (docs/phase-3-plan.md §5.5): its captions,
+ * audio, frames or pictures, under `import-media/<job>/`. Never an asset and
+ * never served to the app; an R2 lifecycle rule deletes it after seven days,
+ * and removing the import deletes it at once.
+ */
+export const IMPORT_MEDIA = "import-media/";
+
+/** Where one file of an import's media is kept. */
+export const importMediaKey = (jobId: string, name: string) => `${IMPORT_MEDIA}${jobId}/${name}`;
+
+/** Keeps one file an import fetched. A second run writes the same name, and replaces it. */
+export async function keepImportMedia(
+  media: R2Bucket,
+  jobId: string,
+  name: string,
+  body: ArrayBuffer,
+): Promise<void> {
+  await media.put(importMediaKey(jobId, name), body);
+}
+
+/** Deletes everything an import fetched. */
+export async function removeImportMedia(media: R2Bucket, jobId: string): Promise<void> {
+  const prefix = `${IMPORT_MEDIA}${jobId}/`;
+  let cursor: string | undefined;
+  do {
+    const page = await media.list({ prefix, cursor });
+    if (page.objects.length > 0) {
+      await media.delete(page.objects.map((object) => object.key));
+    }
+    cursor = page.truncated ? page.cursor : undefined;
+  } while (cursor !== undefined);
+}

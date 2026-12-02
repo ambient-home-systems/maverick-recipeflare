@@ -76,7 +76,15 @@ export class Fetcher extends DurableObject<Env> {
     }
     const began = Date.now();
     try {
-      container.start({ image, enableInternet: true, instance: "basic" });
+      // The Instagram cookies, when the owner added them (decision 4 of the plan), go
+      // in as the Container starts; a change takes effect at its next start.
+      const cookies = (this.env as Env & { INSTAGRAM_COOKIES?: string }).INSTAGRAM_COOKIES;
+      container.start({
+        image,
+        enableInternet: true,
+        instance: "basic",
+        env: cookies ? { INSTAGRAM_COOKIES: cookies } : {},
+      });
     } catch (error) {
       console.error("fetcher: the Container would not start", error);
       return null;

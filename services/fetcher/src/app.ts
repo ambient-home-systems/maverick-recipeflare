@@ -1,11 +1,36 @@
 // The fetcher's HTTP answers. Only the Worker can reach it: a Container has no
 // public address. Even so, it takes only what it needs and checks it.
 
+import { randomUUID } from "node:crypto";
+import { createReadStream } from "node:fs";
+import { stat } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { join } from "node:path";
+import {
+  download,
+  FETCH_ID,
+  FILE_NAME,
+  forget,
+  type Tools,
+  type Want,
+  wantsCookies,
+} from "./download.ts";
 import { probe } from "./probe.ts";
 import { type Run, versionOf } from "./run.ts";
 
-export type Deps = { run: Run; ytDlp: string };
+export type Deps = {
+  run: Run;
+  ytDlp: string;
+  /** Left out, the defaults the image puts on the path. */
+  ffmpeg?: string;
+  galleryDl?: string;
+  /** The Instagram cookies file, when the owner added one (decision 4 of the plan). */
+  cookies?: string | null;
+  /** Where fetches keep their files. */
+  root?: string;
+  /** Makes a fetch's ID. Tests give their own. */
+  newId?: () => string;
+};
 
 /** The most a request body may be: a link, and room to spare. */
 const BODY_LIMIT = 8 * 1024;
@@ -25,6 +50,30 @@ export function linkFrom(body: unknown): string | null {
   } catch {
     return null;
   }
+}
+
+/** What a fetch is asked for, checked: anything else in the body is ignored. */
+export function wantFrom(body: unknown): Want | null {
+  const url = linkFrom(body);
+  if (url === null || body === null || typeof body !== "object") {
+    return null;
+  }
+  const asked = body as Record<string, unknown>;
+  const subtitles = Array.isArray(asked.subtitles)
+    ? asked.subtitles.filter(
+        (lang): lang is string => typeof lang === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(lang),
+      )
+    : [];
+  const frames = typeof asked.frames === "number" ? Math.trunc(asked.frames) : 0;
+  const seconds = typeof asked.seconds === "number" && asked.seconds > 0 ? asked.seconds : null;
+  return {
+    url,
+    subtitles: subtitles.slice(0, 5),
+    audio: asked.audio === true,
+    frames: Math.max(0, Math.min(frames, 12)),
+    pictures: asked.pictures === true,
+    seconds,
+  };
 }
 
 async function readBody(request: IncomingMessage): Promise<unknown> {
@@ -56,6 +105,15 @@ function send(response: ServerResponse, status: number, body: unknown): void {
 
 /** The request handler. yt-dlp's version is asked once and kept. */
 export function createHandler(deps: Deps) {
+  const tools: Tools = {
+    run: deps.run,
+    ytDlp: deps.ytDlp,
+    ffmpeg: deps.ffmpeg ?? "ffmpeg",
+    galleryDl: deps.galleryDl ?? "gallery-dl",
+    cookies: deps.cookies ?? null,
+    root: deps.root ?? "/tmp/fetches",
+  };
+  const newId = deps.newId ?? randomUUID;
   let version: Promise<string> | null = null;
   const ytDlpVersion = () => {
     version ??= versionOf(deps.run, deps.ytDlp);
@@ -74,7 +132,48 @@ export function createHandler(deps: Deps) {
         send(response, 400, { error: "Send { url } with an http or https link" });
         return;
       }
-      send(response, 200, await probe(deps.run, deps.ytDlp, await ytDlpVersion(), url));
+      const cookies =
+        tools.cookies !== null && wantsCookies(url) ? ["--cookies", tools.cookies] : [];
+      send(response, 200, await probe(deps.run, deps.ytDlp, await ytDlpVersion(), url, cookies));
+      return;
+    }
+    if (request.method === "POST" && path === "/fetch") {
+      const want = wantFrom(await readBody(request));
+      if (want === null) {
+        send(response, 400, { error: "Send { url, subtitles, audio, frames, pictures }" });
+        return;
+      }
+      send(response, 200, await download(tools, await ytDlpVersion(), newId(), want));
+      return;
+    }
+    // /files/<fetch>/<name>: one file of a fetch, sent once to the Worker.
+    const file = /^\/files\/([^/]+)\/([^/]+)$/.exec(path);
+    if (request.method === "GET" && file) {
+      const [, id = "", name = ""] = file;
+      if (!FETCH_ID.test(id) || !FILE_NAME.test(name)) {
+        send(response, 404, { error: "No such file" });
+        return;
+      }
+      const where = join(tools.root, id, name);
+      let size: number;
+      try {
+        size = (await stat(where)).size;
+      } catch {
+        send(response, 404, { error: "No such file" });
+        return;
+      }
+      response.writeHead(200, {
+        "content-type": "application/octet-stream",
+        "content-length": size,
+      });
+      createReadStream(where).pipe(response);
+      return;
+    }
+    // /files/<fetch>: the Worker has what it needs; the files go.
+    const all = /^\/files\/([^/]+)$/.exec(path);
+    if (request.method === "DELETE" && all) {
+      await forget(tools.root, all[1] ?? "");
+      response.writeHead(204).end();
       return;
     }
     send(response, 404, { error: "Not here" });

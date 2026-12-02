@@ -1,5 +1,11 @@
 import { env } from "cloudflare:workers";
-import { type FetcherReason, ImportDetail, ImportJob } from "@recipeflare/schema";
+import {
+  type FetcherDownload,
+  type FetcherReason,
+  type FetcherWant,
+  ImportDetail,
+  ImportJob,
+} from "@recipeflare/schema";
 import { fixtureMember } from "@recipeflare/schema/fixtures";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { createAiRunner } from "../src/ai/runner";
@@ -234,15 +240,61 @@ function seen(caption: string | null): FetcherAnswer {
 }
 
 /** A fetcher that answers every probe as `answer` says, and counts them. */
-function fetcherSaying(answer: FetcherAnswer): FetcherTool & { asked: string[] } {
+/** Files the fetcher hands over by default: captions and a frame. */
+const FILES: Record<string, string> = {
+  "subs.en-orig.vtt": "WEBVTT\n\nTwo eggs",
+  "frame-1.jpg": "jpeg",
+};
+
+const fetchedFiles = (files: Record<string, string>): FetcherDownload => ({
+  ok: true,
+  ytDlp: "2026.11.23",
+  milliseconds: 4200,
+  id: "fetch-0001",
+  files: Object.entries(files).map(([name, body]) => ({
+    name,
+    kind: name.endsWith(".vtt") ? "subtitles" : name.endsWith(".mp3") ? "audio" : "frame",
+    bytes: body.length,
+    language: name.endsWith(".vtt") ? "en-orig" : null,
+  })),
+  cut: false,
+});
+
+/**
+ * A fetcher that answers every probe as `answer` says and every download as
+ * `fetched` says, handing over `files`, and remembers what it was asked.
+ */
+function fetcherSaying(
+  answer: FetcherAnswer,
+  fetched: FetcherDownload = fetchedFiles(FILES),
+  files: Record<string, string> = FILES,
+): FetcherTool & { asked: string[]; wanted: FetcherWant[] } {
   const asked: string[] = [];
+  const wanted: FetcherWant[] = [];
   return {
     asked,
+    wanted,
     async probe(url) {
       asked.push(url);
       return answer;
     },
+    async download(url, want, keep) {
+      asked.push(`download ${url}`);
+      wanted.push(want);
+      if (fetched.ok) {
+        for (const file of fetched.files) {
+          await keep(file, new TextEncoder().encode(files[file.name] ?? "").buffer as ArrayBuffer);
+        }
+      }
+      return fetched;
+    },
   };
+}
+
+/** The names of what an import keeps in R2. */
+async function mediaOf(jobId: string): Promise<string[]> {
+  const listed = await env.MEDIA.list({ prefix: `import-media/${jobId}/` });
+  return listed.objects.map((object) => object.key.split("/").at(-1) ?? "").sort();
 }
 
 const refused = (reason: FetcherReason): FetcherAnswer => ({
@@ -302,11 +354,130 @@ describe("a video import", () => {
     expect(fetcher.asked).toEqual([url]);
   });
 
+  it("fetches what the video has when the post text holds no recipe, and keeps it in R2", async () => {
+    const created = await queued();
+    const fetcher = fetcherSaying(seen(POST_ELSEWHERE));
+    const { tools } = toolsWith(fetcher);
+
+    await runImportJob(created.id, IMPORT_HANDLERS, tools, null);
+    expect(await job(created.id)).toMatchObject({ status: "running", stage: "download" });
+    expect(await runImportJob(created.id, IMPORT_HANDLERS, tools, "download")).toEqual({
+      ack: true,
+    });
+
+    // No captions on this video: its audio is listened to instead, with six frames for the screen.
+    expect(fetcher.wanted).toEqual([
+      { subtitles: [], audio: true, frames: 6, pictures: false, seconds: 68 },
+    ]);
+    expect(await mediaOf(created.id)).toEqual(["frame-1.jpg", "subs.en-orig.vtt"]);
+    const kept = await env.MEDIA.get(`import-media/${created.id}/subs.en-orig.vtt`);
+    expect(await kept?.text()).toBe("WEBVTT\n\nTwo eggs");
+    // Until T3.5 reads them, the import ends as a bookmark that says so.
+    expect((await job(created.id)).result?.note).toMatch(/fetched, but the app cannot read it yet/);
+  });
+
+  it("asks for the captions in the video's own language, and then not for its audio", async () => {
+    const created = await queued();
+    const captioned = seen(POST_ELSEWHERE);
+    if (captioned.probe.ok) {
+      captioned.probe.post.autoSubtitles = ["de", "en", "fr"];
+      captioned.probe.post.language = "en";
+    }
+    const fetcher = fetcherSaying(captioned);
+    const { tools } = toolsWith(fetcher);
+
+    await runImportJob(created.id, IMPORT_HANDLERS, tools, null);
+    await runImportJob(created.id, IMPORT_HANDLERS, tools, "download");
+
+    expect(fetcher.wanted[0]).toMatchObject({ subtitles: ["en"], audio: false, frames: 6 });
+  });
+
+  it("fetches a picture post's pictures", async () => {
+    const created = await queued();
+    const fetcher = fetcherSaying(refused("no_video"), fetchedFiles({}));
+    const { tools } = toolsWith(fetcher);
+
+    await runImportJob(created.id, IMPORT_HANDLERS, tools, null);
+    await runImportJob(created.id, IMPORT_HANDLERS, tools, "download");
+
+    expect(fetcher.wanted).toEqual([
+      { subtitles: [], audio: false, frames: 0, pictures: true, seconds: null },
+    ]);
+  });
+
+  it("keeps a bookmark with the post's text when the site refuses the download, and does not try again", async () => {
+    const created = await queued();
+    const fetcher = fetcherSaying(seen(POST_ELSEWHERE), {
+      ok: false,
+      ytDlp: "2026.11.23",
+      milliseconds: 800,
+      reason: "refused",
+      detail: "HTTP Error 403",
+    });
+    const { tools } = toolsWith(fetcher);
+
+    await runImportJob(created.id, IMPORT_HANDLERS, tools, null);
+    expect(await runImportJob(created.id, IMPORT_HANDLERS, tools, "download")).toEqual({
+      ack: true,
+    });
+
+    const after = await job(created.id);
+    expect(after.result).toMatchObject({ readBy: "link", sourceText: POST_ELSEWHERE });
+    expect(after.result?.note).toMatch(/turned the app away/);
+    expect(fetcher.asked.filter((asked) => asked.startsWith("download"))).toHaveLength(1);
+  });
+
+  it("tries a failed download again, and replaces the first run's files", async () => {
+    const created = await queued();
+    let tries = 0;
+    const good = fetcherSaying(seen(POST_ELSEWHERE));
+    const flaky: FetcherTool = {
+      probe: good.probe,
+      async download(url, want, keep) {
+        tries += 1;
+        if (tries === 1) {
+          await keep(
+            { name: "frame-1.jpg", kind: "frame", bytes: 5, language: null },
+            new TextEncoder().encode("first").buffer as ArrayBuffer,
+          );
+          return { ok: false, ytDlp: "v", milliseconds: 0, reason: "failed", detail: "cut off" };
+        }
+        return good.download(url, want, keep);
+      },
+    };
+    const { tools } = toolsWith(flaky);
+
+    await runImportJob(created.id, IMPORT_HANDLERS, tools, null);
+    expect(await runImportJob(created.id, IMPORT_HANDLERS, tools, "download")).toMatchObject({
+      ack: false,
+    });
+    await runImportJob(created.id, IMPORT_HANDLERS, tools, "download");
+
+    expect(tries).toBe(2);
+    const frame = await env.MEDIA.get(`import-media/${created.id}/frame-1.jpg`);
+    expect(await frame?.text()).toBe("jpeg");
+  });
+
+  it("deletes what an import fetched when the import is removed", async () => {
+    const created = await queued();
+    const { tools } = toolsWith(fetcherSaying(seen(POST_ELSEWHERE)));
+    await runImportJob(created.id, IMPORT_HANDLERS, tools, null);
+    await runImportJob(created.id, IMPORT_HANDLERS, tools, "download");
+    expect(await mediaOf(created.id)).toHaveLength(2);
+    const api = signedIn(env, fixtureMember.email ?? "");
+
+    expect((await api.delete(`/imports/${created.id}`)).status).toBe(204);
+    await api.settled();
+
+    expect(await mediaOf(created.id)).toEqual([]);
+  });
+
   it("keeps a post whose text holds no recipe as a bookmark, and offers the site it names", async () => {
     const created = await queued();
     const { tools, binding } = toolsWith(fetcherSaying(seen(POST_ELSEWHERE)));
 
     expect(await runImportJob(created.id, IMPORT_HANDLERS, tools, null)).toEqual({ ack: true });
+    await runImportJob(created.id, IMPORT_HANDLERS, tools, "download");
 
     const after = await job(created.id);
     expect(after.status).toBe("needs_review");
@@ -316,7 +487,7 @@ describe("a video import", () => {
       namedSites: ["https://atholmescooking.com"],
       issues: [],
     });
-    expect(after.result?.note).toMatch(/holds no recipe.*kept as a link/);
+    expect(after.result?.note).toMatch(/holds no recipe.*kept as a link/s);
     expect(after.result?.draft).toMatchObject({
       title: "Garlic bread for soup night",
       sourceUrl: url,
