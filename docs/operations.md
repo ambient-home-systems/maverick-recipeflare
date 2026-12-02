@@ -165,7 +165,7 @@ Each is optional. Add it as an environment **variable** of the GitHub environmen
 
 | Variable | Does | When unset |
 | --- | --- | --- |
-| `AI_PROFILE` | Which models do the AI jobs, until the owner chooses in the app (Manage, "AI models"). A choice made there comes first, and needs no deploy. The profiles are in `apps/worker/src/ai/profiles.ts`: `standard`, `gemma`, `qwen` | `standard` |
+| `AI_PROFILE` | Which models do the AI jobs, until the owner chooses in the app (Manage, "AI models"). A choice made there comes first, and needs no deploy. The profiles are in `apps/worker/src/ai/profiles.ts`: `standard`, `gemma`, `qwen`, and `inkling` and `deepseek`, whose models need the Workers Paid plan or prepaid AI Gateway credits | `standard` |
 | `AI_GATEWAY` | The name of the AI Gateway every model call goes through. Any name but `default` must be created in the dashboard first | `default` |
 | `AI_LOG_CONTENT` | `true` lets the gateway keep what was asked of a model and what it answered: photos of recipe cards and their text | Not kept. The gateway still records each call's model, time and cost |
 | `AI_DAILY_IMPORTS` | How many imports may ask a model in any 24 hours. Past it, a new import fails saying the day's allowance is used up; one already under way finishes | 100 |

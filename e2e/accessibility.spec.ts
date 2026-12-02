@@ -162,7 +162,7 @@ const screens: { name: string; open: (page: Page) => Promise<void> }[] = [
     name: "the choice of AI models",
     open: async (page) => {
       await page.goto("/manage/ai-models");
-      await expect(page.getByRole("radio", { name: /^Standard/ })).toBeChecked();
+      await expect(page.getByRole("radio", { name: /In use/ })).toBeChecked();
     },
   },
   {
@@ -176,7 +176,9 @@ const screens: { name: string; open: (page: Page) => Promise<void> }[] = [
     name: "the import report",
     open: async (page) => {
       await page.goto("/mock/report");
-      await expect(page.getByRole("button", { name: "Run again with gemma" })).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Run again with Card Reader 1", exact: true }),
+      ).toBeVisible();
       await expect(page.getByText("Reading it again")).toBeVisible();
     },
   },

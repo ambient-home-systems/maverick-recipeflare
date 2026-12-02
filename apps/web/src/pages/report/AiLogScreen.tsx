@@ -11,11 +11,19 @@ import { tookWords } from "./reportWords";
 const SKELETON_ROWS = [0, 1, 2];
 
 /** One call, as a line: when, what it did, how long it took. */
-function CallRow({ entry, why }: { entry: AiLogEntry; why?: boolean }) {
+function CallRow({
+  entry,
+  why,
+  nameOf,
+}: {
+  entry: AiLogEntry;
+  why?: boolean;
+  nameOf: (model: string) => string;
+}) {
   return (
     <li className="border-b border-rule px-4 py-2.5 last:border-b-0">
       <span className="block font-semibold">
-        {tookWords(entry.milliseconds)} · {callName(entry)}
+        {tookWords(entry.milliseconds)} · {callName(entry, nameOf)}
       </span>
       <span className="block text-sm [overflow-wrap:anywhere]">
         {whenWords(entry.at)}. {outcomeWords(entry)}.{why && entry.detail ? ` ${entry.detail}` : ""}
@@ -31,6 +39,7 @@ function CallRow({ entry, why }: { entry: AiLogEntry; why?: boolean }) {
  */
 export function AiLogScreen({
   log,
+  nameOf = modelName,
   failed = false,
   onRetry,
   signedOut = false,
@@ -38,6 +47,8 @@ export function AiLogScreen({
 }: {
   /** Null while the log is on its way. */
   log: AiLogResponse | null;
+  /** A model's own name for its ID, when the page knows it. */
+  nameOf?: (model: string) => string;
   failed?: boolean;
   onRetry?: () => void;
   signedOut?: boolean;
@@ -111,7 +122,7 @@ export function AiLogScreen({
                     className="border-b border-rule px-4 py-2.5 last:border-b-0"
                   >
                     <span className="block font-semibold">
-                      {jobName(sum.job)}, with {modelName(sum.model)}
+                      {jobName(sum.job)}, with {nameOf(sum.model)}
                     </span>
                     <span className="block text-sm">{sumSentence(sum)}</span>
                   </li>
@@ -122,7 +133,11 @@ export function AiLogScreen({
               <SectionHead id="ai-log-slowest" title="Slowest" />
               <ul aria-labelledby="ai-log-slowest">
                 {log.slowest.map((entry) => (
-                  <CallRow key={`${entry.at} ${entry.task} ${entry.milliseconds}`} entry={entry} />
+                  <CallRow
+                    key={`${entry.at} ${entry.task} ${entry.milliseconds}`}
+                    entry={entry}
+                    nameOf={nameOf}
+                  />
                 ))}
               </ul>
             </section>
@@ -134,6 +149,7 @@ export function AiLogScreen({
                     <CallRow
                       key={`${entry.at} ${entry.task} ${entry.milliseconds}`}
                       entry={entry}
+                      nameOf={nameOf}
                       why
                     />
                   ))}

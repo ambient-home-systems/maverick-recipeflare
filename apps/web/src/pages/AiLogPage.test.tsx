@@ -1,5 +1,5 @@
-import { AiLogResponse } from "@recipeflare/schema";
-import { fixtureAiLog } from "@recipeflare/schema/fixtures";
+import { AiLogResponse, type AiModelsResponse } from "@recipeflare/schema";
+import { fixtureAiLog, fixtureAiModels } from "@recipeflare/schema/fixtures";
 import { cleanup, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderAt } from "../test-utils";
@@ -10,7 +10,7 @@ afterEach(() => {
 });
 
 /** The API as the log page sees it. */
-function fakeApi(log: AiLogResponse | Response) {
+function fakeApi(log: AiLogResponse | Response, models?: AiModelsResponse) {
   const asked: string[] = [];
   vi.stubGlobal(
     "fetch",
@@ -19,6 +19,9 @@ function fakeApi(log: AiLogResponse | Response) {
       asked.push(path);
       if (path === "/ai/log") {
         return log instanceof Response ? log.clone() : Response.json(log);
+      }
+      if (path === "/ai/models" && models) {
+        return Response.json(models);
       }
       return Response.json({ items: [] });
     }),
@@ -92,6 +95,16 @@ describe("the AI log", () => {
       jobs.getByText(/^52 calls\. Usually 6 seconds; the slowest took 3 minutes\./),
     ).toBeTruthy();
     expect(screen.getByText("131 calls")).toBeTruthy();
+  });
+
+  it("calls a model by its own name, once it knows it", async () => {
+    fakeApi(fixtureAiLog, fixtureAiModels);
+    await renderAt("/manage/ai-log");
+
+    const jobs = within(await screen.findByRole("list", { name: "By job" }));
+
+    expect(await jobs.findByText("Reading a card, with Card Reader 1")).toBeTruthy();
+    expect(jobs.getByText("Writing a recipe up, with Recipe Writer 2")).toBeTruthy();
   });
 
   it("lists the slowest calls, and the latest that failed with why", async () => {

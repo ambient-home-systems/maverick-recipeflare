@@ -120,16 +120,26 @@ test("a sitting of two cards is photographed, sent, reviewed one after the other
   const cardOne = each.getByRole("listitem").filter({ hasText: "Card One Shortbread" });
   const cardTwo = each.getByRole("listitem").filter({ hasText: "Card Two Shortbread" });
   await expect(cardOne).toContainText("Photographed card 1");
-  await expect(cardOne).toContainText("As you saved it, from the standard draft: No changes.");
+  // The draft is said to be by the models that wrote it, called by their own names.
+  await expect(cardOne).toContainText(
+    /As you saved it, from the draft by \S.* \+ \S.*: No changes\./,
+  );
   await expect(cardOne).toContainText("Title changed.");
   await expect(cardTwo).toContainText("Photographed card 2");
 
   // The owner runs both cards again with another set of models. The stand-in
   // reads the same words whoever it is said to be, so the runs agree.
-  await page.getByRole("button", { name: "Run again with gemma" }).click();
-  await expect(page.getByText(/^Started 2 runs with gemma\./)).toBeVisible();
+  // Which models there are is a setting, so the spec reads the name off the button.
+  const another = page.getByRole("button", { name: /^Run again with / }).nth(1);
+  const again = ((await another.textContent()) ?? "").trim();
+  await another.click();
+  await expect(
+    page.getByText(`Started 2 runs with ${again.replace("Run again with ", "")}.`, {
+      exact: false,
+    }),
+  ).toBeVisible();
   for (const card of [cardOne, cardTwo]) {
-    await expect(card).toContainText("Run again with gemma: No changes.", { timeout: 60_000 });
+    await expect(card).toContainText(`${again}: No changes.`, { timeout: 60_000 });
   }
   // A run that is compared is nobody's to review: the list shows no import.
   await page.goto("/");

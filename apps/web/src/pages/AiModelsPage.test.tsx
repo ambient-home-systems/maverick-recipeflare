@@ -3,7 +3,14 @@ import { fixtureAiModels } from "@recipeflare/schema/fixtures";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderAt } from "../test-utils";
-import { savedWords, setName, setSentence } from "./manage/aiModelsWords";
+import {
+  modelNameFor,
+  savedWords,
+  setCautions,
+  setSentence,
+  setTitle,
+  titleFor,
+} from "./manage/aiModelsWords";
 
 afterEach(() => {
   cleanup();
@@ -39,31 +46,52 @@ function fakeApi(models: AiModelsResponse | Response, refuse?: Response) {
 }
 
 describe("the words of the choice of models", () => {
-  it("say which model reads the cards and which writes recipes up", () => {
-    const all = (model: string) => ({
-      read: model,
-      build: model,
-      details: model,
-      translate: model,
-    });
+  const model = (name: string) => ({ id: `@cf/example/${name.toLowerCase()}`, name });
+  const all = (name: string) => ({
+    read: model(name),
+    build: model(name),
+    details: model(name),
+    translate: model(name),
+  });
+  const set = (models: ReturnType<typeof all>) => ({
+    name: "kept-by-this",
+    models,
+    paid: false,
+    untried: false,
+  });
 
-    expect(setName("standard")).toBe("Standard");
-    expect(setSentence({ name: "one", models: all("@cf/example/does-it-all") })).toBe(
-      "does-it-all reads the cards and writes the recipes up.",
+  it("call a set by its models' own names, the one that reads cards first", () => {
+    expect(setTitle(set(all("Solo")))).toBe("Solo");
+    expect(setTitle(set({ ...all("Writer"), read: model("Reader") }))).toBe("Reader + Writer");
+  });
+
+  it("say which model reads the cards and which writes recipes up", () => {
+    expect(setSentence(set(all("Solo")))).toBe(
+      "One model reads the cards and writes the recipes up.",
     );
-    expect(
-      setSentence({
-        name: "two",
-        models: { ...all("@cf/example/writer"), read: "@cf/example/reader" },
-      }),
-    ).toBe("reader reads the cards. writer writes the recipes up.");
+    expect(setSentence(set({ ...all("Writer"), read: model("Reader") }))).toBe(
+      "Reader reads the cards. Writer writes the recipes up.",
+    );
     // A set that gives the jobs done on text to more than one model names each of them.
     expect(
-      setSentence({
-        name: "three",
-        models: { ...all("@cf/example/writer"), read: "reader", translate: "translator" },
-      }),
-    ).toBe("reader reads the cards. writer and translator write the recipes up.");
+      setSentence(set({ ...all("Writer"), read: model("Reader"), translate: model("Translator") })),
+    ).toBe("Reader reads the cards. Writer and Translator write the recipes up.");
+  });
+
+  it("say what to know before choosing: a paid plan, and that nobody has tried it", () => {
+    expect(setCautions({ paid: false, untried: false })).toBe("");
+    expect(setCautions({ paid: true, untried: true })).toBe(
+      "Needs a paid Workers plan on the Cloudflare account. Not tried on recipe cards yet.",
+    );
+  });
+
+  it("give a set's title and a model's name to a page that holds only what they are kept by", () => {
+    expect(titleFor(fixtureAiModels)("standard")).toBe("Card Reader 1 + Recipe Writer 2");
+    expect(modelNameFor(fixtureAiModels)("@cf/example/card-reader-1")).toBe("Card Reader 1");
+    // What is not known is shown as it is kept, not left blank.
+    expect(titleFor(fixtureAiModels)("retired")).toBe("retired");
+    expect(titleFor(undefined)("standard")).toBe("standard");
+    expect(modelNameFor(null)("@cf/example/some-model")).toBe("some-model");
   });
 });
 
@@ -86,13 +114,19 @@ describe("the choice of AI models", () => {
     await renderAt("/manage/ai-models");
 
     const inUse = (await screen.findByRole("radio", {
-      name: /^Standard · In use · The default/,
+      name: /^Card Reader 1 \+ Recipe Writer 2 In use · The default/,
     })) as HTMLInputElement;
 
     expect(inUse.checked).toBe(true);
-    expect(screen.getAllByRole("radio")).toHaveLength(3);
+    expect(screen.getAllByRole("radio")).toHaveLength(4);
     expect(
-      screen.getByText("card-reader-1 reads the cards. recipe-writer-2 writes the recipes up."),
+      screen.getByText("Card Reader 1 reads the cards. Recipe Writer 2 writes the recipes up."),
+    ).toBeTruthy();
+    // The new one says what to know before choosing it.
+    expect(
+      screen.getByRole("radio", {
+        name: /^Newcomer 3.*Needs a paid Workers plan.*Not tried on recipe cards yet\./,
+      }),
     ).toBeTruthy();
     expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
   });
@@ -101,17 +135,19 @@ describe("the choice of AI models", () => {
     const sent = fakeApi(fixtureAiModels);
     await renderAt("/manage/ai-models");
 
-    fireEvent.click(await screen.findByRole("radio", { name: /^Reader/ }));
+    fireEvent.click(await screen.findByRole("radio", { name: /^Card Reader 1 One model/ }));
     // Nothing is sent by picking: only Save does.
     expect(sent).toEqual([]);
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
-    expect(await screen.findByText(savedWords("reader"))).toBeTruthy();
-    expect(sent).toEqual([{ profile: "reader" }]);
-    const now = screen.getByRole("radio", { name: /^Reader · In use/ }) as HTMLInputElement;
+    expect(await screen.findByText(savedWords("Card Reader 1"))).toBeTruthy();
+    expect(sent).toEqual([{ profile: "gemma" }]);
+    const now = screen.getByRole("radio", { name: /^Card Reader 1 In use/ }) as HTMLInputElement;
     expect(now.checked).toBe(true);
     // The default is still said to be the default, though it is no longer in use.
-    expect(screen.getByRole("radio", { name: /^Standard · The default/ })).toBeTruthy();
+    expect(
+      screen.getByRole("radio", { name: /^Card Reader 1 \+ Recipe Writer 2 The default/ }),
+    ).toBeTruthy();
     expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
@@ -122,11 +158,14 @@ describe("the choice of AI models", () => {
     );
     await renderAt("/manage/ai-models");
 
-    fireEvent.click(await screen.findByRole("radio", { name: /^Writer/ }));
+    fireEvent.click(await screen.findByRole("radio", { name: /^Recipe Writer 2 One model/ }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     expect(await screen.findByText(/^The choice could not be saved\./)).toBeTruthy();
-    expect((screen.getByRole("radio", { name: /^Writer/ }) as HTMLInputElement).checked).toBe(true);
+    expect(
+      (screen.getByRole("radio", { name: /^Recipe Writer 2 One model/ }) as HTMLInputElement)
+        .checked,
+    ).toBe(true);
     await waitFor(() =>
       expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(
         false,
@@ -138,9 +177,9 @@ describe("the choice of AI models", () => {
     fakeApi({ ...fixtureAiModels, canChange: false });
     await renderAt("/manage/ai-models");
 
-    const sets = within(await screen.findByRole("list", { name: "The sets of models" }));
+    const sets = within(await screen.findByRole("list", { name: "The models" }));
 
-    expect(sets.getAllByRole("listitem")).toHaveLength(3);
+    expect(sets.getAllByRole("listitem")).toHaveLength(4);
     expect(sets.getByText(/In use/)).toBeTruthy();
     expect(screen.queryByRole("radio")).toBeNull();
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();

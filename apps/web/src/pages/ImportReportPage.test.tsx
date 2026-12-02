@@ -1,5 +1,9 @@
-import { type ImportReport, ImportReport as ReportSchema } from "@recipeflare/schema";
-import { fixtureImportReport } from "@recipeflare/schema/fixtures";
+import {
+  type AiModelsResponse,
+  type ImportReport,
+  ImportReport as ReportSchema,
+} from "@recipeflare/schema";
+import { fixtureAiModels, fixtureImportReport } from "@recipeflare/schema/fixtures";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderAt } from "../test-utils";
@@ -14,6 +18,8 @@ type Call = { method: string; path: string; body: unknown };
 function fakeApi(
   report: ImportReport | Response,
   compare: Response = Response.json({ started: 3, waiting: 0 }, { status: 202 }),
+  /** The sets of models, when the server can say what they are called. */
+  models?: AiModelsResponse,
 ) {
   const calls: Call[] = [];
   vi.stubGlobal(
@@ -27,6 +33,9 @@ function fakeApi(
       }
       if (path === "/imports/compare" && method === "POST") {
         return compare.clone();
+      }
+      if (path === "/ai/models" && models) {
+        return Response.json(models);
       }
       // The lists the Manage index counts, when a test starts there.
       return Response.json({ items: [] });
@@ -55,6 +64,24 @@ describe("the import report", () => {
     expect(link.getAttribute("href")).toBe("/manage/import-report");
   });
 
+  it("calls each set of models by its models' own names, once it knows them", async () => {
+    fakeApi(fixtureImportReport, undefined, fixtureAiModels);
+    await renderAt("/manage/import-report");
+
+    const cookies = await row("Cardamom Sugar Cookies");
+
+    expect(
+      await cookies.findByText(
+        "As you saved it, from the draft by Card Reader 1 + Recipe Writer 2: 1 change.",
+      ),
+    ).toBeTruthy();
+    expect(
+      await screen.findByRole("button", { name: "Run again with Card Reader 1" }),
+    ).toBeTruthy();
+    // The name a set is kept by is what is sent.
+    expect(screen.queryByRole("button", { name: "Run again with gemma" })).toBeNull();
+  });
+
   it("holds sample data the schema accepts", () => {
     expect(ReportSchema.safeParse(fixtureImportReport).success).toBe(true);
   });
@@ -68,7 +95,9 @@ describe("the import report", () => {
     // Its title leads to the recipe, and the card keeps its number.
     expect(cookies.getByRole("link").getAttribute("href")).toBe("/recipes/cardamom-sugar-cookies");
     expect(cookies.getByText(/Photographed card 4/)).toBeTruthy();
-    expect(cookies.getByText("As you saved it, from the standard draft: 1 change.")).toBeTruthy();
+    expect(
+      cookies.getByText("As you saved it, from the draft by standard: 1 change."),
+    ).toBeTruthy();
     expect(
       cookies.getByText("1 amount was corrected that the import had not doubted."),
     ).toBeTruthy();
@@ -107,9 +136,7 @@ describe("the import report", () => {
     const chicken = await row("Roast Chicken with Lemon and Thyme");
 
     expect(chicken.getByText("Typed in by hand.")).toBeTruthy();
-    expect(
-      chicken.getByText(/Nothing could be read from it with the standard models/),
-    ).toBeTruthy();
+    expect(chicken.getByText(/Nothing could be read from it with standard/)).toBeTruthy();
     // Run again, the same models fail on it again and another set reads it.
     expect(
       chicken.getByText("Could not be compared. Nothing could be read from the photo."),

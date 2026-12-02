@@ -1,5 +1,6 @@
-import { fixtureAiLog } from "@recipeflare/schema/fixtures";
+import { fixtureAiLog, fixtureAiModels } from "@recipeflare/schema/fixtures";
 import { getRouteApi, Link } from "@tanstack/react-router";
+import { modelNameFor } from "../pages/manage/aiModelsWords";
 import { AiLogScreen } from "../pages/report/AiLogScreen";
 import { AI_LOG_SCENE_LABELS, AI_LOG_SCENES } from "./scenes";
 
@@ -19,6 +20,7 @@ export function MockAiLog() {
     <>
       <AiLogScreen
         log={log}
+        nameOf={modelNameFor(fixtureAiModels)}
         failed={scene === "failed"}
         onRetry={() => {}}
         offline={scene === "offline"}

@@ -14,11 +14,20 @@ import { AiFailure } from "./failure";
 export type AiModel = {
   /** As Workers AI names it (`@cf/...`), or `{author}/{model}` for one reached through the gateway. */
   id: string;
+  /** What the model is called, for a person to read: "Gemma 4 26B". */
+  name: string;
   /** Extra fields of the request this model wants, such as how hard to reason. */
   input?: Record<string, unknown>;
+  /** True when the account must have a paid billing method to use it. */
+  paid?: boolean;
 };
 
-export type AiProfile = { name: string; models: Record<AiTask, AiModel> };
+export type AiProfile = {
+  name: string;
+  models: Record<AiTask, AiModel>;
+  /** True until someone has run it on real cards and looked at what came back. */
+  untried?: boolean;
+};
 
 // Checked against the catalog on 23 Nov 2026. Both take pictures and a JSON
 // Schema, run on Cloudflare and need no paid plan.
@@ -27,6 +36,7 @@ export type AiProfile = { name: string; models: Record<AiTask, AiModel> };
 // card ran past three minutes. Copying out what is written does not need it.
 const GEMMA: AiModel = {
   id: "@cf/google/gemma-4-26b-a4b-it",
+  name: "Gemma 4 26B",
   input: { chat_template_kwargs: { enable_thinking: false } },
 };
 // Reasons as hard as it can unless told otherwise, which copying out a recipe
@@ -36,7 +46,29 @@ const GEMMA: AiModel = {
 // stays beside it, for a deployment where the switch is not honoured.
 const QWEN: AiModel = {
   id: "@cf/qwen/qwen3.8-27b",
+  name: "Qwen 3.8 27B",
   input: { reasoning_effort: "low", chat_template_kwargs: { enable_thinking: false } },
+};
+
+// The two below were added on 2 Dec 2026, when the owner asked for more to
+// choose from. The catalog was read that day: of its text models these are the
+// only others that take pictures, answer to a JSON Schema, can be told not to
+// reason and have not been retired. Each reasons at "high" unless told
+// otherwise, and its page lists "none" among the levels of `reasoning_effort`.
+// The pricing page lists both among the models that need a paid billing
+// method. Neither has been run on a real card: the comparison in the import
+// report is how a household finds out what one makes of its cards.
+const INKLING: AiModel = {
+  id: "@cf/thinkingmachines/inkling-2-small",
+  name: "Inkling 2 Small",
+  input: { reasoning_effort: "none" },
+  paid: true,
+};
+const DEEPSEEK: AiModel = {
+  id: "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+  name: "DeepSeek V4.1 Flash",
+  input: { reasoning_effort: "none" },
+  paid: true,
 };
 
 const all = (model: AiModel): Record<AiTask, AiModel> => ({
@@ -52,7 +84,19 @@ export const AI_PROFILES: Record<string, AiProfile> = {
   /** One model throughout, so that T2.11 can compare them. */
   gemma: { name: "gemma", models: all(GEMMA) },
   qwen: { name: "qwen", models: all(QWEN) },
+  inkling: { name: "inkling", models: all(INKLING), untried: true },
+  deepseek: { name: "deepseek", models: all(DEEPSEEK), untried: true },
 };
+
+/**
+ * Whether a model is told not to reason before it answers, by whichever
+ * switch it has. Copying out what is written does not need reasoning, and
+ * left to it one card took minutes.
+ */
+export function toldNotToReason(model: AiModel): boolean {
+  const kwargs = model.input?.chat_template_kwargs as { enable_thinking?: unknown } | undefined;
+  return kwargs?.enable_thinking === false || model.input?.reasoning_effort === "none";
+}
 
 export const DEFAULT_PROFILE = "standard";
 

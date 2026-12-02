@@ -5,7 +5,7 @@ import { Button } from "../../ui/Button";
 import { DividerLinks } from "../../ui/DividerTabs";
 import { EmptyState, Notice } from "../../ui/Notice";
 import { Page } from "../../ui/Page";
-import { setName, setSentence } from "./aiModelsWords";
+import { setCautions, setSentence, setTitle } from "./aiModelsWords";
 
 /** What came of pressing Save, said above the choices. */
 export type ModelsSaid = { problem: boolean; words: string };
@@ -18,15 +18,16 @@ function SetWords({ set, models }: { set: AiProfileChoice; models: AiModelsRespo
     set.name === models.profile ? "In use" : "",
     set.name === models.fallback ? "The default" : "",
   ].filter((mark) => mark !== "");
+  const cautions = setCautions(set);
   return (
     <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-      <span className="block text-lg font-semibold">
-        {setName(set.name)}
-        {marks.length > 0 ? (
-          <span className="text-sm font-bold"> · {marks.join(" · ")}</span>
-        ) : null}
-      </span>
+      <span className="block text-lg font-semibold">{setTitle(set)}</span>
+      {/* On a line of their own: a title of two models fills the row. */}
+      {marks.length > 0 ? (
+        <span className="block text-sm font-bold">{marks.join(" · ")}</span>
+      ) : null}
       <span className="block text-sm">{setSentence(set)}</span>
+      {cautions ? <span className="block text-sm font-semibold">{cautions}</span> : null}
     </span>
   );
 }
@@ -112,7 +113,7 @@ export function AiModelsScreen({
           <>
             <p className="max-w-[60ch] px-4 py-3">
               Importing a photographed card, pasted text or a page with no recipe data asks AI
-              models to read it and write it up. This is the set of models that does it. The{" "}
+              models to read it and write it up. These are the models that can do it. The{" "}
               <Link to="/manage/import-report" className="font-semibold underline">
                 import report
               </Link>{" "}
@@ -127,7 +128,7 @@ export function AiModelsScreen({
             {said ? <Notice problem={said.problem}>{said.words}</Notice> : null}
             {mayChoose ? (
               <fieldset className="min-w-0 border-t border-rule">
-                <legend className="sr-only">The set of models to use</legend>
+                <legend className="sr-only">The models to use</legend>
                 {models.profiles.map((set) => (
                   <label
                     key={set.name}
@@ -159,7 +160,7 @@ export function AiModelsScreen({
               </fieldset>
             ) : (
               <>
-                <ul aria-label="The sets of models" className="border-t border-rule">
+                <ul aria-label="The models" className="border-t border-rule">
                   {models.profiles.map((set) => (
                     <li
                       key={set.name}

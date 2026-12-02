@@ -64,5 +64,7 @@ export const whenWords = (at: string): string =>
   });
 
 /** "Reading a card, with gemma-4-26b-a4b-it": the job a call did and who did it. */
-export const callName = (entry: Pick<AiLogEntry, "prompt" | "model">): string =>
-  `${jobName(aiJobOf(entry))}, with ${modelName(entry.model)}`;
+export const callName = (
+  entry: Pick<AiLogEntry, "prompt" | "model">,
+  nameOf: (model: string) => string = modelName,
+): string => `${jobName(aiJobOf(entry))}, with ${nameOf(entry.model)}`;

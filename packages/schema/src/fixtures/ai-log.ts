@@ -117,20 +117,35 @@ export const fixtureAiLog: AiLogResponse = {
   ],
 };
 
-const all = (model: string) => ({ read: model, build: model, details: model, translate: model });
+const named = (id: string, name: string) => ({ id, name });
+const all = (model: { id: string; name: string }) => ({
+  read: model,
+  build: model,
+  details: model,
+  translate: model,
+});
+const reader = named(READER, "Card Reader 1");
+const writer = named(WRITER, "Recipe Writer 2");
 
 /**
- * The choice of models as the owner sees it: three sets, the first in use and
- * nothing chosen yet. The model names are invented.
+ * The choice of models as the owner sees it: four sets, the first in use and
+ * nothing chosen yet, the last one new and needing a paid plan. The sets are
+ * kept by the names the sample report uses; the models are invented.
  */
 export const fixtureAiModels: AiModelsResponse = {
   profile: "standard",
   chosen: null,
   fallback: "standard",
   profiles: [
-    { name: "standard", models: { ...all(WRITER), read: READER } },
-    { name: "reader", models: all(READER) },
-    { name: "writer", models: all(WRITER) },
+    { name: "standard", models: { ...all(writer), read: reader }, paid: false, untried: false },
+    { name: "gemma", models: all(reader), paid: false, untried: false },
+    { name: "qwen", models: all(writer), paid: false, untried: false },
+    {
+      name: "newcomer",
+      models: all(named("@cf/example/newcomer-3", "Newcomer 3")),
+      paid: true,
+      untried: true,
+    },
   ],
   canChange: true,
 };

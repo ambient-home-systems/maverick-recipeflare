@@ -50,8 +50,20 @@ describe("GET /api/v1/ai/models", () => {
     });
     // Each job's model is the one the profile names for it.
     for (const profile of body.profiles) {
-      expect(profile.models.read).toBe(AI_PROFILES[profile.name]?.models.read.id);
-      expect(profile.models.build).toBe(AI_PROFILES[profile.name]?.models.build.id);
+      const { read, build } = AI_PROFILES[profile.name]?.models ?? {};
+      expect(profile.models.read).toEqual({ id: read?.id, name: read?.name });
+      expect(profile.models.build).toEqual({ id: build?.id, name: build?.name });
+    }
+    // The default is the one that was compared on real cards and needs no paid plan.
+    expect(body.profiles.find((profile) => profile.name === DEFAULT_PROFILE)).toMatchObject({
+      paid: false,
+      untried: false,
+    });
+    // A set says so when one of its models needs a paid plan, and when nobody has tried it.
+    for (const profile of body.profiles) {
+      const set = AI_PROFILES[profile.name];
+      expect(profile.paid).toBe(Object.values(set?.models ?? {}).some((model) => model.paid));
+      expect(profile.untried).toBe(set?.untried === true);
     }
   });
 

@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { ApiError } from "../api/client";
-import { useCompare, useImportReport } from "../api/queries";
+import { useAiModels, useCompare, useImportReport } from "../api/queries";
 import { useSignedOut } from "../api/session";
 import { useOnline } from "../api/useOnline";
+import { titleFor } from "./manage/aiModelsWords";
 import { type CompareSaid, ImportReportScreen } from "./report/ImportReportScreen";
 
 /** What a press of a compare button came to, in words. */
@@ -24,6 +25,9 @@ function startedWords(profile: string, started: number, waiting: number): string
 export function ImportReportPage() {
   const report = useImportReport();
   const compare = useCompare();
+  // For what each set of models is called. Without it a set is shown by the name it is kept by.
+  const models = useAiModels();
+  const titleOf = titleFor(models.data);
   const online = useOnline();
   const signedOut = useSignedOut();
   const [said, setSaid] = useState<CompareSaid | null>(null);
@@ -32,7 +36,7 @@ export function ImportReportPage() {
     setSaid(null);
     compare.mutate(profile, {
       onSuccess: ({ started, waiting }) =>
-        setSaid({ problem: false, words: startedWords(profile, started, waiting) }),
+        setSaid({ problem: false, words: startedWords(titleOf(profile), started, waiting) }),
       onError: (error) =>
         setSaid({
           problem: true,
@@ -48,6 +52,7 @@ export function ImportReportPage() {
     <ImportReportScreen
       cards={report.data?.cards ?? null}
       compareWith={report.data?.compareWith ?? []}
+      titleOf={titleOf}
       onCompare={start}
       comparing={compare.isPending ? (compare.variables ?? null) : null}
       compareSaid={said}
