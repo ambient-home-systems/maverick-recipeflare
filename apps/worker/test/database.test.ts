@@ -63,7 +63,7 @@ beforeAll(async () => {
 });
 
 describe("the migrations", () => {
-  it("are the six on disk, applied in order", async () => {
+  it("are the seven on disk, applied in order", async () => {
     const applied = await db
       .prepare("SELECT name FROM d1_migrations ORDER BY id")
       .all<{ name: string }>();
@@ -74,6 +74,7 @@ describe("the migrations", () => {
       "seed_units/migration.sql",
       "import_work_and_review/migration.sql",
       "seed_common_foods/migration.sql",
+      "ai_calls/migration.sql",
     ]);
   });
 
@@ -84,6 +85,7 @@ describe("the migrations", () => {
       )
       .all<{ name: string }>();
     expect(tables.results.map((row) => row.name)).toEqual([
+      "ai_calls",
       "assets",
       "foods",
       "household",

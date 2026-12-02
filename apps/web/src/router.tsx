@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-router";
 import {
   validateMockAddSearch,
+  validateMockAiLogSearch,
   validateMockCaptureSearch,
   validateMockCookSearch,
   validateMockEditorSearch,
@@ -16,6 +17,7 @@ import {
   validateMockReviewSearch,
 } from "./mock/scenes";
 import { AddPage } from "./pages/AddPage";
+import { AiLogPage } from "./pages/AiLogPage";
 import { CapturePage } from "./pages/CapturePage";
 import { CookPage } from "./pages/CookPage";
 import { EditRecipePage, NewRecipePage, ReviewImportPage } from "./pages/EditorPage";
@@ -69,6 +71,12 @@ const mockCaptureRoute = createRoute({
   path: "/mock/capture",
   validateSearch: validateMockCaptureSearch,
   component: lazyRouteComponent(() => import("./mock/MockCapture"), "MockCapture"),
+});
+const mockAiLogRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/mock/ai-log",
+  validateSearch: validateMockAiLogSearch,
+  component: lazyRouteComponent(() => import("./mock/MockAiLog"), "MockAiLog"),
 });
 const mockReportRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -153,6 +161,7 @@ const routeTree = rootRoute.addChildren([
   at("/manage", ManagePage),
   // Not one of the lists. A fixed address is matched before `$list`.
   at("/manage/import-report", ImportReportPage),
+  at("/manage/ai-log", AiLogPage),
   at("/manage/$list", ManageListPage),
   at("/mock", MockIndex),
   at("/mock/tokens", MockTokens),
@@ -162,6 +171,7 @@ const routeTree = rootRoute.addChildren([
   mockAddRoute,
   mockCaptureRoute,
   mockReportRoute,
+  mockAiLogRoute,
   mockRecipeRoute,
   mockEditRoute,
   mockNewRoute,

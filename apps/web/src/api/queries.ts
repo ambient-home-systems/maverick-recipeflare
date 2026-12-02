@@ -1,4 +1,5 @@
 import {
+  AiLogResponse,
   CompareResponse,
   FoodListResponse,
   ImportDetail,
@@ -226,6 +227,14 @@ export function useImportReport() {
       )
         ? IMPORT_POLL_MS
         : false,
+  });
+}
+
+/** The log of AI calls of the last thirty days, added up: how long each job takes, and what failed. */
+export function useAiLog() {
+  return useQuery({
+    queryKey: ["ai", "log"],
+    queryFn: ({ signal }) => api("/ai/log", { schema: AiLogResponse, signal }),
   });
 }
 

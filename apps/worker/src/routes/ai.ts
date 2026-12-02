@@ -1,6 +1,7 @@
 import {
   AiCheckRequest,
   type AiCheckResponse,
+  AiLogQuery,
   type IngredientReading,
   isUnread,
   ReadIngredientsRequest,
@@ -10,9 +11,11 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { AiFailure, aiFor } from "../ai";
 import { classifyFailure } from "../ai/failure";
+import { loggedRunner } from "../ai/log";
 import type { AiRunner } from "../ai/runner";
 import type { AppEnv } from "../auth/types";
-import { errorBody, jsonBody } from "../http";
+import { aiLog } from "../db/aiCalls";
+import { errorBody, jsonBody, queryParams } from "../http";
 import { householdParser, readLines } from "../imports/details";
 
 /** What a failed reading is called, for the editor to explain. */
@@ -49,7 +52,9 @@ export const aiRoutes = (runner?: AiRunner) =>
       const readings: (IngredientReading | null)[] = lines.map(() => null);
       if (unread.length > 0) {
         try {
-          const ai = runner ?? aiFor(c.env, c.req.url);
+          const ai = loggedRunner(runner ?? aiFor(c.env, c.req.url), c.env.DB, {
+            source: "editor",
+          });
           const read = await readLines(
             unread.map((index) => lines[index] ?? ""),
             ai,
@@ -66,6 +71,10 @@ export const aiRoutes = (runner?: AiRunner) =>
       const body: ReadIngredientsResponse = { lines: readings };
       return c.json(body);
     })
+    // The log of AI calls, added up: how long each job takes with each model, and what failed.
+    .get("/log", queryParams(AiLogQuery), async (c) =>
+      c.json(await aiLog(c.env.DB, c.req.valid("query").days)),
+    )
     .post("/check", jsonBody(AiCheckRequest), async (c) => {
       if (c.get("member").role !== "owner") {
         return c.json(errorBody("forbidden", "Only the owner can check the AI connection"), 403);
@@ -74,7 +83,9 @@ export const aiRoutes = (runner?: AiRunner) =>
       let profile = "";
       let requested = model ?? "";
       try {
-        const ai = runner ?? aiFor(c.env, c.req.url);
+        const ai = loggedRunner(runner ?? aiFor(c.env, c.req.url), c.env.DB, {
+          source: "check",
+        });
         const chosen = ai.profile();
         profile = chosen.name;
         requested = model ?? chosen.models[task].id;

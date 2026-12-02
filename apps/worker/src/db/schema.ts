@@ -236,6 +236,41 @@ export const recipeOrganizers = sqliteTable(
   ],
 );
 
+/**
+ * The log of AI calls: one row for every time a model was asked, whatever
+ * for. What it was for, which model, how long it took, how much it read and
+ * wrote and how it ended. Never what was asked or answered.
+ *
+ * It names the import it was for without a foreign key: the log outlives an
+ * import that is discarded.
+ */
+export const aiCalls = sqliteTable(
+  "ai_calls",
+  {
+    id: id(),
+    at: text("at").notNull(),
+    /** Who asked: `import`, `comparison`, `editor` or `check`. */
+    source: text("source").notNull(),
+    /** The AI task: `read`, `build`, `details`, `translate`. */
+    task: text("task").notNull(),
+    /** Which wording of the prompt was used. Null for the connection check. */
+    prompt: text("prompt"),
+    profile: text("profile").notNull(),
+    model: text("model").notNull(),
+    milliseconds: integer("milliseconds").notNull(),
+    inputTokens: integer("input_tokens"),
+    outputTokens: integer("output_tokens"),
+    /** How many times the model was asked before its answer fitted. Nought for a call that gave none. */
+    tries: integer("tries").notNull(),
+    /** `ok`, `cut_short` for an answer cut off at its limit and kept, or why the call failed. */
+    outcome: text("outcome").notNull(),
+    /** More about a failure: the service's words and where a cut-off answer stopped. */
+    detail: text("detail"),
+    importJobId: text("import_job_id"),
+  },
+  (t) => [index("ai_calls_at_idx").on(t.at)],
+);
+
 /** Described in docs/implementation-plan.md §7. */
 export const importJobs = sqliteTable(
   "import_jobs",

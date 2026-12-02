@@ -7,6 +7,7 @@ import {
 } from "@recipeflare/schema";
 import { z } from "zod";
 import { AiFailure } from "../ai/failure";
+import { loggedRunner } from "../ai/log";
 import { profileNamed } from "../ai/profiles";
 import type { AiAnswer, AiRequest, AiRunner, AiSettings } from "../ai/runner";
 import {
@@ -162,6 +163,11 @@ function aiForJob(
 ): AiRunner {
   const limit = Number(tools.env.AI_DAILY_IMPORTS?.trim() || DAILY_AI_IMPORTS);
   const profile = () => (under ? profileNamed(under) : tools.ai.profile());
+  // The household's log of AI calls has this job's among them, beside the job's own record.
+  const ai = loggedRunner(tools.ai, tools.env.DB, {
+    source: under ? "comparison" : "import",
+    importJobId: jobId,
+  });
   return {
     profile,
     async run<T>(asked: AiRequest<T>) {
@@ -177,7 +183,7 @@ function aiForJob(
       const started = Date.now();
       let answer: AiAnswer<T>;
       try {
-        answer = await tools.ai.run(request);
+        answer = await ai.run(request);
       } catch (error) {
         // A call that gave no answer is kept too, with how long it was waited
         // for: without it nobody can say afterwards why an import was slow.

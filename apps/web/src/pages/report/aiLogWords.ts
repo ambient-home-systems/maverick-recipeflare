@@ -1,0 +1,68 @@
+import { type AiLogEntry, type AiLogSum, aiJobOf } from "@recipeflare/schema";
+import { tookWords } from "./reportWords";
+
+/**
+ * The AI log's words, as plain functions. The screen only lays them out.
+ */
+
+const JOBS: Record<string, string> = {
+  read: "Reading a card",
+  build: "Writing a recipe up",
+  lines: "Reading ingredient lines",
+  organize: "Suggesting organizers",
+  translate: "Translating",
+  check: "Connection check",
+};
+
+/** What a job is called. One the app does not know is called by its own name. */
+export const jobName = (job: string): string => JOBS[job] ?? job;
+
+/** A model's own name, without the provider and author in front: "gemma-4-26b-a4b-it". */
+export const modelName = (model: string): string => model.split("/").at(-1) || model;
+
+const plural = (count: number, one: string, many = `${one}s`) =>
+  `${count} ${count === 1 ? one : many}`;
+
+/** "52 calls. Usually 6 seconds; the slowest took 3 minutes. 7 ran to their limit and were kept. 2 failed." */
+export function sumSentence(sum: AiLogSum): string {
+  return [
+    `${plural(sum.calls, "call")}.`,
+    sum.calls === 1
+      ? `It took ${tookWords(sum.medianMs)}.`
+      : `Usually ${tookWords(sum.medianMs)}; the slowest took ${tookWords(sum.slowestMs)}.`,
+    sum.cutShort > 0
+      ? `${sum.cutShort} ran to ${sum.cutShort === 1 ? "its" : "their"} limit and ${sum.cutShort === 1 ? "was" : "were"} kept.`
+      : "",
+    sum.failed > 0 ? `${sum.failed} failed.` : "",
+  ]
+    .filter((part) => part !== "")
+    .join(" ");
+}
+
+const OUTCOMES: Record<string, string> = {
+  ok: "Answered",
+  cut_short: "Ran to its limit; what was whole was kept",
+  unavailable: "The model could not be reached, or took too long",
+  limit: "A limit was reached",
+  bad_answer: "The answer could not be used",
+  refused: "The model declined",
+  model: "The model is not available",
+  request: "The model would not take the request",
+};
+
+/** How a call ended, in words. */
+export const outcomeWords = (entry: Pick<AiLogEntry, "outcome">): string =>
+  OUTCOMES[entry.outcome] ?? entry.outcome;
+
+/** "1 Dec, 18:50": when a call was made, in the reader's own time. */
+export const whenWords = (at: string): string =>
+  new Date(at).toLocaleString(undefined, {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
+/** "Reading a card, with gemma-4-26b-a4b-it": the job a call did and who did it. */
+export const callName = (entry: Pick<AiLogEntry, "prompt" | "model">): string =>
+  `${jobName(aiJobOf(entry))}, with ${modelName(entry.model)}`;

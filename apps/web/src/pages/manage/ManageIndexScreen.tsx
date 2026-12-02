@@ -79,7 +79,7 @@ export function ManageIndexScreen({
           </ul>
           {/* Not a list of the household's: what review changed in each import. */}
           <ul aria-label="Reports" className="border-t border-rule-strong">
-            <li>
+            <li className="border-b border-rule">
               <Link
                 to="/manage/import-report"
                 className="transition-rf flex min-h-touch items-center gap-3 px-4 py-3 text-ink no-underline hover:bg-surface-sunk"
@@ -87,6 +87,20 @@ export function ManageIndexScreen({
                 <span className="min-w-0 flex-1">
                   <span className="block text-lg font-semibold">Import report</span>
                   <span className="block text-sm">How much each import was changed in review.</span>
+                </span>
+                <ChevronRight aria-hidden="true" size="1.25rem" className="flex-none" />
+              </Link>
+            </li>
+            <li>
+              <Link
+                to="/manage/ai-log"
+                className="transition-rf flex min-h-touch items-center gap-3 px-4 py-3 text-ink no-underline hover:bg-surface-sunk"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block text-lg font-semibold">AI log</span>
+                  <span className="block text-sm">
+                    How long the AI has been taking, and what failed.
+                  </span>
                 </span>
                 <ChevronRight aria-hidden="true" size="1.25rem" className="flex-none" />
               </Link>

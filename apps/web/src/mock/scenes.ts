@@ -127,6 +127,26 @@ export function validateMockAddSearch(raw: Record<string, unknown>): { scene?: "
   return raw.scene === "offline" ? { scene: "offline" } : {};
 }
 
+/** The AI log as its states. */
+export const AI_LOG_SCENES = ["log", "empty", "loading", "failed", "offline"] as const;
+export type AiLogScene = (typeof AI_LOG_SCENES)[number];
+export const AI_LOG_SCENE_LABELS: Record<AiLogScene, string> = {
+  log: "A month of calls",
+  empty: "No calls yet",
+  loading: "Loading",
+  failed: "Could not load",
+  offline: "Offline",
+};
+
+export function validateMockAiLogSearch(raw: Record<string, unknown>): {
+  scene?: Exclude<AiLogScene, "log">;
+} {
+  const scene = (AI_LOG_SCENES as readonly unknown[]).includes(raw.scene)
+    ? (raw.scene as AiLogScene)
+    : "log";
+  return scene === "log" ? {} : { scene };
+}
+
 /** The import report as its states: what the owner sees on staging, what everyone else sees, and the rest. */
 export const REPORT_SCENES = ["owner", "plain", "empty", "loading", "failed", "offline"] as const;
 export type ReportScene = (typeof REPORT_SCENES)[number];
