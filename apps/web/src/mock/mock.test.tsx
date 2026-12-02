@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderAt } from "../test-utils";
+import { captionEnds } from "./FetcherCheck";
 
 afterEach(() => {
   cleanup();
@@ -239,6 +240,15 @@ describe("the video fetcher check on the mock index", () => {
           },
         },
         startedIn: 2300,
+        oembed: {
+          provider: "tiktok",
+          ok: true,
+          status: 200,
+          title: "Noodles #easyrecipe",
+          caption: "Noodles #easyrecipe",
+          picture: "https://example.com/cover.jpg",
+          detail: "",
+        },
       }),
     );
     await renderAt("/mock");
@@ -248,9 +258,11 @@ describe("the video fetcher check on the mock index", () => {
 
     const outcome = await screen.findByText(/TikTok answered in 1\.8 seconds/);
     expect(outcome.textContent).toContain("2.3 seconds to start");
-    expect(outcome.textContent).toContain("Caption of 13 characters");
+    expect(outcome.textContent).toContain("Post text of 13 characters");
     expect(outcome.textContent).toContain("In en.");
-    expect(outcome.textContent).toContain("eng-US (made)");
+    expect(outcome.textContent).toContain("Captions on the video: eng-US (made)");
+    const oembed = await screen.findByText(/TikTok's oEmbed answered/);
+    expect(oembed.textContent).toContain("Post text of 19 characters");
     const call = fetchMock.mock.calls.find(([input]) => String(input).endsWith("/fetcher/check"));
     expect(call?.[1]?.body).toBe(JSON.stringify({ url: LINK }));
   });
@@ -266,6 +278,15 @@ describe("the video fetcher check on the mock index", () => {
           detail: "[youtube] abc: Sign in to confirm you are not a bot",
         },
         startedIn: null,
+        oembed: {
+          provider: "instagram",
+          ok: false,
+          status: 400,
+          title: null,
+          caption: null,
+          picture: null,
+          detail: "The platform answered 400: needs a token",
+        },
       }),
     );
     await renderAt("/mock");
@@ -273,9 +294,20 @@ describe("the video fetcher check on the mock index", () => {
     fireEvent.change(screen.getByLabelText("Link to a post"), { target: { value: LINK } });
     fireEvent.click(screen.getByRole("button", { name: "Check the video fetcher" }));
 
-    const outcome = await screen.findByRole("alert");
-    expect(outcome.textContent).toContain("turned the fetcher away");
-    expect(outcome.textContent).toContain("not a bot");
+    const [outcome, oembed] = await screen.findAllByRole("alert");
+    expect(outcome?.textContent).toContain("turned the fetcher away");
+    expect(outcome?.textContent).toContain("not a bot");
+    expect(oembed?.textContent).toContain("Instagram's oEmbed did not answer (400)");
+  });
+});
+
+describe("captionEnds", () => {
+  it("shows a short caption's start, and a long one's end too", () => {
+    expect(captionEnds("200 g noodles")).toBe("starting “200 g noodles”");
+    const long = `${"a".repeat(150)}I'll create a p`;
+    expect(captionEnds(long)).toBe(
+      `starting “${"a".repeat(80)}” and ending “${"a".repeat(25)}I'll create a p”`,
+    );
   });
 });
 

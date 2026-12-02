@@ -246,7 +246,7 @@ Importing a social-media video (Phase 3) runs yt-dlp and ffmpeg in a Cloudflare 
 
 ### Check it after a deploy
 
-Signed in as the owner, open `/mock` on the hostname. Under **Video fetcher**, paste a link to a post and press **Check the video fetcher**. It asks the fetcher what it can see of the post, from Cloudflare's network, without downloading it, and keeps nothing. The answer says the site, the yt-dlp version, how long it took, how long the fetcher took to start if it was asleep, the caption's length and first words, whether there is audio and video, and which subtitles there are. Or it says why the post could not be had, in yt-dlp's words.
+Signed in as the owner, open `/mock` on the hostname. Under **Video fetcher**, paste a link to a post and press **Check the video fetcher**. It asks the fetcher what it can see of the post, and the platform's oEmbed what it says of it, both from Cloudflare's network and without downloading anything, and keeps nothing. The fetcher's answer says the site, the yt-dlp version, how long it took, how long the fetcher took to start if it was asleep, the post's own text (how long, how it starts and ends), whether there is audio and video, and which captions on the video yt-dlp can get. Or it says why the post could not be had, in yt-dlp's words. The oEmbed's answer says whether the platform answered and how much of the post's text it gave; YouTube's gives none. "Post text" is the words posted with the video; "captions on the video" are its subtitles.
 
 ### Measuring what the sites give it (T3.1)
 
@@ -254,7 +254,7 @@ This is the first task of Phase 3, and its numbers decide how much the rest can 
 
 1. Gather five links from each of TikTok, Instagram (Reels), YouTube (Shorts and full videos) and Facebook: recipes, as you would want to import them. Use public posts.
 2. Check each on `/mock`. The first check after a few minutes' quiet starts the fetcher: note how long it says that took.
-3. For each, note: the platform, whether it answered, whether there was a caption and whether the recipe is in it, whether there is audio, and, when it could not be had, the reason and yt-dlp's words.
+3. For each, note: the platform, whether it answered, where the recipe is (the post text, captions on the video, spoken, or written on screen), whether there is audio, whether the oEmbed line gave the post text, and, when it could not be had, the reason and yt-dlp's words.
 4. Say what you found. The plan records it, and you decide what follows for a platform that mostly refuses.
 
 A refusal is not tried again from somewhere else, as a recipe page's is not.

@@ -8,14 +8,17 @@ import { STARTED_IN_HEADER } from "./container";
  */
 export type FetcherTool = {
   /** What the fetcher says about one post, without downloading it. Never throws. */
-  probe(url: string): Promise<FetcherCheckResponse>;
+  probe(url: string): Promise<FetcherAnswer>;
 };
+
+/** The fetcher's part of the owner's check: what it said, and how long it took to start. */
+export type FetcherAnswer = Omit<FetcherCheckResponse, "oembed">;
 
 /** The name of the one Durable Object that owns the Container. */
 const INSTANCE = "fetcher";
 
 /** An answer that is not one, from the Worker's side. */
-function notAvailable(detail: string): FetcherCheckResponse {
+function notAvailable(detail: string): FetcherAnswer {
   return {
     probe: { ok: false, ytDlp: "unknown", milliseconds: 0, reason: "unavailable", detail },
     startedIn: null,

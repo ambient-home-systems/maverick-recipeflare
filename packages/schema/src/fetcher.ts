@@ -83,13 +83,39 @@ export const FetcherCheckRequest = z.object({
 });
 export type FetcherCheckRequest = z.infer<typeof FetcherCheckRequest>;
 
+/** The platforms whose oEmbed the Worker can ask, without downloading anything. */
+export const OembedProvider = z.enum(["tiktok", "instagram", "facebook", "youtube"]);
+export type OembedProvider = z.infer<typeof OembedProvider>;
+
 /**
- * Answer of `POST /fetcher/check`: what the fetcher said, and how long the
- * Worker waited for it to start. `startedIn` is null when it was already
- * running, or never started.
+ * What a platform's oEmbed said about a post, asked from the Worker: the
+ * "caption first" step of a video import (docs/phase-3-plan.md §4.2).
+ * `caption` is the post's text as the platform gives it there: TikTok's
+ * `title`, or the words of Instagram's and Facebook's embed. YouTube's
+ * oEmbed has no description, so it gives none.
+ */
+export const OembedCheck = z.object({
+  provider: OembedProvider,
+  ok: z.boolean(),
+  /** The HTTP status the platform answered with, or null when it could not be reached. */
+  status: z.int().nullable(),
+  title: z.string().max(2000).nullable(),
+  caption: z.string().max(20_000).nullable(),
+  picture: z.string().max(4000).nullable(),
+  /** What went wrong, when something did, kept short. */
+  detail: z.string().max(300),
+});
+export type OembedCheck = z.infer<typeof OembedCheck>;
+
+/**
+ * Answer of `POST /fetcher/check`: what the fetcher said, how long the Worker
+ * waited for it to start, and what the platform's oEmbed said. `startedIn` is
+ * null when it was already running, or never started; `oembed` is null for a
+ * link on no platform with an oEmbed the Worker asks.
  */
 export const FetcherCheckResponse = z.object({
   probe: FetcherProbe,
   startedIn: z.int().min(0).nullable(),
+  oembed: OembedCheck.nullable().default(null),
 });
 export type FetcherCheckResponse = z.infer<typeof FetcherCheckResponse>;
