@@ -4,6 +4,7 @@ import { IMPORT_HANDLERS } from "./imports/handlers";
 import { handleImportBatch } from "./imports/runner";
 
 export type { AppType } from "./app";
+export { Fetcher } from "./fetcher/container";
 
 const app = createApp();
 

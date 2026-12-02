@@ -78,6 +78,7 @@ Made by the owner on 22 Nov 2026 in answer to this plan's open questions, with l
 | Importing from sites that refuse apps (23 Nov 2026) | The importer asks for a page as a desktop browser does | [§7.3](#73-the-url-handler), as built in T1.12. The owner was told it gets past a site's refusal, may be against a site's terms, and will not always work |
 | Sending a recipe from the browser (23 Nov 2026) | A bookmark for the desktop browser sends the recipe page the browser is showing to the app | [§7.3](#73-the-url-handler). The browser headers did not get past the site in question; the owner's Mealie imports it because it runs on the home network and imitates a browser's connection, which a Worker cannot |
 | Foods a household starts with (1 Dec 2026) | The owner asked for common spices and dairy to be built in, with the ways cards write them: "salt & pepper" and "salt and pepper" had become two foods | A second seed migration adds 91 foods under two labels. It adds a food only where nothing of the household's own has its name, plural or other spellings ([data model](#31-tables), `foods`) |
+| Video downloader (2 Dec 2026) | Nothing may depend on something installed at home. The downloader (yt-dlp and ffmpeg) runs in a Cloudflare Container | Amends the build plan's "Home server agent, Container as fallback". No fetch agent, no second queue; see the [Phase 3 plan](phase-3-plan.md), §3 |
 
 ## 1. Frontend framework
 
@@ -718,6 +719,7 @@ Everything is under `/api/v1` and, except health, needs a member. Request bodies
 | `DELETE /imports/{id}` | Remove an import, and the picture it brought | 204, or 404 |
 | `POST /ai/ingredients` | Reads ingredient lines the rules cannot, when the cook asks in the editor. `{ lines }`, up to 30, each as written. A line the rules read is not sent to a model | `{ lines }`, one entry for each line asked about: `{ quantity, unitName, foodName, note }` with only what the line itself bears out, or null where there is nothing to add. 503 `ai_unavailable`, 429 `ai_limit`, or 502 `ai_answer` or `ai_setup` when the model gave no answer |
 | `POST /ai/check` | For the owner. Puts one small question, with nothing of the household's in it, to a model through the model runner. `task` (`read`, `build`, `details` or `translate`; `build` when left out) picks the model the profile names for it; `model` asks one model by its ID in its place | 200 either way: `{ ok: true, profile, task, requested, model, milliseconds, usage, logId, tries }`, or `{ ok: false, profile, task, requested, reason, retryable, message }`; 403 `forbidden` for a member who is not the owner |
+| `POST /fetcher/check` | For the owner (403 otherwise). `{ url }`, an http or https link. Asks the video fetcher what it can see of the post without downloading it, starting its Container if it is asleep, and keeps nothing (Phase 3 plan, T3.1) | `{ probe, startedIn }`: the fetcher's `FetcherProbe` (the post, or why it could not be had, with yt-dlp's version and time), and how long the Container took to start, or null. With no fetcher on the install, a probe whose reason is `unavailable` |
 | `POST /labels`, `PUT /labels/{id}`, `DELETE /labels/{id}` | Create, change (name, colour, order) or delete. Deleting takes the label off its foods | The entry or 204; 409 `duplicate` |
 
 - A body larger than 2 MB is a 413 `too_large`; a recipe at every size cap is under 1 MB.
@@ -879,7 +881,7 @@ One table (`import_jobs`, [§4.3](#43-tables)) and one mechanism (Queues) for ev
 | Phase | Addition | Uses |
 | --- | --- | --- |
 | 2 | `photo` and `text` handlers; AI stages | Same table, queue, review screen and `RecipeDraft` |
-| 3 | `video` handler and the fetch agent | A second queue with an HTTP pull consumer for the agent, since a queue has one consumer. The agent reports back through the API, and the next stage is queued on the import queue |
+| 3 | `video` handler and the fetcher | As first planned, a second queue with a pull consumer for a fetch agent at home. Replaced on 2 Dec 2026: the fetcher is a Cloudflare Container that an import stage calls and waits for, on the import queue ([Phase 3 plan](phase-3-plan.md), §4) |
 | 5 | Bulk URL import | Many jobs of kind `url`, grouped by an added batch column |
 
 ## 8. Testing, CI, migrations and deploys

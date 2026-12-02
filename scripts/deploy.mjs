@@ -13,6 +13,11 @@
 //   REQUIRE_HOSTNAME     Set to "true" to fail when APP_HOSTNAME is missing.
 //                        Our own CI sets it so a deploy can never fall back to
 //                        a public workers.dev address.
+//   REQUIRE_FETCHER      Set to "true" to fail when Docker is not running. The
+//                        video fetcher's Container image is built with Docker;
+//                        without it the Worker is deployed with no Container,
+//                        and videos are read from their captions alone. Our own
+//                        CI sets it so a deploy can never drop the fetcher.
 //   ACCESS_TEAM_DOMAIN   Cloudflare Access team domain, stored as a Worker secret.
 //   ACCESS_AUD           Access application audience tag, stored as a Worker secret.
 //   AUTH_AUTO_ENROLL     Optional. "false" stops people the sign-in provider lets
@@ -191,6 +196,11 @@ function succeeds(command, args) {
   return result.status === 0;
 }
 
+/** True when Docker answers, which building the fetcher's image needs. */
+function dockerRuns() {
+  return succeeds("docker", ["info"]);
+}
+
 function hasMigrations() {
   return (
     existsSync(migrationsDir) && readdirSync(migrationsDir).some((name) => !name.startsWith("."))
@@ -253,7 +263,18 @@ if (hostname !== "") {
   deployArgs.push("--domain", hostname);
 }
 if (dryRun) {
-  deployArgs.push("--dry-run");
+  // A dry run checks the Worker's bundle. The fetcher's image is built by its
+  // own CI job: Wrangler would otherwise build it here, twice.
+  deployArgs.push("--dry-run", "--containers-rollout=none");
+} else if (!dockerRuns()) {
+  if (process.env.REQUIRE_FETCHER === "true") {
+    fail("Docker is not running, and the video fetcher's image needs it.");
+  }
+  console.log(
+    "\ndeploy: Docker is not running, so the video fetcher's Container is left as it is." +
+      " On a first deploy that means none: videos are read from their captions alone.",
+  );
+  deployArgs.push("--containers-rollout=none");
 }
 
 let secretsDir = null;

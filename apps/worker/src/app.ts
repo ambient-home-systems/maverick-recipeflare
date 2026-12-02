@@ -4,9 +4,11 @@ import { HTTPException } from "hono/http-exception";
 import type { AiRunner } from "./ai/runner";
 import { requireMember, sameOriginWrites } from "./auth/middleware";
 import type { AppEnv } from "./auth/types";
+import type { FetcherTool } from "./fetcher";
 import { errorBody } from "./http";
 import { aiRoutes } from "./routes/ai";
 import { assetRoutes } from "./routes/assets";
+import { fetcherRoutes } from "./routes/fetcher";
 import { importRoutes } from "./routes/imports";
 import { foodRoutes, labelRoutes, organizerRoutes, unitRoutes } from "./routes/lists";
 import { recipeRoutes } from "./routes/recipes";
@@ -33,6 +35,8 @@ export type AppOptions = {
   fetchKeys?: typeof fetch;
   /** The model runner. Tests pass a stand-in; left out, it is the real one. */
   ai?: AiRunner;
+  /** The video fetcher. Tests pass a stand-in, or null for none; left out, it is this install's. */
+  fetcher?: FetcherTool | null;
 };
 
 /**
@@ -65,7 +69,8 @@ export function createApp(options: AppOptions = {}) {
     .route("/labels", labelRoutes)
     .route("/imports", importRoutes)
     .route("/assets", assetRoutes)
-    .route("/ai", aiRoutes(options.ai));
+    .route("/ai", aiRoutes(options.ai))
+    .route("/fetcher", fetcherRoutes(options.fetcher));
 
   const app = new Hono<AppEnv>().route("/api/v1", v1);
 

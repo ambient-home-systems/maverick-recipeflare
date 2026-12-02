@@ -47,6 +47,29 @@
   // A message is one stage of one import, and a stage can be a model call that
   // takes minutes. The jobs of a batch run side by side, so a batch takes as
   // long as its slowest job; four to a batch keeps their photos inside memory.
+  // The video fetcher: yt-dlp and ffmpeg in a Container, built from
+  // services/fetcher at deploy. A Durable Object (`Fetcher`, in
+  // apps/worker/src/fetcher/) starts it and passes it requests; only import
+  // stages and the owner's check reach it, never the internet. It is on the
+  // `durable_object` scheduling policy, which cannot be changed once made.
+  // Another household's install may have no fetcher; the code treats it as
+  // optional.
+  "containers": [
+    {
+      "name": "recipeflare-fetcher",
+      "class_name": "Fetcher",
+      "scheduling_policy": "durable_object",
+      "images": { "base": { "dockerfile": "./services/fetcher/Dockerfile" } }
+    }
+  ],
+  "durable_objects": { "bindings": [{ "name": "FETCHER", "class_name": "Fetcher" }] },
+  "exports": {
+    "Fetcher": { "type": "durable-object", "storage": "sqlite", "container": "recipeflare-fetcher" }
+  },
+  // `pnpm dev` and the end-to-end run need no Docker. The fetcher is not
+  // started there; the code says it is not available.
+  "dev": { "enable_containers": false },
+
   "queues": {
     "producers": [{ "binding": "IMPORT_QUEUE", "queue": "recipeflare-imports" }],
     "consumers": [
@@ -84,6 +107,22 @@
       "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "recipeflare-staging-media" }],
       "images": { "binding": "IMAGES" },
       "ai": { "binding": "AI" },
+      "containers": [
+        {
+          "name": "recipeflare-staging-fetcher",
+          "class_name": "Fetcher",
+          "scheduling_policy": "durable_object",
+          "images": { "base": { "dockerfile": "./services/fetcher/Dockerfile" } }
+        }
+      ],
+      "durable_objects": { "bindings": [{ "name": "FETCHER", "class_name": "Fetcher" }] },
+      "exports": {
+        "Fetcher": {
+          "type": "durable-object",
+          "storage": "sqlite",
+          "container": "recipeflare-staging-fetcher"
+        }
+      },
       "queues": {
         "producers": [{ "binding": "IMPORT_QUEUE", "queue": "recipeflare-staging-imports" }],
         "consumers": [

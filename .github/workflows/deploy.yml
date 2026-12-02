@@ -28,7 +28,8 @@ jobs:
   deploy:
     name: Deploy to ${{ inputs.target }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Building and pushing the fetcher's image adds a few minutes; the first takes longest.
+    timeout-minutes: 30
     environment: ${{ inputs.target }}
     steps:
       - name: Production deploys from main only
@@ -85,3 +86,4 @@ jobs:
           AI_DAILY_IMPORTS: ${{ vars.AI_DAILY_IMPORTS }}
           AI_COMPARE: ${{ vars.AI_COMPARE }}
           REQUIRE_HOSTNAME: "true"
+          REQUIRE_FETCHER: "true"

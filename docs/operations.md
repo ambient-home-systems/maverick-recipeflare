@@ -16,6 +16,7 @@ How this install is deployed and what has to be set up by hand. Written for T0.5
 | Dead-letter queue | `recipeflare-staging-imports-dlq` | `recipeflare-imports-dlq` |
 | Images | The `IMAGES` binding, which names no resource | The same |
 | Workers AI | The `AI` binding, which names no resource | The same |
+| Video fetcher | The Container `recipeflare-staging-fetcher`, built from `services/fetcher` at each deploy | `recipeflare-fetcher` |
 | AI Gateway | `default`, unless `AI_GATEWAY` names another | The same. One gateway serves both unless they are given different names |
 | Deployed | Automatically, on every merge to `main`, after CI passes | By hand from the Actions tab, after approval |
 | GitHub environment | `staging` | `production` |
@@ -32,7 +33,7 @@ In GitHub: **Settings** > **Secrets and variables** > **Actions** > **Secrets**.
 
 | Secret | Value |
 | --- | --- |
-| `CLOUDFLARE_API_TOKEN` | An API token with: Workers Scripts Edit, D1 Edit, Workers R2 Storage Edit, Queues Edit, Account Settings Read, and for the zone, Workers Routes Edit. It needs no Access permissions |
+| `CLOUDFLARE_API_TOKEN` | An API token with: Workers Scripts Edit, D1 Edit, Workers R2 Storage Edit, Queues Edit, Account Settings Read, and for the zone, Workers Routes Edit. Since Phase 3 it also needs to build and push the video fetcher's Container: Containers Edit is the likely permission ("The video fetcher", below). It needs no Access permissions |
 | `CLOUDFLARE_ACCOUNT_ID` | The Cloudflare account ID |
 
 ### 2. Choose two hostnames
@@ -233,6 +234,30 @@ Workers AI's own free allowance is 10,000 Neurons a day for the account, staging
 ```bash
 pnpm exec wrangler dev
 ```
+
+## The video fetcher
+
+Importing a social-media video (Phase 3) runs yt-dlp and ffmpeg in a Cloudflare Container, the fetcher. Its image is `services/fetcher/Dockerfile`; Wrangler builds it with Docker at every deploy and pushes it to Cloudflare's own registry. The Worker starts it when it is asked for something and lets it sleep after two minutes with nothing to do. It needs the **Workers Paid** plan. Nothing runs anywhere else.
+
+- **Deploys need Docker.** GitHub's runners have it. A deploy from GitHub fails if Docker is not running (`REQUIRE_FETCHER`), so the fetcher is never dropped by accident. A deploy without Docker and without that setting, as another household's may be, leaves the Container as it was, and on a first deploy there is none: the check below then says the fetcher is not running.
+- **The deploy token** needs a permission for Containers. The docs name a "Containers" permission without saying which one a deploy needs. If the first deploy with the fetcher fails on permissions, add **Account** > **Containers** > **Edit** to the `CLOUDFLARE_API_TOKEN` and deploy again, and say which it was, so this page can be made exact.
+- **The first deploy with it takes longer**, several minutes, while the image is built and pushed. The Worker goes live before the image does: for those minutes the check may say the fetcher did not start.
+- **`pnpm dev`, the tests and the end-to-end run** never start it and need no Docker (`dev.enable_containers` is off in `wrangler.jsonc`). There the check says the fetcher is not running.
+
+### Check it after a deploy
+
+Signed in as the owner, open `/mock` on the hostname. Under **Video fetcher**, paste a link to a post and press **Check the video fetcher**. It asks the fetcher what it can see of the post, from Cloudflare's network, without downloading it, and keeps nothing. The answer says the site, the yt-dlp version, how long it took, how long the fetcher took to start if it was asleep, the caption's length and first words, whether there is audio and video, and which subtitles there are. Or it says why the post could not be had, in yt-dlp's words.
+
+### Measuring what the sites give it (T3.1)
+
+This is the first task of Phase 3, and its numbers decide how much the rest can promise ([Phase 3 plan](phase-3-plan.md), decision 2). On staging, after the fetcher's first deploy:
+
+1. Gather five links from each of TikTok, Instagram (Reels), YouTube (Shorts and full videos) and Facebook: recipes, as you would want to import them. Use public posts.
+2. Check each on `/mock`. The first check after a few minutes' quiet starts the fetcher: note how long it says that took.
+3. For each, note: the platform, whether it answered, whether there was a caption and whether the recipe is in it, whether there is audio, and, when it could not be had, the reason and yt-dlp's words.
+4. Say what you found. The plan records it, and you decide what follows for a platform that mostly refuses.
+
+A refusal is not tried again from somewhere else, as a recipe page's is not.
 
 ## The database
 
