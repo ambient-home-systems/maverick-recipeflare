@@ -11,6 +11,7 @@ import {
   type ReadBy,
   RecipeDraft,
   type ReportCard,
+  type VideoPlatform,
 } from "@recipeflare/schema";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
@@ -35,6 +36,8 @@ export type JobInput = {
   photos?: string[];
   /** The card's place in the sitting it was photographed in, counted from one. */
   card?: number;
+  /** For a video: the platform it is on. */
+  platform?: VideoPlatform;
   /**
    * Set on a comparison: the saved import this one runs again, and the profile
    * it runs under. Such a job is never reviewed and never becomes a recipe.
@@ -84,10 +87,14 @@ function toWork(text: string | null): JobWork {
 }
 
 function toJob(row: Row): ImportJob {
-  // Only a photographed card says where it was in its sitting; other kinds keep their input to themselves.
-  const card = row.kind === "photo" ? (JSON.parse(row.input) as JobInput).card : undefined;
+  // A photographed card says where it was in its sitting, and a video which platform it is on;
+  // otherwise a job keeps its input to itself.
+  const input =
+    row.kind === "photo" || row.kind === "video" ? (JSON.parse(row.input) as JobInput) : {};
+  const { card, platform } = input;
   return ImportJob.parse({
-    ...(typeof card === "number" ? { card } : {}),
+    ...(row.kind === "photo" && typeof card === "number" ? { card } : {}),
+    ...(row.kind === "video" && platform !== undefined ? { platform } : {}),
     id: row.id,
     kind: row.kind,
     status: row.status,

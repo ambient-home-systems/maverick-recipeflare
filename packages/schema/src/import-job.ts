@@ -1,11 +1,16 @@
 import { z } from "zod";
 import { DraftIssue, RecipeDraft } from "./draft";
 import { Id, LIMITS, Timestamp } from "./primitives";
+import { VIDEO_PLATFORMS } from "./url";
 
 /** How much of a page a browser may send: enough for any recipe page, and no more. */
 export const SENT_PAGE_LIMITS = { blocks: 40, blockLength: 400_000, totalLength: 600_000 } as const;
 
-/** Phase 1 implements `url`. The others add handlers, not new machinery. */
+/**
+ * Phase 1 implements `url`, Phase 2 `photo` and `text`, Phase 3 `video`. A
+ * `video` job is made by `POST /imports` from a link that `videoLink()` says is
+ * a video; the request is the same as for a page.
+ */
 export const ImportJobKind = z.enum(["url", "photo", "text", "video"]);
 export type ImportJobKind = z.infer<typeof ImportJobKind>;
 
@@ -59,6 +64,8 @@ export const ImportJob = z.object({
    * counted from one, so that the list can say which paper card it is.
    */
   card: z.int().min(1).optional(),
+  /** For a video: the platform it is on, for the list's words. */
+  platform: z.enum(VIDEO_PLATFORMS).optional(),
   createdAt: Timestamp,
   updatedAt: Timestamp,
   finishedAt: Timestamp.nullable(),

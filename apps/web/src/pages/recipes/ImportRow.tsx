@@ -1,6 +1,7 @@
-import type { ImportJob } from "@recipeflare/schema";
+import type { ImportJob, VideoPlatform } from "@recipeflare/schema";
 import {
   Camera,
+  Clapperboard,
   ClipboardPaste,
   Link2,
   LoaderCircle,
@@ -29,10 +30,23 @@ const FAILURES: Record<string, string> = {
   unsupported: "This kind of import is not available yet.",
 };
 
+/** Each platform a video can be on, by its own name. */
+const PLATFORMS: Record<VideoPlatform, string> = {
+  tiktok: "TikTok",
+  instagram: "Instagram",
+  youtube: "YouTube",
+  facebook: "Facebook",
+};
+
 /** Where an import came from, in a word or two: the site a link points at, without the "www", or "pasted text". */
-export function importHost(job: Pick<ImportJob, "sourceUrl" | "kind" | "card">): string {
+export function importHost(
+  job: Pick<ImportJob, "sourceUrl" | "kind" | "card" | "platform">,
+): string {
   if (job.kind === "text") {
     return "pasted text";
+  }
+  if (job.kind === "video") {
+    return job.platform ? `a ${PLATFORMS[job.platform]} video` : "a video";
   }
   if (job.kind === "photo") {
     return job.card ? `a photo of card ${job.card}` : "a photo of a card";
@@ -64,7 +78,11 @@ export function importStatus(job: ImportJob): string {
       if (job.kind === "text" || job.stage === "build" || job.stage === "details") {
         return "Writing it up";
       }
-      return job.kind === "photo" ? "Reading the card" : "Reading the page";
+      return job.kind === "photo"
+        ? "Reading the card"
+        : job.kind === "video"
+          ? "Reading the post"
+          : "Reading the page";
     case "needs_review":
       // One that failed and was handed over has nothing to review: it is typed in from what was sent.
       return job.result?.readBy === "hand" ? "Ready to type in" : "Ready to review";
@@ -81,7 +99,7 @@ export function importStatus(job: ImportJob): string {
 }
 
 /**
- * An import, from a link, pasted text or a photographed card, shown above the
+ * An import, from a link, a video, pasted text or a photographed card, shown above the
  * recipes until a person has dealt with it. It is not a recipe yet: it has no category colour
  * and does not open one.
  */
@@ -113,9 +131,20 @@ export function ImportRow({
           job.card
           ? `Card ${job.card}`
           : "Photographed card"
-        : importHost(job);
+        : job.kind === "video"
+          ? job.platform
+            ? `${PLATFORMS[job.platform]} video`
+            : "Video"
+          : importHost(job);
   const title = job.result?.draft.title.trim() || host;
-  const Icon = job.kind === "text" ? ClipboardPaste : job.kind === "photo" ? Camera : Link2;
+  const Icon =
+    job.kind === "text"
+      ? ClipboardPaste
+      : job.kind === "photo"
+        ? Camera
+        : job.kind === "video"
+          ? Clapperboard
+          : Link2;
 
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-rule px-4 py-2.5">
