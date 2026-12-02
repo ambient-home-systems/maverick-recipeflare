@@ -276,4 +276,10 @@ Each task is one pull request with its ID in the title. Hours are estimates and 
   - *Found on the way:* the YouTube bot check also says to use cookies, so the program looks for it before it looks for a sign-in.
   - *Not checked here:* the image itself. The network this was built on cannot reach Debian's package mirror, so the image is built for the first time by CI, which then also runs yt-dlp, Deno, ffmpeg and gallery-dl inside it to see they are there.
   - *Deployed:* the merge to `main` on 2 Dec 2026 deployed staging with the Container. The image was built on GitHub's runner in under half a minute, pushed to Cloudflare's registry and reported ready, and the deploy token needed no new permission.
+  - *What the sites gave the Container on staging*, as the owner checks links (filled in as they come):
+
+    | Platform | Answered | Caption | Audio | Length | Start | Notes |
+    | --- | --- | --- | --- | --- | --- | --- |
+    | YouTube | Yes, in 6.5 s (yt-dlp 2026.11.23) | 668 characters, the cook's own words about the recipe | Yes | 833 s, past the ten-minute cut | 12.5 s, with yt-dlp's upgrade | No bot check. Subtitles made by YouTube only; it also lists a machine translation into every language, which the check listed in full. Since then the fetcher keeps only the video's own language (`-orig`) and says which language the video is in |
+
   - *Still to do, by the owner on staging* ([operations](operations.md), "The video fetcher"): the cold start, with yt-dlp's upgrade, as the check reports it; five links from each of TikTok, Instagram, YouTube and Facebook, and for each whether it answered, with a caption and audio, or why not. The rows of [§2.2](#22-facts) marked "from search summaries" that the Worker will depend on (oEmbed, short links) are left for T3.2 and T3.3, which first use them. Decision 2 then goes back to the owner with the numbers.

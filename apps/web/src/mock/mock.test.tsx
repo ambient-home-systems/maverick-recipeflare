@@ -232,6 +232,7 @@ describe("the video fetcher check on the mock index", () => {
             uploader: null,
             subtitles: [],
             autoSubtitles: ["eng-US"],
+            language: "en",
             hasAudio: true,
             hasVideo: true,
             items: null,
@@ -248,6 +249,7 @@ describe("the video fetcher check on the mock index", () => {
     const outcome = await screen.findByText(/TikTok answered in 1\.8 seconds/);
     expect(outcome.textContent).toContain("2.3 seconds to start");
     expect(outcome.textContent).toContain("Caption of 13 characters");
+    expect(outcome.textContent).toContain("In en.");
     expect(outcome.textContent).toContain("eng-US (made)");
     const call = fetchMock.mock.calls.find(([input]) => String(input).endsWith("/fetcher/check"));
     expect(call?.[1]?.body).toBe(JSON.stringify({ url: LINK }));

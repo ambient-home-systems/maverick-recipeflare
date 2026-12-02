@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { detailOf, postOf, probe, probeArgs, reasonFor } from "../src/probe.ts";
+import { detailOf, ownAutoSubtitles, postOf, probe, probeArgs, reasonFor } from "../src/probe.ts";
 import type { Run, RunResult } from "../src/run.ts";
 
 /** A yt-dlp that answers as it is told, and remembers what it was asked. */
@@ -42,10 +42,23 @@ describe("postOf", () => {
       uploader: "a_cook",
       subtitles: [],
       autoSubtitles: ["eng-US"],
+      language: null,
       hasAudio: true,
       hasVideo: true,
       items: null,
     });
+  });
+
+  it("keeps a video's own subtitles and not YouTube's translations into every language", () => {
+    const every = Object.fromEntries(
+      ["aa", "ab", "af", "de", "de-orig", "en", "en-orig", "fr", "zu", "zh-Hans"].map((l) => [
+        l,
+        [],
+      ]),
+    );
+    const post = postOf({ id: "abc", language: "en", automatic_captions: every });
+    expect(post.autoSubtitles).toEqual(["de", "en"]);
+    expect(post.language).toBe("en");
   });
 
   it("describes a post of several items by its first, and counts them", () => {
@@ -82,6 +95,28 @@ describe("postOf", () => {
 
   it("cuts a very long caption", () => {
     expect(postOf({ description: "a".repeat(30_000) }).caption).toHaveLength(20_000);
+  });
+});
+
+describe("ownAutoSubtitles", () => {
+  const many = Object.fromEntries(
+    ["aa", "ab", "af", "ak", "am", "ar", "as", "ay", "az", "en", "en-GB", "fr"].map((l) => [l, []]),
+  );
+
+  it("keeps the video's language from a long list with no -orig mark", () => {
+    expect(ownAutoSubtitles(many, "en")).toEqual(["en", "en-GB"]);
+  });
+
+  it("keeps a short list as it is", () => {
+    expect(ownAutoSubtitles({ "eng-US": [] }, null)).toEqual(["eng-US"]);
+  });
+
+  it("keeps no more than ten when nothing says which is the video's own", () => {
+    expect(ownAutoSubtitles(many, null)).toHaveLength(10);
+  });
+
+  it("has none to keep when there are none", () => {
+    expect(ownAutoSubtitles(undefined, "en")).toEqual([]);
   });
 });
 
