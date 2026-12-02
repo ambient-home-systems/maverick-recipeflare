@@ -20,6 +20,15 @@ const REASONS: Record<FetcherReason, string> = {
   unavailable: "The fetcher is not running here.",
 };
 
+/**
+ * How a caption starts and, when it is longer, how it ends: a caption that
+ * stops mid-word is one a site cut short, which is what the owner checks for.
+ */
+export function captionEnds(caption: string): string {
+  const start = `starting “${caption.slice(0, 80)}”`;
+  return caption.length <= 120 ? start : `${start} and ending “${caption.slice(-40)}”`;
+}
+
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} seconds`;
 
 function Outcome({ result }: { result: Result }) {
@@ -43,7 +52,7 @@ function Outcome({ result }: { result: Result }) {
       {post.site} answered in {seconds(probe.milliseconds)}, with yt-dlp {probe.ytDlp}.{start}{" "}
       {post.caption === null
         ? "No caption."
-        : `Caption of ${post.caption.length} characters, starting “${post.caption.slice(0, 80)}”.`}{" "}
+        : `Caption of ${post.caption.length} characters, ${captionEnds(post.caption)}.`}{" "}
       {post.hasAudio ? "Audio" : "No audio"}, {post.hasVideo ? "video" : "no video"}
       {post.seconds === null ? "" : `, ${post.seconds} seconds long`}.{" "}
       {post.language === null ? "" : `In ${post.language}. `}

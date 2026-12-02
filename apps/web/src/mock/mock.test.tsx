@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderAt } from "../test-utils";
+import { captionEnds } from "./FetcherCheck";
 
 afterEach(() => {
   cleanup();
@@ -276,6 +277,16 @@ describe("the video fetcher check on the mock index", () => {
     const outcome = await screen.findByRole("alert");
     expect(outcome.textContent).toContain("turned the fetcher away");
     expect(outcome.textContent).toContain("not a bot");
+  });
+});
+
+describe("captionEnds", () => {
+  it("shows a short caption's start, and a long one's end too", () => {
+    expect(captionEnds("200 g noodles")).toBe("starting “200 g noodles”");
+    const long = `${"a".repeat(150)}I'll create a p`;
+    expect(captionEnds(long)).toBe(
+      `starting “${"a".repeat(80)}” and ending “${"a".repeat(25)}I'll create a p”`,
+    );
   });
 });
 
