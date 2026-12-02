@@ -32,6 +32,7 @@ import {
   stepReader,
 } from "./editorState";
 import { IngredientList } from "./IngredientList";
+import { NamedSites, type SiteOutcome } from "./NamedSites";
 import { OrganizerFields } from "./OrganizerFields";
 import { type FileGroup, PhotoFields } from "./PhotoFields";
 import { SMALL_BUTTON } from "./rowParts";
@@ -60,6 +61,19 @@ export type Review = {
    * and does not list an empty recipe's gaps as things to check.
    */
   byHand?: boolean;
+  /**
+   * Set when no recipe could be read and the import is a bookmark: a video's
+   * title, link and picture. `note` says why, in the importer's words. The
+   * screen says so, and lists nothing to check.
+   */
+  bookmark?: { note: string };
+  /** What the link to the source is called: "Open the video". Left out, "Open the page". */
+  openLabel?: string;
+  /**
+   * The websites the source names, offered as imports of their own, and how
+   * to start one. Left out, nothing is offered.
+   */
+  namedSites?: { sites: string[]; onImport: (url: string) => Promise<SiteOutcome> };
   /**
    * What Save says when saving leads on to the next import waiting for review,
    * so that a sitting of cards is not a trip to the list for each: "Save and
@@ -716,7 +730,13 @@ export function RecipeEditorScreen({
 
         {review ? (
           <div className="border-b border-rule px-4 py-4">
-            {review.byHand ? (
+            {review.bookmark ? (
+              <p className="[overflow-wrap:anywhere]">
+                No recipe could be read from <span className="font-semibold">{review.from}</span>.{" "}
+                {review.bookmark.note} Save it to keep its title, link and picture; the recipe can
+                be added now or later.
+              </p>
+            ) : review.byHand ? (
               <p className="[overflow-wrap:anywhere]">
                 Nothing was read from <span className="font-semibold">{review.from}</span>. Type the
                 recipe in from the original; it stays with the recipe. Nothing is saved until you
@@ -737,7 +757,7 @@ export function RecipeEditorScreen({
                 rel="noreferrer"
                 className="inline-flex min-h-touch items-center gap-1.5 font-semibold"
               >
-                Open the page
+                {review.openLabel ?? "Open the page"}
                 <ExternalLink aria-hidden="true" size="1rem" />
                 <span className="sr-only">(in a new tab)</span>
               </a>
@@ -774,6 +794,14 @@ export function RecipeEditorScreen({
               </>
             ) : null}
           </div>
+        ) : null}
+
+        {review?.namedSites && review.namedSites.sites.length > 0 ? (
+          <NamedSites
+            sites={review.namedSites.sites}
+            onImport={review.namedSites.onImport}
+            leading={review.bookmark !== undefined}
+          />
         ) : null}
 
         {review?.duplicate ? (

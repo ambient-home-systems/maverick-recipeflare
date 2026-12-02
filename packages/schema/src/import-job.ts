@@ -34,8 +34,10 @@ export type ImportJobStatus = z.infer<typeof ImportJobStatus>;
  * How a draft was read: from what a page states in structured data, or by a
  * model. `hand` is a draft nobody read: the import failed, and the cook chose
  * to type the recipe in from what was sent, a card's photos or pasted text.
+ * `link` is a bookmark: a video no recipe could be read from, kept as its
+ * title, link and picture and nothing more (docs/phase-3-plan.md §4.3).
  */
-export const ReadBy = z.enum(["structured-data", "ai", "hand"]);
+export const ReadBy = z.enum(["structured-data", "ai", "hand", "link"]);
 export type ReadBy = z.infer<typeof ReadBy>;
 
 /** What an importer hands to the review screen. */
@@ -45,6 +47,13 @@ export const ImportResult = z.object({
   /** The text the draft was made from, to check it against. Null for a link read from structured data. */
   sourceText: z.string().nullable().default(null),
   readBy: ReadBy.default("structured-data"),
+  /**
+   * The websites a video's post text names, for review to offer as imports of
+   * their own (`namedSites()`). Empty for every other import.
+   */
+  namedSites: z.array(z.string().max(LIMITS.urlLength)).max(3).default([]),
+  /** Why the draft is only what it is: for a bookmark, why no recipe could be read from the video. */
+  note: z.string().max(500).nullable().default(null),
 });
 export type ImportResult = z.infer<typeof ImportResult>;
 

@@ -1,16 +1,182 @@
-import { canonicalVideo, videoLink } from "@recipeflare/schema";
-import type { ImportHandler } from "./runner";
-import { checkedUrl, importFromUrl } from "./url";
+import {
+  canonicalVideo,
+  type FetcherReason,
+  LIMITS,
+  namedSites,
+  postHasRecipe,
+  RecipeDraft,
+  type VideoPlatform,
+  videoLink,
+} from "@recipeflare/schema";
+import { afterBuild, detailsStage } from "./details";
+import { draftWithOrganizers } from "./organizers";
+import {
+  type ImportHandler,
+  isLastAttempt,
+  LinkOnly,
+  NextStage,
+  PermanentImportError,
+  RetryableImportError,
+} from "./runner";
+import { translateStage } from "./translate";
+import { checkedUrl } from "./url";
 
 /**
- * A video import (docs/phase-3-plan.md §4). Until T3.3 gives it stages of its
- * own (the post's text through the fetcher, then the video), it is read as a
- * link is: a video's page is asked for and read for a recipe as any page is.
- * What it adds now is that the app knows it is a video, on which platform,
- * and by the video's own address.
+ * A video import (docs/phase-3-plan.md §4). Its first stage, `post`, asks the
+ * fetcher for the post's metadata only: its text, title and picture, with
+ * nothing downloaded. When the post text holds a recipe (`postHasRecipe()`),
+ * `build` writes it up as it does pasted text. When it does not, or the post
+ * cannot be had, the video is kept as a bookmark: its title, link and picture,
+ * which review offers to save as a link, beside any website the post names.
+ *
+ * Reading the video itself (its captions, its audio, the words on screen) is
+ * T3.4 and T3.5; until then a post whose text holds no recipe is a bookmark.
  */
-export const importFromVideo: ImportHandler = (job, input, tools, work) =>
-  importFromUrl(job, input, tools, work);
+
+/** What the `post` stage keeps of a post for `build`, or for a bookmark. */
+type Post = {
+  text: string | null;
+  title: string | null;
+  picture: string | null;
+  uploader: string | null;
+  sites: string[];
+};
+
+/** What each platform is called, for a bookmark's title and its note. */
+const PLATFORM_NAMES: Record<VideoPlatform, string> = {
+  tiktok: "TikTok",
+  instagram: "Instagram",
+  youtube: "YouTube",
+  facebook: "Facebook",
+};
+
+/** Why a post could not be had, in a sentence for review. */
+const NOT_HAD: Record<FetcherReason, string> = {
+  refused: "The site turned the app away for this video.",
+  sign_in: "The post can only be seen signed in.",
+  private: "The post is private.",
+  gone: "The post is gone, or the link is wrong.",
+  no_video: "The post has no video: its pictures cannot be read yet.",
+  unsupported: "The app cannot read videos from this site.",
+  timeout: "The video could not be fetched, after several tries.",
+  failed: "The video could not be fetched, after several tries.",
+  unavailable: "The video could not be fetched, after several tries.",
+};
+
+const NOTES = {
+  noFetcher:
+    "Videos cannot be read on this install. If the post's text holds the recipe, paste it on the Add page.",
+  notInPost:
+    "The post's text holds no recipe, and the app cannot read the video itself yet. The post's text is beside it.",
+  noRecipe: "No recipe could be read from the post's text, which is beside it.",
+};
+
+const AS_LINK = " It is kept as a link.";
+
+const text = (value: unknown): string | null =>
+  typeof value === "string" && value.trim() !== "" ? value.trim() : null;
+
+/** A post as the `post` stage kept it in `work`. */
+function postIn(work: Record<string, unknown>): Post {
+  const kept = (work.post ?? {}) as Record<string, unknown>;
+  return {
+    text: text(kept.text),
+    title: text(kept.title),
+    picture: text(kept.picture),
+    uploader: text(kept.uploader),
+    sites: Array.isArray(kept.sites)
+      ? kept.sites.filter((site): site is string => typeof site === "string")
+      : [],
+  };
+}
+
+/** A picture's address, only when it is one a link import would ask for. */
+function pictureOf(address: string | null): string | null {
+  if (address === null) {
+    return null;
+  }
+  try {
+    return checkedUrl(address).toString();
+  } catch {
+    return null;
+  }
+}
+
+/** The bookmark of a video: its title, link and picture, and why it is no more. */
+function bookmark(link: string, platform: VideoPlatform | null, post: Post | null, note: string) {
+  const name = platform ? PLATFORM_NAMES[platform] : null;
+  const title = post?.title ?? (name ? `${name} video` : "Video");
+  const draft = RecipeDraft.parse({
+    title: title.slice(0, LIMITS.titleLength),
+    sourceUrl: canonicalVideo(link) ?? link,
+    sourceName: post?.uploader?.slice(0, LIMITS.sourceNameLength) ?? name,
+    imageUrl: pictureOf(post?.picture ?? null),
+  });
+  return new LinkOnly(draft, `${note}${AS_LINK}`, post?.text ?? null, post?.sites ?? []);
+}
+
+export const importFromVideo: ImportHandler = async (job, input, tools, work) => {
+  if (job.stage === "translate") {
+    return translateStage(work, tools);
+  }
+  if (job.stage === "details") {
+    return detailsStage(work, tools);
+  }
+  const link = input.url ?? job.sourceUrl ?? "";
+  const platform = input.platform ?? videoLink(link)?.platform ?? null;
+
+  if (job.stage === "build") {
+    const post = postIn(work);
+    const source = post.text ?? "";
+    try {
+      const draft = await draftWithOrganizers(source, tools);
+      return await afterBuild(
+        {
+          ...draft,
+          sourceUrl: canonicalVideo(link) ?? link,
+          sourceName: draft.sourceName ?? post.uploader?.slice(0, LIMITS.sourceNameLength) ?? null,
+          imageUrl: pictureOf(post.picture),
+        },
+        source,
+        tools,
+        post.sites,
+      );
+    } catch (error) {
+      // The rule thought the post held a recipe and the model found none: a
+      // video, unlike pasted text, still has its link worth keeping.
+      if (error instanceof PermanentImportError && error.code === "too_thin") {
+        return bookmark(link, platform, post, NOTES.noRecipe);
+      }
+      throw error;
+    }
+  }
+
+  // The first stage, `post`.
+  const fetcher = tools.fetcher ?? null;
+  if (fetcher === null) {
+    return bookmark(link, platform, null, NOTES.noFetcher);
+  }
+  const { probe } = await fetcher.probe(link);
+  if (!probe.ok) {
+    const passing =
+      probe.reason === "failed" || probe.reason === "timeout" || probe.reason === "unavailable";
+    if (passing && !isLastAttempt(job)) {
+      throw new RetryableImportError(`The video could not be fetched: ${probe.detail}`);
+    }
+    return bookmark(link, platform, null, NOT_HAD[probe.reason]);
+  }
+  const post: Post = {
+    text: text(probe.post.caption),
+    title: text(probe.post.title),
+    picture: text(probe.post.picture),
+    uploader: text(probe.post.uploader),
+    sites: namedSites(probe.post.caption),
+  };
+  if (postHasRecipe(post.text)) {
+    return new NextStage("build", { post });
+  }
+  return bookmark(link, platform, post, NOTES.notInPost);
+};
 
 /** How long following a short link may take before the link is kept as it is. */
 const FOLLOW_MS = 5_000;

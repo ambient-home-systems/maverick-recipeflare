@@ -28,6 +28,7 @@ import {
   useOrganizers,
   useReadLines,
   useRecipe,
+  useStartImport,
   useUnits,
 } from "../api/queries";
 import { conflictOf, PhotoNotSentError, type SaveRequest, useSaveRecipe } from "../api/saveRecipe";
@@ -37,6 +38,7 @@ import { EmptyState, Notice } from "../ui/Notice";
 import { Page } from "../ui/Page";
 import type { Stock } from "../ui/stock";
 import { emptyEditorValue, fromRecipe, type LineReader } from "./editor/editorState";
+import type { SiteOutcome } from "./editor/NamedSites";
 import { RecipeEditorScreen, type Review } from "./editor/RecipeEditorScreen";
 import { prepareReview } from "./editor/reviewState";
 import { importHost } from "./recipes/ImportRow";
@@ -132,6 +134,7 @@ function Editor({
   const queryClient = useQueryClient();
   const save = useSaveRecipe();
   const changeImport = useChangeImport();
+  const startImport = useStartImport();
   // Read once: the review is a copy of what the import found, as the lists stood when it opened.
   const [prepared] = useState(() =>
     importing?.result
@@ -321,6 +324,27 @@ function Editor({
 
   // An import that failed and is typed in by hand: nothing was read, so there is nothing to check.
   const byHand = importing?.result?.readBy === "hand";
+  // A video no recipe could be read from, kept as a bookmark: nothing to check either.
+  const bookmark =
+    importing?.result?.readBy === "link" ? { note: importing.result.note ?? "" } : undefined;
+  const video = importing?.kind === "video";
+  // A website the post names is imported as an ordinary link, with its own review.
+  const importSite = async (url: string): Promise<SiteOutcome> => {
+    try {
+      await startImport.mutateAsync({ kind: "url", url });
+      return { started: true };
+    } catch (error) {
+      return {
+        started: false,
+        problem:
+          error instanceof SignedOutError
+            ? "It was not imported: you are signed out."
+            : error instanceof ApiError && error.code === "validation_failed"
+              ? "That is not a web address the app can import. Check it and try again."
+              : "It was not imported. Check your connection and try again.",
+      };
+    }
+  };
   const pagePicture = importing?.assets.find((asset) => asset.role === "cover");
   const sourceText = importing?.result?.sourceText ?? null;
   const pasted = importing?.kind === "text";
@@ -336,11 +360,17 @@ function Editor({
           sourceUrl: importing.sourceUrl ?? undefined,
           byAi: importing.result?.readBy === "ai",
           byHand,
+          bookmark,
+          openLabel: video ? "Open the video" : undefined,
+          namedSites:
+            (importing.result?.namedSites.length ?? 0) > 0
+              ? { sites: importing.result?.namedSites ?? [], onImport: importSite }
+              : undefined,
           saveLabel: nextCard ? "Save and next card" : undefined,
           // An empty recipe's gaps are not findings; the editor says what a save still needs.
-          attention: byHand ? [] : prepared.attention,
-          flaggedRows: byHand ? [] : prepared.flaggedRows,
-          flaggedParts: byHand ? [] : prepared.flaggedParts,
+          attention: byHand || bookmark ? [] : prepared.attention,
+          flaggedRows: byHand || bookmark ? [] : prepared.flaggedRows,
+          flaggedParts: byHand || bookmark ? [] : prepared.flaggedParts,
           suggestions: prepared.suggestions,
           offered: prepared.offered,
           onTranslate: foreign ? translate : undefined,
@@ -383,15 +413,19 @@ function Editor({
                     caption: sourceText
                       ? pasted
                         ? "The text as you pasted it."
-                        : "The words of the page, as they were read."
-                      : "The picture from the page. Open the page to check the rest against it.",
+                        : video
+                          ? "The post's text, as it was read."
+                          : "The words of the page, as they were read."
+                      : video
+                        ? "The video's picture. Open the video to see the rest."
+                        : "The picture from the page. Open the page to check the rest against it.",
                     text: sourceText ?? undefined,
                     photos: pagePicture
                       ? [
                           {
                             id: pagePicture.id,
                             url: assetUrl(pagePicture, "full"),
-                            alt: "The picture from the page",
+                            alt: video ? "The video's picture" : "The picture from the page",
                           },
                         ]
                       : [],
