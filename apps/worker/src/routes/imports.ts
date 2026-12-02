@@ -10,6 +10,7 @@ import {
   ImportRequest,
   looksEnglish,
   SENT_PAGE_LIMITS,
+  videoLink,
 } from "@recipeflare/schema";
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -33,6 +34,7 @@ import {
 } from "../db/importJobs";
 import { errorBody, invalid, jsonBody, notFound } from "../http";
 import type { ImportMessage } from "../imports/runner";
+import { followShortLink } from "../imports/video";
 import { removeAssets } from "../media";
 
 /**
@@ -94,6 +96,19 @@ export const importRoutes = new Hono<AppEnv>()
       const job = await createImportJob(
         c.env.DB,
         { kind: "text", sourceUrl: null, input: { text: request.text } },
+        c.get("member").id,
+      );
+      return c.json(await enqueue(c, job), 202);
+    }
+    // A link to a video is a video import (docs/phase-3-plan.md §4.1). A short link is
+    // followed first, so the video is known by its own address; one that cannot be is kept
+    // as given. A page sent by the cook's browser is that page, and is read as one.
+    const video = request.page ? null : videoLink(request.url);
+    if (video !== null) {
+      const url = video.id === null ? await followShortLink(request.url, fetch) : request.url;
+      const job = await createImportJob(
+        c.env.DB,
+        { kind: "video", sourceUrl: url, input: { url, platform: video.platform } },
         c.get("member").id,
       );
       return c.json(await enqueue(c, job), 202);
