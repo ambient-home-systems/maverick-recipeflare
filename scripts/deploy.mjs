@@ -17,8 +17,9 @@
 //   ACCESS_AUD           Access application audience tag, stored as a Worker secret.
 //   AUTH_AUTO_ENROLL     Optional. "false" stops people the sign-in provider lets
 //                        through from becoming members by themselves.
-//   AI_PROFILE           Optional. Which models do the AI jobs; see
-//                        apps/worker/src/ai/profiles.ts. Unset means "standard".
+//   AI_PROFILE           Optional. Which models do the AI jobs, until the owner
+//                        chooses in the app; see apps/worker/src/ai/profiles.ts.
+//                        Unset means "standard".
 //   AI_GATEWAY           Optional. The AI Gateway model calls go through.
 //                        Unset means "default".
 //   AI_LOG_CONTENT       Optional. "true" lets the gateway keep what was asked

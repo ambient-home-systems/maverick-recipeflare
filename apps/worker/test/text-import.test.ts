@@ -508,7 +508,7 @@ describe("the scripted stand-in model", () => {
   });
 
   it("stands in for the model when the setting says so, through the same runner", async () => {
-    const ai = aiFor(standIn);
+    const ai = await aiFor(standIn);
 
     const draft = await buildDraft(pastedLemonBars, ai);
 
@@ -525,6 +525,6 @@ describe("the scripted stand-in model", () => {
     const local = AiCheckResponse.parse(await (await here.post("/ai/check", {})).json());
     expect(local).toMatchObject({ ok: true, model: "stand-in" });
 
-    expect(() => aiFor(standIn, "https://recipes.example.com/x")).toThrow("localhost only");
+    await expect(aiFor(standIn, "https://recipes.example.com/x")).rejects.toThrow("localhost only");
   });
 });

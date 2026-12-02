@@ -542,7 +542,12 @@ describe("the scripted stand-in model, shown a card", () => {
   it("reads its one card from any photo, well enough to try the screens with", async () => {
     const big = Uint8Array.from([...PNG, ...new Uint8Array(900)]);
     const { job } = await card(big);
-    const tools: ImportTools = { fetch, env: standIn, ai: aiFor(standIn), send: async () => {} };
+    const tools: ImportTools = {
+      fetch,
+      env: standIn,
+      ai: await aiFor(standIn),
+      send: async () => {},
+    };
 
     await runImportJob(job.id, IMPORT_HANDLERS, tools, null);
     await runImportJob(job.id, IMPORT_HANDLERS, tools, "build");
@@ -558,7 +563,12 @@ describe("the scripted stand-in model, shown a card", () => {
 
   it("finds nothing on a photo too small to be one, as a blank card would be", async () => {
     const { job } = await card(PNG);
-    const tools: ImportTools = { fetch, env: standIn, ai: aiFor(standIn), send: async () => {} };
+    const tools: ImportTools = {
+      fetch,
+      env: standIn,
+      ai: await aiFor(standIn),
+      send: async () => {},
+    };
 
     await runImportJob(job.id, IMPORT_HANDLERS, tools, null);
 

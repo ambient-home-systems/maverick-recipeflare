@@ -159,6 +159,13 @@ const screens: { name: string; open: (page: Page) => Promise<void> }[] = [
     },
   },
   {
+    name: "the choice of AI models",
+    open: async (page) => {
+      await page.goto("/manage/ai-models");
+      await expect(page.getByRole("radio", { name: /^Standard/ })).toBeChecked();
+    },
+  },
+  {
     name: "the AI log",
     open: async (page) => {
       await page.goto("/mock/ai-log");

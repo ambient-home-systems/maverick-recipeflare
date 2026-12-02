@@ -2,6 +2,8 @@ import {
   AiCheckRequest,
   type AiCheckResponse,
   AiLogQuery,
+  type AiModelsResponse,
+  ChooseAiProfileRequest,
   type IngredientReading,
   isUnread,
   ReadIngredientsRequest,
@@ -9,12 +11,13 @@ import {
 } from "@recipeflare/schema";
 import { Hono } from "hono";
 import { z } from "zod";
-import { AiFailure, aiFor } from "../ai";
+import { AI_PROFILES, AiFailure, aiFor, profileInUse } from "../ai";
 import { classifyFailure } from "../ai/failure";
 import { loggedRunner } from "../ai/log";
 import type { AiRunner } from "../ai/runner";
 import type { AppEnv } from "../auth/types";
 import { aiLog } from "../db/aiCalls";
+import { chooseAiProfile } from "../db/settings";
 import { errorBody, jsonBody, queryParams } from "../http";
 import { householdParser, readLines } from "../imports/details";
 
@@ -35,6 +38,23 @@ const CHECK = {
   maxTokens: 512,
 };
 
+/** What the choice of models is answered with: every profile in the code, and the one in use. */
+async function modelsFor(env: AppEnv["Bindings"], canChange: boolean): Promise<AiModelsResponse> {
+  return {
+    ...(await profileInUse(env)),
+    profiles: Object.values(AI_PROFILES).map(({ name, models }) => ({
+      name,
+      models: {
+        read: models.read.id,
+        build: models.build.id,
+        details: models.details.id,
+        translate: models.translate.id,
+      },
+    })),
+    canChange,
+  };
+}
+
 /**
  * `/api/v1/ai`. `runner` stands in for the real model runner in tests.
  *
@@ -52,7 +72,7 @@ export const aiRoutes = (runner?: AiRunner) =>
       const readings: (IngredientReading | null)[] = lines.map(() => null);
       if (unread.length > 0) {
         try {
-          const ai = loggedRunner(runner ?? aiFor(c.env, c.req.url), c.env.DB, {
+          const ai = loggedRunner(runner ?? (await aiFor(c.env, c.req.url)), c.env.DB, {
             source: "editor",
           });
           const read = await readLines(
@@ -75,6 +95,20 @@ export const aiRoutes = (runner?: AiRunner) =>
     .get("/log", queryParams(AiLogQuery), async (c) =>
       c.json(await aiLog(c.env.DB, c.req.valid("query").days)),
     )
+    // The sets of models there are, and the one in use. Every member may read it.
+    .get("/models", async (c) => c.json(await modelsFor(c.env, c.get("member").role === "owner")))
+    // The owner's choice of one. It holds for every call from now on, an import under way included.
+    .put("/models", jsonBody(ChooseAiProfileRequest), async (c) => {
+      if (c.get("member").role !== "owner") {
+        return c.json(errorBody("forbidden", "Only the owner can choose the AI models"), 403);
+      }
+      const { profile } = c.req.valid("json");
+      if (profile !== null && !Object.hasOwn(AI_PROFILES, profile)) {
+        return c.json(errorBody("unknown_profile", "There is no set of models by that name"), 422);
+      }
+      await chooseAiProfile(c.env.DB, profile);
+      return c.json(await modelsFor(c.env, true));
+    })
     .post("/check", jsonBody(AiCheckRequest), async (c) => {
       if (c.get("member").role !== "owner") {
         return c.json(errorBody("forbidden", "Only the owner can check the AI connection"), 403);
@@ -83,7 +117,7 @@ export const aiRoutes = (runner?: AiRunner) =>
       let profile = "";
       let requested = model ?? "";
       try {
-        const ai = loggedRunner(runner ?? aiFor(c.env, c.req.url), c.env.DB, {
+        const ai = loggedRunner(runner ?? (await aiFor(c.env, c.req.url)), c.env.DB, {
           source: "check",
         });
         const chosen = ai.profile();

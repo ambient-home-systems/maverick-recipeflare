@@ -1,4 +1,4 @@
-import type { AiLogEntry, AiLogResponse } from "../ai";
+import type { AiLogEntry, AiLogResponse, AiModelsResponse } from "../ai";
 
 const READER = "@cf/example/card-reader-1";
 const WRITER = "@cf/example/recipe-writer-2";
@@ -115,4 +115,22 @@ export const fixtureAiLog: AiLogResponse = {
         'The model\'s answer was cut short. (14210 characters; stopped in "sides"; its end repeats every 23 characters)',
     }),
   ],
+};
+
+const all = (model: string) => ({ read: model, build: model, details: model, translate: model });
+
+/**
+ * The choice of models as the owner sees it: three sets, the first in use and
+ * nothing chosen yet. The model names are invented.
+ */
+export const fixtureAiModels: AiModelsResponse = {
+  profile: "standard",
+  chosen: null,
+  fallback: "standard",
+  profiles: [
+    { name: "standard", models: { ...all(WRITER), read: READER } },
+    { name: "reader", models: all(READER) },
+    { name: "writer", models: all(WRITER) },
+  ],
+  canChange: true,
 };

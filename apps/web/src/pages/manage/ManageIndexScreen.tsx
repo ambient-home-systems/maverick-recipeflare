@@ -77,8 +77,8 @@ export function ManageIndexScreen({
               </li>
             ))}
           </ul>
-          {/* Not a list of the household's: what review changed in each import. */}
-          <ul aria-label="Reports" className="border-t border-rule-strong">
+          {/* Not lists of the household's: what importing did, and what it is done with. */}
+          <ul aria-label="Importing" className="border-t border-rule-strong">
             <li className="border-b border-rule">
               <Link
                 to="/manage/import-report"
@@ -100,6 +100,20 @@ export function ManageIndexScreen({
                   <span className="block text-lg font-semibold">AI log</span>
                   <span className="block text-sm">
                     How long the AI has been taking, and what failed.
+                  </span>
+                </span>
+                <ChevronRight aria-hidden="true" size="1.25rem" className="flex-none" />
+              </Link>
+            </li>
+            <li className="border-t border-rule">
+              <Link
+                to="/manage/ai-models"
+                className="transition-rf flex min-h-touch items-center gap-3 px-4 py-3 text-ink no-underline hover:bg-surface-sunk"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block text-lg font-semibold">AI models</span>
+                  <span className="block text-sm">
+                    Which models read cards and write recipes up.
                   </span>
                 </span>
                 <ChevronRight aria-hidden="true" size="1.25rem" className="flex-none" />

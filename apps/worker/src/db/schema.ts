@@ -36,6 +36,8 @@ export const household = sqliteTable(
     name: text("name").notNull(),
     slug: text("slug").notNull(),
     createdAt: createdAt(),
+    /** The set of AI models the owner chose in the app. Null when none was: the install's own setting holds. */
+    aiProfile: text("ai_profile"),
   },
   (t) => [check("household_singleton", sql`${t.singleton} = 1`)],
 );

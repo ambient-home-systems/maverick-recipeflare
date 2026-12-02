@@ -177,3 +177,30 @@ export const AiLogResponse = z.object({
   failures: z.array(AiLogEntry),
 });
 export type AiLogResponse = z.infer<typeof AiLogResponse>;
+
+/** One set of models the household can choose: its name, and the model that does each job. */
+export const AiProfileChoice = z.object({
+  name: z.string(),
+  models: z.record(AiTask, z.string()),
+});
+export type AiProfileChoice = z.infer<typeof AiProfileChoice>;
+
+/** What `GET /ai/models` and `PUT /ai/models` answer: the sets of models there are, and the one in use. */
+export const AiModelsResponse = z.object({
+  /** The profile in use, by name. */
+  profile: z.string(),
+  /** The one chosen in the app. Null when none was: the install's own setting then holds. */
+  chosen: z.string().nullable(),
+  /** The one in use when none is chosen in the app. */
+  fallback: z.string(),
+  profiles: z.array(AiProfileChoice),
+  /** Whether the member asking may choose. Only the owner may. */
+  canChange: z.boolean(),
+});
+export type AiModelsResponse = z.infer<typeof AiModelsResponse>;
+
+/** Body of `PUT /ai/models`. Null goes back to the install's own setting. */
+export const ChooseAiProfileRequest = z.object({
+  profile: z.string().trim().min(1).max(100).nullable(),
+});
+export type ChooseAiProfileRequest = z.infer<typeof ChooseAiProfileRequest>;

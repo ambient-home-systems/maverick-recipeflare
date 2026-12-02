@@ -53,6 +53,11 @@ const READY = [
     name: "AI log",
     detail: "How long each job the app asks a model to do has been taking, and what failed.",
   },
+  {
+    to: "/mock/ai-models",
+    name: "AI models",
+    detail: "The sets of models the owner chooses between, and what another member sees.",
+  },
 ] as const;
 
 const COMING: string[] = [];

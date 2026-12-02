@@ -136,7 +136,7 @@ Importing from photos and text (Phase 2) asks a model on Workers AI, through an 
 Signed in as the owner, open `/mock` on the hostname and press **Check the AI connection**. It puts one small question to a model, with nothing of the household's in it, and says which model answered, how long it took and the gateway's log ID. It spends a little of the account's AI allowance each time.
 
 - To see that a retired model is refused and not retried, type `@cf/zai-org/glm-5.3-flash` in **Model to ask** and check again. The answer should say the model has been retired and that an import would not try again.
-- If the check says a setting names something that does not exist, `AI_PROFILE` is mistyped.
+- If the check says a setting names something that does not exist, `AI_PROFILE` is mistyped. Manage, "AI models", says so too; choosing a set there puts it right without a deploy.
 - A member who is not the owner is told the check is for the owner.
 
 ### Try an import
@@ -165,7 +165,7 @@ Each is optional. Add it as an environment **variable** of the GitHub environmen
 
 | Variable | Does | When unset |
 | --- | --- | --- |
-| `AI_PROFILE` | Which models do the AI jobs. The profiles are in `apps/worker/src/ai/profiles.ts`: `standard`, `gemma`, `qwen` | `standard` |
+| `AI_PROFILE` | Which models do the AI jobs, until the owner chooses in the app (Manage, "AI models"). A choice made there comes first, and needs no deploy. The profiles are in `apps/worker/src/ai/profiles.ts`: `standard`, `gemma`, `qwen` | `standard` |
 | `AI_GATEWAY` | The name of the AI Gateway every model call goes through. Any name but `default` must be created in the dashboard first | `default` |
 | `AI_LOG_CONTENT` | `true` lets the gateway keep what was asked of a model and what it answered: photos of recipe cards and their text | Not kept. The gateway still records each call's model, time and cost |
 | `AI_DAILY_IMPORTS` | How many imports may ask a model in any 24 hours. Past it, a new import fails saying the day's allowance is used up; one already under way finishes | 100 |
@@ -182,7 +182,7 @@ This is how the default profile is chosen (T2.11 in the [Phase 2 plan](phase-2-p
 3. Open Manage, Import report. Each card says what you changed in review.
 4. At the bottom, press "Run again with" for every profile, the one in use included. Twenty cards are started at a press; each run appears under its card as it finishes, and the page keeps itself up to date while any is under way.
 5. Compare the "Run again with" lines under "Added up" with each other: changes for each import, how many were within minor fixes, amounts corrected without a warning, and the time taken. Do not set them against "As you saved them": your review began from one profile's draft, which flatters it.
-6. To put the winner in use, set `AI_PROFILE` on each environment and deploy. The numbers go into the plan.
+6. To put the winner in use, choose it in Manage, "AI models", on each install. The numbers go into the plan.
 
 Each run counts towards `AI_DAILY_IMPORTS` and the gateway's spend limit: twenty cards under three profiles is sixty runs, on top of the twenty imports themselves. A run that failed is tried again by pressing the same button. `GET /api/v1/imports/report`, opened in the browser, gives the same report as data.
 
