@@ -318,6 +318,8 @@ const compared = (number: number, profile: string, run: Partial<ImportRun> = {})
   review: review(profile),
   error: null,
   milliseconds: 21_000,
+  neurons: 85,
+  uncosted: 0,
   ...run,
 });
 
@@ -346,6 +348,8 @@ export const fixtureImportReport: ImportReport = {
       }),
       error: null,
       milliseconds: 24_500,
+      neurons: 310,
+      uncosted: 0,
       comparisons: [
         compared(21, "gemma", {
           review: review("gemma", {
@@ -353,8 +357,9 @@ export const fixtureImportReport: ImportReport = {
             steps: { same: 3, moved: 1, changed: 0, added: 0, removed: 1 },
           }),
           milliseconds: 11_200,
+          neurons: 92,
         }),
-        compared(22, "qwen", { milliseconds: 96_000 }),
+        compared(22, "qwen", { milliseconds: 96_000, neurons: 640 }),
       ],
     },
     {
@@ -370,6 +375,8 @@ export const fixtureImportReport: ImportReport = {
       review: review("standard"),
       error: null,
       milliseconds: 19_800,
+      neurons: 280,
+      uncosted: 0,
       comparisons: [
         compared(24, "gemma", {
           review: review("gemma", {
@@ -378,7 +385,7 @@ export const fixtureImportReport: ImportReport = {
           }),
           milliseconds: 9_400,
         }),
-        compared(25, "qwen", { status: "running", review: null, milliseconds: 6_000 }),
+        compared(25, "qwen", { status: "running", review: null, milliseconds: 6_000, neurons: 40 }),
       ],
     },
     {
@@ -397,12 +404,16 @@ export const fixtureImportReport: ImportReport = {
       }),
       error: null,
       milliseconds: 14_000,
+      neurons: 230,
+      uncosted: 0,
       comparisons: [
         compared(27, "gemma", {
           status: "failed",
           review: null,
           error: { code: "ai_unavailable", message: "The model took too long to answer." },
           milliseconds: 90_000,
+          neurons: 0,
+          uncosted: 1,
         }),
       ],
     },
@@ -418,6 +429,8 @@ export const fixtureImportReport: ImportReport = {
       review: review(null),
       error: null,
       milliseconds: 0,
+      neurons: 0,
+      uncosted: 0,
       comparisons: [],
     },
     {
@@ -434,12 +447,15 @@ export const fixtureImportReport: ImportReport = {
       review: null,
       error: null,
       milliseconds: 180_000,
+      neurons: 30,
+      uncosted: 2,
       comparisons: [
         compared(31, "standard", {
           status: "failed",
           review: null,
           error: { code: "unreadable", message: "Nothing could be read from the photo." },
           milliseconds: 12_000,
+          neurons: 40,
         }),
         compared(32, "gemma", {
           review: review("gemma", {
@@ -462,6 +478,8 @@ export const fixtureImportReport: ImportReport = {
       review: null,
       error: null,
       milliseconds: 31_000,
+      neurons: 0,
+      uncosted: 0,
       comparisons: [],
     },
   ],

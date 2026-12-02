@@ -10,11 +10,11 @@ import {
   amountWarning,
   changesDetail,
   changesHeadline,
+  effortWords,
   isUnderWay,
   runStatus,
   summarise,
   sumWords,
-  tookWords,
 } from "./reportWords";
 
 /** What came of pressing a compare button, said above the buttons. */
@@ -60,7 +60,7 @@ function RunResult({ lead, run }: { lead: string; run: ImportRun }) {
           {lead}: {changesHeadline(review)}.
         </span>
         {detail ? ` ${detail}` : ""}
-        {run.milliseconds > 0 ? ` The AI took ${tookWords(run.milliseconds)}.` : ""}
+        {effortWords(run) ? ` ${effortWords(run)}` : ""}
       </p>
       {warning ? (
         <p className="mt-1 flex items-start gap-2 text-sm font-semibold">
@@ -238,9 +238,7 @@ export function ImportReportScreen({
                       </span>
                       <span className="block text-sm">
                         {sumWords(sum)}
-                        {sum.milliseconds > 0
-                          ? ` The AI took ${tookWords(sum.milliseconds)} an import.`
-                          : ""}
+                        {effortWords(sum, true) ? ` ${effortWords(sum, true)}` : ""}
                       </span>
                     </li>
                   ))}

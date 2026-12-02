@@ -14,6 +14,7 @@ import {
 } from "@recipeflare/schema";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
+import { costOf } from "../ai/cost";
 import { assets, importJobs, recipes } from "./schema";
 
 /**
@@ -519,6 +520,8 @@ type ReportRow = {
   draft_profile: string | null;
   read_by: string | null;
   ms: number;
+  /** The job's record of its model calls, as JSON. */
+  calls: string | null;
 };
 
 function toRun(row: ReportRow, input: JobInput): ImportRun {
@@ -531,12 +534,13 @@ function toRun(row: ReportRow, input: JobInput): ImportRun {
     error:
       row.error_code === null ? null : { code: row.error_code, message: row.error_message ?? "" },
     milliseconds: Math.max(0, Math.round(row.ms)),
+    ...costOf(row.calls === null ? [] : (JSON.parse(row.calls) as AiCallRecord[])),
   };
 }
 
 /**
  * The report: saved imports, newest first, each with how it was changed in
- * review and with every comparison run of it. Counts and times only; nothing
+ * review and with every comparison run of it. Counts, times and costs only; nothing
  * of a recipe's words but its title.
  */
 export async function importReport(db: D1Database): Promise<ReportCard[]> {
@@ -546,7 +550,8 @@ export async function importReport(db: D1Database): Promise<ReportCard[]> {
        json_extract(j.work, '$.calls[0].profile') AS draft_profile,
        json_extract(j.result, '$.readBy') AS read_by,
        (SELECT COALESCE(SUM(json_extract(value, '$.milliseconds')), 0)
-          FROM json_each(j.work, '$.calls')) AS ms`;
+          FROM json_each(j.work, '$.calls')) AS ms,
+       json_extract(j.work, '$.calls') AS calls`;
   const [saved, compared] = await db.batch<ReportRow>([
     db
       .prepare(

@@ -1,5 +1,11 @@
-import { type AiLogEntry, type AiLogSum, aiJobOf } from "@recipeflare/schema";
-import { tookWords } from "./reportWords";
+import {
+  type AiLogEntry,
+  type AiLogResponse,
+  type AiLogSum,
+  aiJobOf,
+  FREE_NEURONS_A_DAY,
+} from "@recipeflare/schema";
+import { costWords, tookWords, uncostedWords } from "./reportWords";
 
 /**
  * The AI log's words, as plain functions. The screen only lays them out.
@@ -23,7 +29,10 @@ export const modelName = (model: string): string => model.split("/").at(-1) || m
 const plural = (count: number, one: string, many = `${one}s`) =>
   `${count} ${count === 1 ? one : many}`;
 
-/** "52 calls. Usually 6 seconds; the slowest took 3 minutes. 7 ran to their limit and were kept. 2 failed." */
+/**
+ * "52 calls. Usually 6 seconds; the slowest took 3 minutes. 7 ran to their
+ * limit and were kept. 2 failed. They cost 9,800 Neurons ($0.11)."
+ */
 export function sumSentence(sum: AiLogSum): string {
   return [
     `${plural(sum.calls, "call")}.`,
@@ -34,6 +43,10 @@ export function sumSentence(sum: AiLogSum): string {
       ? `${sum.cutShort} ran to ${sum.cutShort === 1 ? "its" : "their"} limit and ${sum.cutShort === 1 ? "was" : "were"} kept.`
       : "",
     sum.failed > 0 ? `${sum.failed} failed.` : "",
+    sum.neurons > 0 || sum.uncosted === 0
+      ? `${sum.calls === 1 ? "It" : "They"} cost ${costWords(sum.neurons)}.`
+      : "",
+    uncostedWords(sum.uncosted),
   ]
     .filter((part) => part !== "")
     .join(" ");
@@ -68,3 +81,17 @@ export const callName = (
   entry: Pick<AiLogEntry, "prompt" | "model">,
   nameOf: (model: string) => string = modelName,
 ): string => `${jobName(aiJobOf(entry))}, with ${nameOf(entry.model)}`;
+
+/**
+ * "Together they cost 41,200 Neurons ($0.45). Workers AI gives an account
+ * 10,000 Neurons a day at no charge.": what the period's calls cost.
+ */
+export function periodCostWords(log: Pick<AiLogResponse, "neurons" | "uncosted">): string {
+  return [
+    log.neurons > 0 || log.uncosted === 0 ? `Together they cost ${costWords(log.neurons)}.` : "",
+    uncostedWords(log.uncosted),
+    `Workers AI gives an account ${FREE_NEURONS_A_DAY.toLocaleString("en")} Neurons a day at no charge.`,
+  ]
+    .filter((part) => part !== "")
+    .join(" ");
+}
