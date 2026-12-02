@@ -33,7 +33,7 @@ In GitHub: **Settings** > **Secrets and variables** > **Actions** > **Secrets**.
 
 | Secret | Value |
 | --- | --- |
-| `CLOUDFLARE_API_TOKEN` | An API token with: Workers Scripts Edit, D1 Edit, Workers R2 Storage Edit, Queues Edit, Account Settings Read, and for the zone, Workers Routes Edit. Since Phase 3 it also needs to build and push the video fetcher's Container: Containers Edit is the likely permission ("The video fetcher", below). It needs no Access permissions |
+| `CLOUDFLARE_API_TOKEN` | An API token with: Workers Scripts Edit, D1 Edit, Workers R2 Storage Edit, Queues Edit, Account Settings Read, and for the zone, Workers Routes Edit. The first deploy with the video fetcher's Container (staging, 2 Dec 2026) built and pushed it with no permission added. It needs no Access permissions |
 | `CLOUDFLARE_ACCOUNT_ID` | The Cloudflare account ID |
 
 ### 2. Choose two hostnames
@@ -240,7 +240,7 @@ pnpm exec wrangler dev
 Importing a social-media video (Phase 3) runs yt-dlp and ffmpeg in a Cloudflare Container, the fetcher. Its image is `services/fetcher/Dockerfile`; Wrangler builds it with Docker at every deploy and pushes it to Cloudflare's own registry. The Worker starts it when it is asked for something and lets it sleep after two minutes with nothing to do. It needs the **Workers Paid** plan. Nothing runs anywhere else.
 
 - **Deploys need Docker.** GitHub's runners have it. A deploy from GitHub fails if Docker is not running (`REQUIRE_FETCHER`), so the fetcher is never dropped by accident. A deploy without Docker and without that setting, as another household's may be, leaves the Container as it was, and on a first deploy there is none: the check below then says the fetcher is not running.
-- **The deploy token** needs a permission for Containers. The docs name a "Containers" permission without saying which one a deploy needs. If the first deploy with the fetcher fails on permissions, add **Account** > **Containers** > **Edit** to the `CLOUDFLARE_API_TOKEN` and deploy again, and say which it was, so this page can be made exact.
+- **The deploy token** needed nothing new: the first deploy with the fetcher, to staging on 2 Dec 2026, built the image, pushed it to Cloudflare's registry and saw it ready with the token of step 1. The docs name a "Containers" permission; if a deploy ever fails on permissions while pushing the image, add **Account** > **Containers** > **Edit**.
 - **The first deploy with it takes longer**, several minutes, while the image is built and pushed. The Worker goes live before the image does: for those minutes the check may say the fetcher did not start.
 - **`pnpm dev`, the tests and the end-to-end run** never start it and need no Docker (`dev.enable_containers` is off in `wrangler.jsonc`). There the check says the fetcher is not running.
 
