@@ -56,7 +56,8 @@ apps/worker/          Hono API, queue consumer, auth, Drizzle schema, migrations
                       details.ts (lines the rules cannot read, read by a model and checked against the line),
                       organizers.ts (which of the household's own organizers fit, asked beside the write-up),
                       translate.ts (a draft's words in English, with its amounts checked)
-                      oembed.ts (what a platform's oEmbed says of a post: its text and picture, no download)
+                      oembed.ts (what a platform's oEmbed says of a post; the owner's fetcher check asks it,
+                      imports do not: the post text comes from the fetcher, Phase 3 plan decision 14)
   migrations/         One folder per migration; applied by Wrangler, in order
 apps/web/             Vite React PWA; builds to apps/web/dist, served as static assets
   src/styles/         tokens.css (the design tokens) and app.css (Tailwind theme, base styles)
