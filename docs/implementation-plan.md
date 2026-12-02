@@ -78,6 +78,7 @@ Made by the owner on 22 Nov 2026 in answer to this plan's open questions, with l
 | Importing from sites that refuse apps (23 Nov 2026) | The importer asks for a page as a desktop browser does | [§7.3](#73-the-url-handler), as built in T1.12. The owner was told it gets past a site's refusal, may be against a site's terms, and will not always work |
 | Sending a recipe from the browser (23 Nov 2026) | A bookmark for the desktop browser sends the recipe page the browser is showing to the app | [§7.3](#73-the-url-handler). The browser headers did not get past the site in question; the owner's Mealie imports it because it runs on the home network and imitates a browser's connection, which a Worker cannot |
 | Foods a household starts with (1 Dec 2026) | The owner asked for common spices and dairy to be built in, with the ways cards write them: "salt & pepper" and "salt and pepper" had become two foods | A second seed migration adds 91 foods under two labels. It adds a food only where nothing of the household's own has its name, plural or other spellings ([data model](#31-tables), `foods`) |
+| Video downloader (2 Dec 2026) | Nothing may depend on something installed at home. The downloader (yt-dlp and ffmpeg) runs in a Cloudflare Container | Amends the build plan's "Home server agent, Container as fallback". No fetch agent, no second queue; see the [Phase 3 plan](phase-3-plan.md), §3 |
 
 ## 1. Frontend framework
 
@@ -879,7 +880,7 @@ One table (`import_jobs`, [§4.3](#43-tables)) and one mechanism (Queues) for ev
 | Phase | Addition | Uses |
 | --- | --- | --- |
 | 2 | `photo` and `text` handlers; AI stages | Same table, queue, review screen and `RecipeDraft` |
-| 3 | `video` handler and the fetch agent | A second queue with an HTTP pull consumer for the agent, since a queue has one consumer. The agent reports back through the API, and the next stage is queued on the import queue |
+| 3 | `video` handler and the fetcher | As first planned, a second queue with a pull consumer for a fetch agent at home. Replaced on 2 Dec 2026: the fetcher is a Cloudflare Container that an import stage calls and waits for, on the import queue ([Phase 3 plan](phase-3-plan.md), §4) |
 | 5 | Bulk URL import | Many jobs of kind `url`, grouped by an added batch column |
 
 ## 8. Testing, CI, migrations and deploys
