@@ -44,8 +44,13 @@ export const FetchedPost = z.object({
   uploader: z.string().max(500).nullable(),
   /** Languages of subtitles someone wrote. */
   subtitles: z.array(z.string().max(40)).max(500),
-  /** Languages of subtitles the platform made by itself. */
+  /** Languages of subtitles the platform made by itself, in the video's own language only. */
   autoSubtitles: z.array(z.string().max(40)).max(500),
+  /**
+   * The language the video is in, when the platform says. Defaults to null so
+   * that an image older than the Worker, as during a deploy, still fits.
+   */
+  language: z.string().max(40).nullable().default(null),
   hasAudio: z.boolean(),
   hasVideo: z.boolean(),
   /** For a post of several items, how many. */

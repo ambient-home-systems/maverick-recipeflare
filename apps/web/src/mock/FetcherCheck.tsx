@@ -46,6 +46,7 @@ function Outcome({ result }: { result: Result }) {
         : `Caption of ${post.caption.length} characters, starting “${post.caption.slice(0, 80)}”.`}{" "}
       {post.hasAudio ? "Audio" : "No audio"}, {post.hasVideo ? "video" : "no video"}
       {post.seconds === null ? "" : `, ${post.seconds} seconds long`}.{" "}
+      {post.language === null ? "" : `In ${post.language}. `}
       {subtitles.length > 0 ? `Subtitles: ${subtitles.join(", ")}.` : "No subtitles."}
       {post.items === null ? "" : ` A post of ${post.items} items.`}
     </Notice>

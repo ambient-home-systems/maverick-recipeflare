@@ -24,6 +24,7 @@ const SEEN: FetcherCheckResponse = {
       uploader: "a_cook",
       subtitles: [],
       autoSubtitles: ["eng-US"],
+      language: "en",
       hasAudio: true,
       hasVideo: true,
       items: null,

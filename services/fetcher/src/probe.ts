@@ -33,8 +33,14 @@ export type Post = {
   uploader: string | null;
   /** Languages of subtitles that someone wrote. */
   subtitles: string[];
-  /** Languages of subtitles the platform made by itself. */
+  /**
+   * Languages of subtitles the platform made by itself, in the video's own
+   * language only. YouTube also offers a machine translation into every
+   * language it knows; those are left out.
+   */
   autoSubtitles: string[];
+  /** The language the video is in, when the platform says. */
+  language: string | null;
   hasAudio: boolean;
   hasVideo: boolean;
   /** For a post of several items, how many. */
@@ -97,6 +103,24 @@ const text = (value: unknown): string | null =>
 const languages = (value: unknown): string[] =>
   value !== null && typeof value === "object" ? Object.keys(value).sort() : [];
 
+/**
+ * Subtitles a platform made by itself, in the video's own language. YouTube
+ * marks those `<lang>-orig` beside a translation into every other language;
+ * when it does, only they are kept, without the mark. A platform that marks
+ * none (TikTok makes one or two) keeps its own.
+ */
+export function ownAutoSubtitles(value: unknown, language: string | null): string[] {
+  const all = languages(value);
+  const original = all.filter((lang) => lang.endsWith("-orig")).map((lang) => lang.slice(0, -5));
+  if (original.length > 0) {
+    return original;
+  }
+  if (all.length > 10 && language !== null) {
+    return all.filter((lang) => lang === language || lang.startsWith(`${language}-`));
+  }
+  return all.slice(0, 10);
+}
+
 const formats = (info: Info): Info[] =>
   Array.isArray(info.formats) ? info.formats.filter((f): f is Info => typeof f === "object") : [];
 
@@ -112,6 +136,7 @@ export function postOf(info: Info): Post {
     : null;
   const first = entries?.[0] ?? info;
   const caption = text(info.description) ?? text(first.description);
+  const language = text(first.language) ?? text(info.language);
   return {
     site: text(info.extractor_key) ?? text(first.extractor_key) ?? "unknown",
     id: text(info.id) ?? text(first.id) ?? "",
@@ -121,7 +146,8 @@ export function postOf(info: Info): Post {
     seconds: typeof first.duration === "number" ? Math.round(first.duration) : null,
     uploader: text(info.uploader) ?? text(info.channel) ?? text(first.uploader),
     subtitles: languages(first.subtitles),
-    autoSubtitles: languages(first.automatic_captions),
+    autoSubtitles: ownAutoSubtitles(first.automatic_captions, language),
+    language,
     hasAudio: has(first, "acodec"),
     hasVideo: has(first, "vcodec"),
     items: entries === null ? null : entries.length,
