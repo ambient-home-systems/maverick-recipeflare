@@ -242,6 +242,9 @@ describe("GET /api/v1/ai/log", () => {
         // Of 5, 7, 170 and 180 seconds, half came in at 7 or under.
         medianMs: 7000,
         slowestMs: 180000,
+        // A test model has no price, so none of these is counted.
+        neurons: 0,
+        uncosted: 4,
       },
       {
         job: "build",
@@ -251,6 +254,8 @@ describe("GET /api/v1/ai/log", () => {
         cutShort: 0,
         medianMs: 13000,
         slowestMs: 50000,
+        neurons: 0,
+        uncosted: 2,
       },
     ]);
     expect(log.slowest.map((entry) => entry.milliseconds).slice(0, 3)).toEqual([
@@ -259,6 +264,26 @@ describe("GET /api/v1/ai/log", () => {
     expect(log.failures).toMatchObject([
       { outcome: "unavailable", detail: "The model took too long." },
     ]);
+  });
+
+  it("says what the calls cost, from their tokens and their model's price", async () => {
+    // A day of its own, so that nothing written by another test is added in.
+    const at = "2027-03-01T10:00:00.000Z";
+    const reader = "@cf/google/gemma-4-26b-a4b-it";
+    for (const entry of [
+      call({ at, model: reader, inputTokens: 2000, outputTokens: 300 }),
+      call({ at, model: reader, inputTokens: 2000, outputTokens: 300 }),
+      // Gave no answer and the service did not say what it read: its cost is not known.
+      call({ at, model: reader, inputTokens: null, outputTokens: null, outcome: "unavailable" }),
+    ]) {
+      await recordAiCall(db, entry);
+    }
+
+    const log = await aiLog(db, 1, Date.parse("2027-03-01T12:00:00.000Z"));
+
+    // Each answered call: 2,000 × 9,091 + 300 × 27,273 Neurons a million, about 26.4.
+    expect(log.sums).toMatchObject([{ model: reader, calls: 3, neurons: 53, uncosted: 1 }]);
+    expect(log).toMatchObject({ neurons: 53, uncosted: 1 });
   });
 
   it("leaves out calls from before the days asked for", async () => {

@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { AiCheckResponse, ErrorBody } from "@recipeflare/schema";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
+import { costOf, neuronsOf } from "../src/ai/cost";
 import { AiFailure, classifyFailure } from "../src/ai/failure";
 import { AI_PROFILES, profileNamed, toldNotToReason } from "../src/ai/profiles";
 import { createAiRunner, describeCut, jsonIn } from "../src/ai/runner";
@@ -104,6 +105,40 @@ describe("asking a model", () => {
     expect(inputs.reasoning_effort).toBe("low");
     // The model that writes a recipe up is told not to reason first, as the reader is.
     expect(inputs.chat_template_kwargs).toEqual({ enable_thinking: false });
+  });
+
+  it("knows what every model of every profile costs", () => {
+    // A model added to a profile without its price from the pricing page fails here.
+    for (const profile of Object.values(AI_PROFILES)) {
+      for (const [task, model] of Object.entries(profile.models)) {
+        expect(model.price?.input, `${profile.name}: ${task}`).toBeGreaterThan(0);
+        expect(model.price?.output, `${profile.name}: ${task}`).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("works out a call's cost from its tokens, and leaves out what it cannot", () => {
+    const writer = "@cf/qwen/qwen3.8-27b";
+    // 1,500 × 40,909 + 600 × 290,909 Neurons for a million tokens: about 61.4 and 174.5.
+    expect(neuronsOf({ model: writer, inputTokens: 1500, outputTokens: 600 })).toBeCloseTo(
+      235.9,
+      1,
+    );
+    expect(neuronsOf({ model: writer, inputTokens: null, outputTokens: 600 })).toBeNull();
+    // Named by the service without its provider, it is still the same model.
+    expect(neuronsOf({ model: "qwen3.8-27b", inputTokens: 1500, outputTokens: 600 })).toBeCloseTo(
+      235.9,
+      1,
+    );
+    // A model no profile names, as the connection check may ask, has no price here.
+    expect(neuronsOf({ model: "@cf/other/model", inputTokens: 10, outputTokens: 10 })).toBeNull();
+    expect(
+      costOf([
+        { model: writer, inputTokens: 1500, outputTokens: 600 },
+        { model: writer, inputTokens: 1500, outputTokens: 600 },
+        { model: "@cf/other/model", inputTokens: 10, outputTokens: 10 },
+      ]),
+    ).toEqual({ neurons: 472, uncosted: 1 });
   });
 
   it("tells every model of every profile not to reason first", () => {

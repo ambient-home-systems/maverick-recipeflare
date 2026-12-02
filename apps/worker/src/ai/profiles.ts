@@ -20,6 +20,14 @@ export type AiModel = {
   input?: Record<string, unknown>;
   /** True when the account must have a paid billing method to use it. */
   paid?: boolean;
+  /**
+   * What it costs, in Neurons for a million tokens read and a million written,
+   * as Workers AI's pricing page gives it. A Neuron is the unit Workers AI
+   * bills in; `DOLLARS_PER_NEURON` turns it into dollars. Every model in a
+   * profile has one, and a test holds that; a model named by the owner's
+   * connection check does not, and its cost is not counted.
+   */
+  price?: { input: number; output: number };
 };
 
 export type AiProfile = {
@@ -38,6 +46,8 @@ const GEMMA: AiModel = {
   id: "@cf/google/gemma-4-26b-a4b-it",
   name: "Gemma 4 26B",
   input: { chat_template_kwargs: { enable_thinking: false } },
+  // $0.10 and $0.30 for a million tokens (pricing page, read 2 Dec 2026).
+  price: { input: 9091, output: 27273 },
 };
 // Reasons as hard as it can unless told otherwise, which copying out a recipe
 // does not need. Even at its lowest effort it wrote three times what a draft
@@ -48,6 +58,8 @@ const QWEN: AiModel = {
   id: "@cf/qwen/qwen3.8-27b",
   name: "Qwen 3.8 27B",
   input: { reasoning_effort: "low", chat_template_kwargs: { enable_thinking: false } },
+  // $0.45 and $3.20 for a million tokens (pricing page, read 2 Dec 2026).
+  price: { input: 40909, output: 290909 },
 };
 
 // The two below were added on 2 Dec 2026, when the owner asked for more to
@@ -63,12 +75,16 @@ const INKLING: AiModel = {
   name: "Inkling 2 Small",
   input: { reasoning_effort: "none" },
   paid: true,
+  // $0.30 and $1.00 for a million tokens (pricing page, read 2 Dec 2026).
+  price: { input: 27273, output: 90909 },
 };
 const DEEPSEEK: AiModel = {
   id: "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
   name: "DeepSeek V4.1 Flash",
   input: { reasoning_effort: "none" },
   paid: true,
+  // $0.30 and $1.20 for a million tokens (pricing page, read 2 Dec 2026).
+  price: { input: 27273, output: 109091 },
 };
 
 const all = (model: AiModel): Record<AiTask, AiModel> => ({

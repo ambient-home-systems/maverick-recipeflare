@@ -149,6 +149,15 @@ export function aiJobOf(entry: Pick<AiLogEntry, "prompt">): string {
   return entry.prompt === null ? "check" : entry.prompt.replace(/-\d+$/, "");
 }
 
+/**
+ * What a Neuron costs past the free allowance: $0.011 for 1,000. Neurons are
+ * what Workers AI bills in. From its pricing page, read 2 Dec 2026.
+ */
+export const DOLLARS_PER_NEURON = 0.011 / 1000;
+
+/** The Neurons Workers AI gives an account each day at no charge, from the same page. */
+export const FREE_NEURONS_A_DAY = 10_000;
+
 /** The calls for one job by one model, added up. */
 export const AiLogSum = z.object({
   job: z.string(),
@@ -161,6 +170,10 @@ export const AiLogSum = z.object({
   /** The time half the calls came in under, failed ones included. */
   medianMs: z.int().min(0),
   slowestMs: z.int().min(0),
+  /** What the calls cost, to the nearest Neuron: those whose cost is known. */
+  neurons: z.int().min(0).default(0),
+  /** Calls whose cost is not known: no token counts, or a model with no price. */
+  uncosted: z.int().min(0).default(0),
 });
 export type AiLogSum = z.infer<typeof AiLogSum>;
 
@@ -173,6 +186,9 @@ export const AiLogResponse = z.object({
   since: Timestamp,
   calls: z.int().min(0),
   sums: z.array(AiLogSum),
+  /** What every call of the period cost, to the nearest Neuron, and how many could not be counted. */
+  neurons: z.int().min(0).default(0),
+  uncosted: z.int().min(0).default(0),
   slowest: z.array(AiLogEntry),
   failures: z.array(AiLogEntry),
 });

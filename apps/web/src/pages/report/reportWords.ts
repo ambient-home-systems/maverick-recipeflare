@@ -1,4 +1,5 @@
 import {
+  DOLLARS_PER_NEURON,
   type ImportReview,
   type ImportRun,
   isMinorFixes,
@@ -66,6 +67,50 @@ export function tookWords(milliseconds: number): string {
   return plural(Math.round(seconds / 60), "minute");
 }
 
+/** "$0.0034", "$1.20": dollars to two figures that matter, or to the cent from ten cents up. */
+export function dollarWords(dollars: number): string {
+  return `$${dollars >= 0.1 ? dollars.toFixed(2) : dollars.toPrecision(2)}`;
+}
+
+/** "310 Neurons ($0.0034)": what model calls cost, in what Workers AI bills in and in dollars. */
+export function costWords(neurons: number): string {
+  if (neurons < 1) {
+    return "under 1 Neuron";
+  }
+  const unit = neurons === 1 ? "Neuron" : "Neurons";
+  return `${neurons.toLocaleString("en")} ${unit} (${dollarWords(neurons * DOLLARS_PER_NEURON)})`;
+}
+
+/** "3 calls whose cost is not known are not counted.", or nothing when every call was counted. */
+export function uncostedWords(uncosted: number): string {
+  if (uncosted === 0) {
+    return "";
+  }
+  return uncosted === 1
+    ? "1 call whose cost is not known is not counted."
+    : `${uncosted} calls whose cost is not known are not counted.`;
+}
+
+/**
+ * "The AI took 29 seconds and cost 310 Neurons ($0.0034).": what an import's
+ * model calls took and cost. `each` says it of every import, for a sum. Nothing
+ * when no model was asked; no cost when none of the calls could be counted.
+ */
+export function effortWords(
+  { milliseconds, neurons, uncosted }: { milliseconds: number; neurons: number; uncosted: number },
+  each = false,
+): string {
+  if (milliseconds === 0 && neurons === 0 && uncosted === 0) {
+    return "";
+  }
+  const lead = each ? "For each import the AI took" : "The AI took";
+  const took = `${lead} ${tookWords(milliseconds)}`;
+  const counted = neurons > 0 || uncosted === 0;
+  return [counted ? `${took} and cost ${costWords(neurons)}.` : `${took}.`, uncostedWords(uncosted)]
+    .filter((part) => part !== "")
+    .join(" ");
+}
+
 /** What a comparison is doing, or how it ended, when it has no review to show. */
 export function runStatus(run: ImportRun): string {
   switch (run.status) {
@@ -94,12 +139,21 @@ export type ReportSum = {
   unflagged: number;
   /** The models' time for a card, on average. */
   milliseconds: number;
+  /** What the models' calls cost for a card, on average, in Neurons. */
+  neurons: number;
+  /** Calls whose cost is not known, over all the cards: left out of `neurons`. */
+  uncosted: number;
   /**
    * Cards with nothing to measure because nothing was read: for the cook's own
    * reviews, those typed in by hand; for a profile, runs that failed.
    */
   unread: number;
 };
+
+const average = (values: readonly number[]) =>
+  values.length === 0
+    ? 0
+    : Math.round(values.reduce((sum, value) => sum + value, 0) / values.length);
 
 function sumOf(profile: string | null, runs: readonly ImportRun[], unread: number): ReportSum {
   const measured = runs.flatMap((run) => (run.review ? [{ review: run.review, run }] : []));
@@ -110,12 +164,9 @@ function sumOf(profile: string | null, runs: readonly ImportRun[], unread: numbe
     changes: measured.reduce((sum, { review }) => sum + reviewChanges(review), 0),
     minor: measured.filter(({ review }) => isMinorFixes(review)).length,
     unflagged: measured.reduce((sum, { review }) => sum + review.amounts.unflagged, 0),
-    milliseconds:
-      measured.length === 0
-        ? 0
-        : Math.round(
-            measured.reduce((sum, { run }) => sum + run.milliseconds, 0) / measured.length,
-          ),
+    milliseconds: average(measured.map(({ run }) => run.milliseconds)),
+    neurons: average(measured.map(({ run }) => run.neurons)),
+    uncosted: measured.reduce((sum, { run }) => sum + run.uncosted, 0),
   };
 }
 

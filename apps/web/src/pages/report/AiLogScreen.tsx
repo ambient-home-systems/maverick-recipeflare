@@ -5,7 +5,15 @@ import { DividerLinks } from "../../ui/DividerTabs";
 import { EmptyState, Notice } from "../../ui/Notice";
 import { Page } from "../../ui/Page";
 import { SectionHead } from "../../ui/SectionHead";
-import { callName, jobName, modelName, outcomeWords, sumSentence, whenWords } from "./aiLogWords";
+import {
+  callName,
+  jobName,
+  modelName,
+  outcomeWords,
+  periodCostWords,
+  sumSentence,
+  whenWords,
+} from "./aiLogWords";
 import { tookWords } from "./reportWords";
 
 const SKELETON_ROWS = [0, 1, 2];
@@ -111,7 +119,7 @@ export function AiLogScreen({
             <p className="max-w-[60ch] px-4 py-3">
               Each time the app asks an AI model, it writes down what for, which model, how long it
               took and how it ended. Nothing that was asked or answered is kept. These are the calls
-              of the last thirty days.
+              of the last thirty days. {periodCostWords(log)}
             </p>
             <section aria-labelledby="ai-log-jobs">
               <SectionHead id="ai-log-jobs" title="By job" />

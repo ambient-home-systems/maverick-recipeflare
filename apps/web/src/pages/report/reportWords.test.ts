@@ -4,6 +4,9 @@ import {
   amountWarning,
   changesDetail,
   changesHeadline,
+  costWords,
+  dollarWords,
+  effortWords,
   runStatus,
   summarise,
   sumWords,
@@ -34,6 +37,8 @@ const run = (profile: string | null, changes: Partial<ImportRun> = {}): ImportRu
   review: review({ profile }),
   error: null,
   milliseconds: 10_000,
+  neurons: 100,
+  uncosted: 0,
   ...changes,
 });
 const card = (changes: Partial<ReportCard> = {}): ReportCard => ({
@@ -85,6 +90,33 @@ describe("what a review says", () => {
     expect(tookWords(96_000)).toBe("2 minutes");
   });
 
+  it("gives a cost in Neurons and in dollars, to figures that matter", () => {
+    expect(costWords(310)).toBe("310 Neurons ($0.0034)");
+    expect(costWords(1)).toBe("1 Neuron ($0.000011)");
+    expect(costWords(0)).toBe("under 1 Neuron");
+    expect(costWords(12_400)).toBe("12,400 Neurons ($0.14)");
+    expect(dollarWords(0.0999)).toBe("$0.10");
+    expect(dollarWords(4.5)).toBe("$4.50");
+  });
+
+  it("says what the AI took and cost, and what it could not count", () => {
+    const counted = { milliseconds: 29_000, neurons: 310, uncosted: 0 };
+
+    expect(effortWords(counted)).toBe("The AI took 29 seconds and cost 310 Neurons ($0.0034).");
+    expect(effortWords(counted, true)).toBe(
+      "For each import the AI took 29 seconds and cost 310 Neurons ($0.0034).",
+    );
+    expect(effortWords({ ...counted, uncosted: 2 })).toBe(
+      "The AI took 29 seconds and cost 310 Neurons ($0.0034). 2 calls whose cost is not known are not counted.",
+    );
+    // Nothing could be counted: no cost is given, rather than one of nothing.
+    expect(effortWords({ ...counted, neurons: 0, uncosted: 1 })).toBe(
+      "The AI took 29 seconds. 1 call whose cost is not known is not counted.",
+    );
+    // No model was asked: a link read from its page's own data.
+    expect(effortWords({ milliseconds: 0, neurons: 0, uncosted: 0 })).toBe("");
+  });
+
   it("says what a comparison with no result is doing, or why it has none", () => {
     expect(runStatus(run("gemma", { status: "queued", review: null }))).toBe("Waiting to start");
     expect(runStatus(run("gemma", { status: "running", review: null }))).toBe("Reading it again");
@@ -106,8 +138,12 @@ describe("the report added up", () => {
     card({
       review: review({ ingredients: count({ changed: 3 }), steps: count({ added: 1 }) }),
       comparisons: [
-        run("gemma", { review: review({ steps: count({ changed: 2 }) }), milliseconds: 30_000 }),
-        run("qwen", { milliseconds: 60_000 }),
+        run("gemma", {
+          review: review({ steps: count({ changed: 2 }) }),
+          milliseconds: 30_000,
+          neurons: 80,
+        }),
+        run("qwen", { milliseconds: 60_000, neurons: 650, uncosted: 1 }),
       ],
     }),
     // Saved as read, but for an amount nobody had doubted; gemma is still at work on it.
@@ -116,6 +152,7 @@ describe("the report added up", () => {
         ingredients: count({ changed: 1 }),
         amounts: { changed: 1, unflagged: 1 },
       }),
+      neurons: 301,
       comparisons: [run("gemma", { status: "running", review: null, milliseconds: 0 })],
     }),
     // Saved before the record was kept.
@@ -133,6 +170,9 @@ describe("the report added up", () => {
         minor: 0,
         unflagged: 1,
         milliseconds: 10_000,
+        // 100 and 301, each to the nearest Neuron.
+        neurons: 201,
+        uncosted: 0,
       },
       {
         profile: "gemma",
@@ -142,6 +182,8 @@ describe("the report added up", () => {
         minor: 1,
         unflagged: 0,
         milliseconds: 30_000,
+        neurons: 80,
+        uncosted: 0,
       },
       {
         profile: "qwen",
@@ -151,6 +193,8 @@ describe("the report added up", () => {
         minor: 1,
         unflagged: 0,
         milliseconds: 60_000,
+        neurons: 650,
+        uncosted: 1,
       },
     ]);
   });

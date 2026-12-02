@@ -114,12 +114,12 @@ const toolsWith = (answers: unknown[]) => {
 };
 
 /** Pasted text, written up by the stand-in and waiting in review. */
-async function inReview(answer: object = built()) {
+async function inReview(answer: object = built(), extra: Record<string, unknown> = {}) {
   const response = await owner.post("/imports", { kind: "text", text: TEXT });
   const job = ImportJob.parse(await response.json());
   // Its own message is run here by hand; what is left in `sent` is a comparison's.
   sent.length = 0;
-  await runImportJob(job.id, IMPORT_HANDLERS, toolsWith([chatAnswer(answer)]).tools, null);
+  await runImportJob(job.id, IMPORT_HANDLERS, toolsWith([chatAnswer(answer, extra)]).tools, null);
   const draft = (await loadImportJob(db, job.id))?.result?.draft;
   if (!draft) {
     throw new Error("the import has no draft");
@@ -227,7 +227,8 @@ describe("GET /api/v1/imports/report", () => {
     await startAgain();
     const first = await inReview();
     await save(first.id, first.input, "Report Biscuits One");
-    const second = await inReview();
+    // Answered as the model that writes recipes up names itself, so that its price is known.
+    const second = await inReview(built(), { model: "@cf/qwen/qwen3.8-27b" });
     const recipe = await save(second.id, second.input, "Report Biscuits Two");
     await inReview();
 
@@ -245,6 +246,10 @@ describe("GET /api/v1/imports/report", () => {
     });
     // The stand-in answers at once; the time is there and is a whole number.
     expect(Number.isInteger(cards[0]?.milliseconds)).toBe(true);
+    // What its calls cost, from the tokens each read and wrote: 12 read and 7 written by the
+    // writer, about 2.5 Neurons. The question about organizers was answered by the stand-in
+    // under its own name, which has no price, so it is said not to be counted.
+    expect(cards[0]).toMatchObject({ neurons: 3, uncosted: 1 });
     expect(compareWith).toEqual(Object.keys(AI_PROFILES));
   });
 

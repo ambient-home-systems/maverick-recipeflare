@@ -7,6 +7,7 @@ import {
 } from "@recipeflare/schema";
 import { desc, gte } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
+import { costOf } from "../ai/cost";
 import { aiCalls } from "./schema";
 
 /**
@@ -29,8 +30,8 @@ const median = (sorted: readonly number[]) =>
   sorted.length === 0 ? 0 : (sorted[Math.floor((sorted.length - 1) / 2)] ?? 0);
 
 /**
- * The calls of the last `days` days: added up for each job and model, with the
- * ten slowest and the ten latest that gave no answer.
+ * The calls of the last `days` days: added up for each job and model, with
+ * what they cost, the ten slowest and the ten latest that gave no answer.
  */
 export async function aiLog(
   db: D1Database,
@@ -64,6 +65,7 @@ export async function aiLog(
         cutShort: calls.filter((call) => call.outcome === "cut_short").length,
         medianMs: median(times),
         slowestMs: times.at(-1) ?? 0,
+        ...costOf(calls),
       };
     })
     .sort(
@@ -74,6 +76,7 @@ export async function aiLog(
     since,
     calls: entries.length,
     sums,
+    ...costOf(entries),
     slowest: [...entries].sort((a, b) => b.milliseconds - a.milliseconds).slice(0, 10),
     failures: entries
       .filter((entry) => entry.outcome !== "ok" && entry.outcome !== "cut_short")

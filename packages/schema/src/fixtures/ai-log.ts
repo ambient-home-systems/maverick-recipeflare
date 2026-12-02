@@ -37,6 +37,8 @@ export const fixtureAiLog: AiLogResponse = {
       cutShort: 7,
       medianMs: 6200,
       slowestMs: 184000,
+      neurons: 1900,
+      uncosted: 1,
     },
     {
       job: "build",
@@ -46,6 +48,8 @@ export const fixtureAiLog: AiLogResponse = {
       cutShort: 0,
       medianMs: 13500,
       slowestMs: 53000,
+      neurons: 8600,
+      uncosted: 0,
     },
     {
       job: "organize",
@@ -55,6 +59,8 @@ export const fixtureAiLog: AiLogResponse = {
       cutShort: 0,
       medianMs: 2100,
       slowestMs: 9000,
+      neurons: 2100,
+      uncosted: 0,
     },
     {
       job: "lines",
@@ -64,6 +70,8 @@ export const fixtureAiLog: AiLogResponse = {
       cutShort: 0,
       medianMs: 3400,
       slowestMs: 5200,
+      neurons: 120,
+      uncosted: 0,
     },
     {
       job: "translate",
@@ -73,8 +81,12 @@ export const fixtureAiLog: AiLogResponse = {
       cutShort: 0,
       medianMs: 8800,
       slowestMs: 8800,
+      neurons: 310,
+      uncosted: 0,
     },
   ],
+  neurons: 13_030,
+  uncosted: 1,
   slowest: [
     call({ milliseconds: 184000, outcome: "cut_short", outputTokens: 8000 }),
     call({

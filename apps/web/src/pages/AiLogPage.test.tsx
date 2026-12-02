@@ -3,7 +3,7 @@ import { fixtureAiLog, fixtureAiModels } from "@recipeflare/schema/fixtures";
 import { cleanup, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderAt } from "../test-utils";
-import { callName, jobName, modelName, sumSentence } from "./report/aiLogWords";
+import { callName, jobName, modelName, periodCostWords, sumSentence } from "./report/aiLogWords";
 
 afterEach(() => {
   cleanup();
@@ -51,16 +51,29 @@ describe("the AI log's words", () => {
       cutShort: 7,
       medianMs: 6200,
       slowestMs: 184000,
+      neurons: 1900,
+      uncosted: 2,
     };
 
     expect(sumSentence(sum)).toBe(
-      "52 calls. Usually 6 seconds; the slowest took 3 minutes. 7 ran to their limit and were kept. 2 failed.",
+      "52 calls. Usually 6 seconds; the slowest took 3 minutes. 7 ran to their limit and were kept. 2 failed. They cost 1,900 Neurons ($0.021). 2 calls whose cost is not known are not counted.",
     );
-    expect(sumSentence({ ...sum, calls: 1, failed: 0, cutShort: 1, medianMs: 8800 })).toBe(
-      "1 call. It took 9 seconds. 1 ran to its limit and was kept.",
+    expect(
+      sumSentence({ ...sum, calls: 1, failed: 0, cutShort: 1, medianMs: 8800, uncosted: 0 }),
+    ).toBe(
+      "1 call. It took 9 seconds. 1 ran to its limit and was kept. It cost 1,900 Neurons ($0.021).",
     );
-    expect(sumSentence({ ...sum, failed: 0, cutShort: 0 })).toBe(
-      "52 calls. Usually 6 seconds; the slowest took 3 minutes.",
+    expect(sumSentence({ ...sum, failed: 0, cutShort: 0, neurons: 0, uncosted: 52 })).toBe(
+      "52 calls. Usually 6 seconds; the slowest took 3 minutes. 52 calls whose cost is not known are not counted.",
+    );
+  });
+
+  it("says what the period cost, beside the free allowance", () => {
+    expect(periodCostWords({ neurons: 41_200, uncosted: 0 })).toBe(
+      "Together they cost 41,200 Neurons ($0.45). Workers AI gives an account 10,000 Neurons a day at no charge.",
+    );
+    expect(periodCostWords({ neurons: 0, uncosted: 3 })).toBe(
+      "3 calls whose cost is not known are not counted. Workers AI gives an account 10,000 Neurons a day at no charge.",
     );
   });
 });

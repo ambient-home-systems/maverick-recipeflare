@@ -186,16 +186,45 @@ This is how the default profile is chosen (T2.11 in the [Phase 2 plan](phase-2-p
 
 Each run counts towards `AI_DAILY_IMPORTS` and the gateway's spend limit: twenty cards under three profiles is sixty runs, on top of the twenty imports themselves. A run that failed is tried again by pressing the same button. `GET /api/v1/imports/report`, opened in the browser, gives the same report as data.
 
+### What an import costs
+
+The import report and the AI log say what the AI cost, in Neurons (what Workers AI bills in) and in dollars. Each figure is worked out from the tokens every call read and wrote and the model's price on Workers AI's pricing page, which is how the gateway works out its own. A call whose tokens the service did not give is not counted, and the page says how many there were.
+
+For T2.13 of the [Phase 2 plan](phase-2-plan.md), on staging, once this is deployed:
+
+1. Open Manage, Import report. Under "Added up", "As you saved them" says what the household's own imports cost on average, and each "Run again with" line what an import cost under that set of models. The cards compared on 1 Dec 2026 are already there: their tokens were kept at the time.
+2. Check one against the gateway. Pick one card in the report and note what it cost. In the Cloudflare dashboard, **AI** > **AI Gateway** > `default` > **Logs**, find that card's calls by their time (two or three: reading the card, writing it up, and suggesting organizers), and add up the cost the gateway gives each. The two should be close. Say if they are not: the likeliest cause is the pictures, which the pricing page does not say how it charges.
+3. Send the cost of a card under the set in use, how many cards that was, and what the gateway said for the one checked. That figure goes into the plan in place of the estimate.
+
+### Seeing the limits hold
+
+Also for T2.13, on staging. Each one stops imports while it is set, so do them when nobody is importing.
+
+**The daily limit.**
+
+1. Set the variable `AI_DAILY_IMPORTS` to `2` in the `staging` GitHub environment, and deploy staging.
+2. Paste three short recipes, one after another (Add, **Paste text**). The limit counts the last 24 hours, so if two imports have already asked a model today, the first fails at once.
+3. The third should fail with "Today's allowance for importing with AI is used up", and the AI log should show no call for it.
+4. Set `AI_DAILY_IMPORTS` back to `100` and deploy. Removing the variable does not unset it.
+
+**The spend limit.** Staging and production share the `default` gateway, so test on a gateway of staging's own.
+
+1. In **AI** > **AI Gateway**, create a gateway called `recipeflare-staging`. Under its **Settings** > **Spend limits**, add a rule for everything of $0.01.
+2. Set the variable `AI_GATEWAY` to `recipeflare-staging` in the `staging` GitHub environment, and deploy staging.
+3. Paste recipes, or press **Check the AI connection** on `/mock`, until a call is refused. A cent is a few cards. The gateway counts a call's cost after it finishes, so one or two may get through past the limit.
+4. Note what came back: the check's words ("The service said: …"), or the import's row on the list, and the AI log's "Latest that failed". What should happen: the import fails at once saying the allowance is used up. Say if instead it says AI is busy and keeps trying: the app did not recognise the refusal, and its words are what is needed to fix that. Say too if nothing is ever refused after well past a cent: then a spend limit does not stop a Workers AI call, and the monthly cap is not there.
+5. Raise the rule to staging's share of the month's budget, or delete it. Staging can keep its own gateway; the monthly limit on `default` is then production's alone.
+
 ### The gateway, once
 
 After the first check has made the gateway, in the Cloudflare dashboard go to **AI** > **AI Gateway** and select `default`.
 
-1. **Spend limit.** Go to **Settings** > **Spend limits** and add a rule: the amount the household is willing to spend on AI in a month, with no model or provider chosen, so that it covers everything. The plan's figure is $5. Past it, the gateway refuses calls until the month ends, and imports fail saying the allowance is used up.
+1. **Spend limit.** Go to **Settings** > **Spend limits** and add a rule: the amount the household is willing to spend on AI in a month, with no model or provider chosen, so that it covers everything. The plan's figure is $5. Past it, the gateway refuses calls until the month ends, and imports should fail saying the allowance is used up. The gateway counts what a call cost after it finishes, so it can go a little past the limit. Its documentation does not say that a rule covers Workers AI's own models, or what a refusal says: "Seeing the limits hold", above, is how to find out.
 2. **Logs.** Open **Logs** and look at the entry for the check you ran. It should show the model, the tokens and the time, and no prompt or answer: the app asks the gateway not to keep them. If the prompt is there, turn log collection off under **Settings** > **Logs**, and say so in an issue, because the app's own request was not honoured.
 
 Staging and production share the `default` gateway and so share its spend limit. To give each its own, create two gateways and set `AI_GATEWAY` in each GitHub environment.
 
-Workers AI's own free allowance is 10,000 Neurons a day for the account. The Workers Paid plan bills use beyond it; on the free plan calls fail once it is used up.
+Workers AI's own free allowance is 10,000 Neurons a day for the account, staging and production together, and starts again at midnight UTC. The Workers Paid plan bills use beyond it; on the free plan calls fail once it is used up, and imports fail saying the allowance is used up. The import report says what a card costs, so how many cards a day fit in it is that figure into 10,000.
 
 ### On a computer
 

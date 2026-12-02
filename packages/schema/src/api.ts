@@ -171,6 +171,10 @@ export const ImportRun = z.object({
   error: z.object({ code: z.string(), message: z.string() }).nullable(),
   /** What its model calls took, added up. */
   milliseconds: z.int().min(0),
+  /** What its model calls cost, to the nearest Neuron: those whose cost is known. */
+  neurons: z.int().min(0).default(0),
+  /** Its calls whose cost is not known: no token counts, or a model with no price. */
+  uncosted: z.int().min(0).default(0),
 });
 export type ImportRun = z.infer<typeof ImportRun>;
 
