@@ -8,6 +8,7 @@ import {
   ImportListResponse,
   ImportReport,
   LabelListResponse,
+  LinkCheck,
   OrganizerListResponse,
   RECIPES_PER_PAGE,
   ReadIngredientsResponse,
@@ -202,6 +203,23 @@ export function useImports() {
     queryFn: ({ signal }) => api("/imports", { schema: ImportListResponse, signal }),
     select: (data) => data.items,
     refetchInterval: (query) => (query.state.data?.items.some(isWorking) ? IMPORT_POLL_MS : false),
+  });
+}
+
+/**
+ * What the household already has of a link: a recipe from it, or an import of
+ * it in the list. Asked by the shared page before anything is imported.
+ */
+export function useLinkCheck(url: string | null) {
+  return useQuery({
+    queryKey: ["imports", "link", url],
+    queryFn: ({ signal }) =>
+      api(`/imports/link?${new URLSearchParams({ url: url ?? "" })}`, {
+        schema: LinkCheck,
+        signal,
+      }),
+    enabled: url !== null,
+    retry: false,
   });
 }
 

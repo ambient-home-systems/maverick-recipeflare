@@ -1,6 +1,7 @@
 import {
   CompareRequest,
   type CompareResponse,
+  canonicalUrl,
   draftText,
   Id,
   type ImportDetail,
@@ -8,6 +9,8 @@ import {
   type ImportListResponse,
   type ImportReport,
   ImportRequest,
+  type LinkCheck,
+  LinkCheckQuery,
   looksEnglish,
   SENT_PAGE_LIMITS,
   videoLink,
@@ -32,7 +35,7 @@ import {
   startComparisons,
   typeByHand,
 } from "../db/importJobs";
-import { errorBody, invalid, jsonBody, notFound } from "../http";
+import { errorBody, invalid, jsonBody, notFound, queryParams } from "../http";
 import type { ImportMessage } from "../imports/runner";
 import { followShortLink } from "../imports/video";
 import { removeAssets, removeImportMedia } from "../media";
@@ -156,6 +159,24 @@ export const importRoutes = new Hono<AppEnv>()
     }
     const body: CompareResponse = { started: jobs.length, waiting };
     return c.json(body, 202);
+  })
+  // What the household already has of a link, said before it is imported: by the
+  // shared page, which any app can open with any link. Nothing is imported here.
+  .get("/link", queryParams(LinkCheckQuery), async (c) => {
+    const { url: given } = c.req.valid("query");
+    const video = videoLink(given);
+    // A short link is known by the video it leads to, as an import of it would be.
+    const url = video !== null && video.id === null ? await followShortLink(given, fetch) : given;
+    const kept = canonicalUrl(url);
+    const waiting = (await listOpenImportJobs(c.env.DB)).find(
+      (job) => job.sourceUrl !== null && canonicalUrl(job.sourceUrl) === kept,
+    );
+    const body: LinkCheck = {
+      url,
+      recipe: await recipeFromLink(c.env.DB, kept),
+      waiting: waiting ? { id: waiting.id, status: waiting.status } : null,
+    };
+    return c.json(body);
   })
   .get("/:id", async (c) => {
     const id = idParam(c);

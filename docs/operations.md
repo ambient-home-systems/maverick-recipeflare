@@ -273,6 +273,14 @@ To see it work on staging: import a TikTok, an Instagram Reel and a YouTube Shor
 
 **Instagram cookies.** Instagram answered the checks of T3.1 without a sign-in, so there are none. If it starts to refuse ("requires a log in", "login required"), make an Instagram account for this alone, never the household's own, sign in to it in a browser, export its cookies in the Netscape format, and add the whole file as the secret `INSTAGRAM_COOKIES` of the GitHub environment. Deploy; the fetcher uses them for Instagram links only, from its next start. That account may be flagged by Instagram; the build plan accepted that.
 
+### Sharing a link from Android (T3.7)
+
+On an Android phone, the installed app is in the share sheet: a link shared to Recipeflare opens the shared page, which says what the link is (a TikTok, Instagram, YouTube or Facebook video, or a page on a named site), says when the household already has a recipe from it or an import of it is waiting in the list, and imports it only when **Import** is pressed. It needs the app installed from Chrome (the menu, **Add to home screen** or **Install app**); Firefox and the iPhone do not offer it, and the iPhone has the Shortcut instead (T3.8).
+
+An app installed before this change does not show in the share sheet until Chrome has read the new manifest, which it does when the app is opened, at most once a day. Removing the app and installing it again is quicker. Staging and production installed side by side are two entries with the same name; the one for staging opens on staging's hostname.
+
+To check it on staging: share, each from its own app, a TikTok, an Instagram Reel, a YouTube video and a recipe page from a browser. Each should open the shared page with the right link and the right words for it; **Import** should take you to the list with the import there. Share one of them again after saving it: the page says the household already has it. Then open the shared page from a link on another site (`/add/shared?text=` followed by a link, typed in Chrome) and leave it: nothing should be imported.
+
 ## The database
 
 Each deploy applies any new database migrations before it uploads the code. The first deploy after the schema was added (T0.11) creates every table, the search index and its triggers, and 25 units.

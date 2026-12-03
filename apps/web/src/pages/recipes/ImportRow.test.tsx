@@ -40,6 +40,7 @@ describe("a video import in the list", () => {
   it("says where it came from in a few words", () => {
     expect(importHost(video())).toBe("a TikTok video");
     expect(importHost(video({ platform: "youtube" }))).toBe("a YouTube video");
+    expect(importHost(video({ platform: "instagram" }))).toBe("an Instagram video");
     expect(importHost(video({ platform: undefined }))).toBe("a video");
   });
 

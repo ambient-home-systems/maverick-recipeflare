@@ -5,6 +5,7 @@ import {
   type FetcherWant,
   ImportDetail,
   ImportJob,
+  LinkCheck,
 } from "@recipeflare/schema";
 import { fixtureMember } from "@recipeflare/schema/fixtures";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -127,6 +128,77 @@ describe("POST /api/v1/imports with a video", () => {
       slug: "family-chili-from-the-video",
       title: "Family Chili From The Video",
     });
+  });
+});
+
+describe("GET /api/v1/imports/link", () => {
+  const { queue } = keptQueue();
+  const api = signedIn({ ...env, IMPORT_QUEUE: queue }, fixtureMember.email ?? "");
+  const check = async (url: string) => {
+    const response = await api.get(`/imports/link?url=${encodeURIComponent(url)}`);
+    expect(response.status).toBe(200);
+    return LinkCheck.parse(await response.json());
+  };
+  const VIDEO = "dQw4w9WgXcC";
+
+  it("knows nothing of a link the household has not met", async () => {
+    expect(await check(`https://www.youtube.com/watch?v=${VIDEO}`)).toEqual({
+      url: `https://www.youtube.com/watch?v=${VIDEO}`,
+      recipe: null,
+      waiting: null,
+    });
+  });
+
+  it("says a video is in the list, and then a recipe, however it was linked", async () => {
+    const started = await api.post("/imports", {
+      kind: "url",
+      url: `https://youtu.be/${VIDEO}?si=shared`,
+    });
+    const job = ImportJob.parse(await started.json());
+
+    expect((await check(`https://www.youtube.com/shorts/${VIDEO}`)).waiting).toEqual({
+      id: job.id,
+      status: "queued",
+    });
+
+    // Removed from the list, and saved by hand from another form of its link.
+    expect((await api.delete(`/imports/${job.id}`)).status).toBe(204);
+    const saved = await api.post("/recipes", {
+      title: "Chili From The Shared Video",
+      sourceUrl: `https://m.youtube.com/watch?v=${VIDEO}`,
+    });
+    expect(saved.status).toBe(201);
+    expect(await check(`https://youtube.com/watch?v=${VIDEO}&t=10s`)).toMatchObject({
+      recipe: { slug: "chili-from-the-shared-video", title: "Chili From The Shared Video" },
+      waiting: null,
+    });
+  });
+
+  it("knows a recipe page by its own address", async () => {
+    await api.post("/recipes", {
+      title: "Traybake From A Page",
+      sourceUrl: "https://kitchen.example.com/traybake",
+    });
+    expect((await check("https://kitchen.example.com/traybake")).recipe).toMatchObject({
+      title: "Traybake From A Page",
+    });
+  });
+
+  it("keeps a short link as it is when it cannot be followed, and imports nothing", async () => {
+    const before = (await (await api.get("/imports")).json()) as { items: unknown[] };
+    expect((await check("https://vm.tiktok.com/ZMabc999/")).url).toBe(
+      "https://vm.tiktok.com/ZMabc999/",
+    );
+    const after = (await (await api.get("/imports")).json()) as { items: unknown[] };
+    expect(after.items).toHaveLength(before.items.length);
+    expect(queue.send).not.toHaveBeenCalledWith(expect.anything(), undefined);
+  });
+
+  it("takes only an http or https link", async () => {
+    for (const url of ["file:///etc/passwd", "not a link", ""]) {
+      const response = await api.get(`/imports/link?url=${encodeURIComponent(url)}`);
+      expect(response.status).toBe(400);
+    }
   });
 });
 
