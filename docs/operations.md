@@ -349,14 +349,13 @@ printf 'Authentication-Results: mx.cloudflare.net; dmarc=pass\r\nFrom: you@examp
 
 ## The Phase 3 gate run (T3.12)
 
-The gate of Phase 3 is that TikTok, Instagram Reels and YouTube links each produce a draft that can be reviewed. [Decision 8 of the Phase 3 plan](phase-3-plan.md#9-decisions-for-the-owner) says how it is counted. It is run on production, by the people who will use the app. It also covers the acceptance checks of T3.7, T3.8 and T3.9, which were left for this: a link sent by each way in.
+The gate of Phase 3 is that TikTok, Instagram Reels and YouTube links each produce a draft that can be reviewed. [Decision 8 of the Phase 3 plan](phase-3-plan.md#9-decisions-for-the-owner) says how it is counted. It is run on production, by the people who will use the app.
+
+**Not part of this run:** the three ways in, the Android share sheet, the iPhone Shortcut and email. On 3 Dec 2026 the owner moved their checks (T3.7, T3.8 and T3.9) to when Cloudflare Access is replaced by the app's own sign-in. The sections above on each stay as they are, for then.
 
 ### Before the run
 
 1. **Deploy production** from `main` (see "Deploying"). It needs Docker, which GitHub's runners have. Then, signed in as the owner, open `/mock` on the production hostname and check the video fetcher with one link (see "The video fetcher", "Check it after a deploy"). The first check starts the Container.
-2. **Each Android phone:** install the app from the production hostname, and check that Recipeflare is in the share sheet (see "Android: the share sheet").
-3. **Each iPhone:** make its service token and Shortcut (see "iPhone: the Shortcut"). Adding `ACCESS_SERVICE_TOKENS` to the `production` GitHub environment takes effect at the next deploy, so add it before step 1 or deploy again after.
-4. **Email:** route the address you chose to the production Worker (see "Any device: email").
 
 ### The run
 
@@ -366,7 +365,7 @@ The gate of Phase 3 is that TikTok, Instagram Reels and YouTube links each produ
    - five from YouTube, with at least one Short and one full video.
 
    In each five, at least two must have a recipe that is not in the post text: it is only said, or only written on screen. Facebook is not part of the gate (decision 13). A post with no recipe at all may be among them: it should arrive as a bookmark.
-2. Import them. Send at least one by each way in: the Android share sheet, the iPhone Shortcut, and email. Paste the rest on Add, or send them however you like.
+2. Import them: paste each on Add.
 3. For each, wait for it in the list, open its review, and fix it as you would fix a card. Then save it. A bookmark is saved as a link.
 4. Note each one on the sheet below. Anything you had to work around becomes an issue, as at Phase 2's gate.
 
@@ -382,9 +381,9 @@ The gate of Phase 3 is that TikTok, Instagram Reels and YouTube links each produ
 
 One row for each link. Keep the links themselves out of anything sent to the repository, which is public: the sheet needs only the platform and what happened.
 
-| # | Platform | Where the recipe is: post text, said, on screen, or none | Way in: Add, share sheet, Shortcut, or email | Reached review as: draft, bookmark, or failed and why | Changes in review | Workaround, if any |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | | | | | | |
+| # | Platform | Where the recipe is: post text, said, on screen, or none | Reached review as: draft, bookmark, or failed and why | Changes in review | Workaround, if any |
+| --- | --- | --- | --- | --- | --- |
+| 1 | | | | | |
 
 ### Reading it
 

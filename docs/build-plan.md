@@ -171,6 +171,8 @@ Our install keeps Cloudflare Access in front, as NoteFlare does. The Worker vali
 
 Non-browser clients get their own credentials: an Access service token or a device token for the iOS Shortcut, and an app-issued API token for Home Assistant (next section).
 
+**Carried from Phase 3 (3 Dec 2026):** the owner is evaluating replacing Access on our install with the app's own sign-in. When that is built, it also runs the checks Phase 3 left for it: a link sent by the Android share sheet, by the iPhone Shortcut and by email, on production (Phase 3 plan, T3.7 to T3.9). The Shortcut signs in with an Access service token today, so it needs a way in that does not use Access.
+
 ### Installs for other households
 
 The [Deploy to Cloudflare button](https://developers.cloudflare.com/workers/platform/deploy-buttons/) copies our public repository into the installer's GitHub or GitLab account, provisions resources, and deploys through Workers Builds.
@@ -224,7 +226,7 @@ Six committed phases take the app from mockups to a copy other households can in
 | 2 AI import | 35–60 | Photo import with batch capture of recipe cards; text import, ingredient parser, auto-organize; review screen beside the original photo; model per task through AI Gateway | **Usable:** 20 paper cards imported by photo with minor fixes (95–160 h in total, 2–5 months) |
 | 3 Social-media video import | 25–40 | Fetch agent on the home server, Queue, R2 media, Whisper, keyframe reading; Android share target, iOS Shortcut, email-a-link | TikTok, Reels and YouTube links each produce a reviewable draft |
 | 5 Household extras | 60–100 | Cookbooks, favorites, ratings, comments, made-it timeline; conversions, print, share links, bulk import, importers, backup export | Full household feature set (180–300 h in total, 4–9 months) |
-| 6 Packaging for other households | 30–50 | Deploy to Cloudflare button, setup wizard, passkey login, household invite links; published fetch-agent image, setup guide, test install in a fresh account | A fresh account installs it and imports a recipe (210–350 h in total, 4–10 months) |
+| 6 Packaging for other households | 30–50 | Deploy to Cloudflare button, setup wizard, passkey login, household invite links; published fetch-agent image, setup guide, test install in a fresh account; if our install drops Access by then, the ways-in checks carried from Phase 3 | A fresh account installs it and imports a recipe (210–350 h in total, 4–10 months) |
 | Later: native apps | Not estimated | Capacitor wrapper for iOS and Android with a native share extension | None yet |
 | Decision point: 4 Planning and shopping | 40–60, if built | Meal planner, random-pick rules, iCal feed; shopping lists with live sync; meal-plan webhooks; Home Assistant API subset with contract tests | First the owner decides whether to build it. If built: a week planned and shopped from the app; HA shows plans and lists |
 
