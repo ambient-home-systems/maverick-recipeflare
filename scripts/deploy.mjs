@@ -20,6 +20,9 @@
 //                        CI sets it so a deploy can never drop the fetcher.
 //   ACCESS_TEAM_DOMAIN   Cloudflare Access team domain, stored as a Worker secret.
 //   ACCESS_AUD           Access application audience tag, stored as a Worker secret.
+//   ACCESS_SERVICE_TOKENS  Optional. Each iPhone's Access service token, by client
+//                        ID, and the email address of its member, as a JSON
+//                        object. Stored as a Worker secret; never printed.
 //   AUTH_AUTO_ENROLL     Optional. "false" stops people the sign-in provider lets
 //                        through from becoming members by themselves.
 //   AI_PROFILE           Optional. Which models do the AI jobs, until the owner
@@ -56,6 +59,7 @@ const migrationsDir = join(root, "apps", "worker", "migrations");
 const SECRET_NAMES = [
   "ACCESS_TEAM_DOMAIN",
   "ACCESS_AUD",
+  "ACCESS_SERVICE_TOKENS",
   "AUTH_AUTO_ENROLL",
   "AI_PROFILE",
   "AI_GATEWAY",

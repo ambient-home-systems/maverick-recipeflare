@@ -18,6 +18,11 @@ export type AuthSettings = {
   ACCESS_AUD?: string;
   /** `false` stops people the provider lets through from becoming members by themselves. */
   AUTH_AUTO_ENROLL?: string;
+  /**
+   * Each phone's Access service token, by client ID, and its member's email
+   * address, as a JSON object. A Worker secret. See `auth/serviceToken.ts`.
+   */
+  ACCESS_SERVICE_TOKENS?: string;
 };
 
 export type AppEnv = {
@@ -28,8 +33,12 @@ export type AppEnv = {
   };
 };
 
-/** Who a provider says is asking. Later providers will yield a member ID instead. */
-export type Identity = { email: string };
+/**
+ * Who a provider says is asking. `existingOnly` is for a sign-in that must
+ * belong to someone who is already a member: it never makes one, not even the
+ * household's first.
+ */
+export type Identity = { email: string; existingOnly?: boolean };
 
 /**
  * One way of signing in. It looks at the whole request and answers with an

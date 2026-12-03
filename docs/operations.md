@@ -273,13 +273,45 @@ To see it work on staging: import a TikTok, an Instagram Reel and a YouTube Shor
 
 **Instagram cookies.** Instagram answered the checks of T3.1 without a sign-in, so there are none. If it starts to refuse ("requires a log in", "login required"), make an Instagram account for this alone, never the household's own, sign in to it in a browser, export its cookies in the Netscape format, and add the whole file as the secret `INSTAGRAM_COOKIES` of the GitHub environment. Deploy; the fetcher uses them for Instagram links only, from its next start. That account may be flagged by Instagram; the build plan accepted that.
 
-### Sharing a link from Android (T3.7)
+## Sending a link from a phone
 
-On an Android phone, the installed app is in the share sheet: a link shared to Recipeflare opens the shared page, which says what the link is (a TikTok, Instagram, YouTube or Facebook video, or a page on a named site), says when the household already has a recipe from it or an import of it is waiting in the list, and imports it only when **Import** is pressed. It needs the app installed from Chrome (the menu, **Add to home screen** or **Install app**); Firefox and the iPhone do not offer it, and the iPhone has the Shortcut instead (T3.8).
+As well as pasting a link on Add, a phone can send one from the app it is in: an Android phone through its share sheet, an iPhone through a Shortcut. Either way the link becomes the same import as a pasted one, made by the member whose phone it is.
+
+### Android: the share sheet (T3.7)
+
+On an Android phone, the installed app is in the share sheet: a link shared to Recipeflare opens the shared page, which says what the link is (a TikTok, Instagram, YouTube or Facebook video, or a page on a named site), says when the household already has a recipe from it or an import of it is waiting in the list, and imports it only when **Import** is pressed. It needs the app installed from Chrome (the menu, **Add to home screen** or **Install app**); Firefox and the iPhone do not offer it, and the iPhone has the Shortcut instead (below).
 
 An app installed before this change does not show in the share sheet until Chrome has read the new manifest, which it does when the app is opened, at most once a day. Removing the app and installing it again is quicker. Staging and production installed side by side are two entries with the same name; the one for staging opens on staging's hostname.
 
 To check it on staging: share, each from its own app, a TikTok, an Instagram Reel, a YouTube video and a recipe page from a browser. Each should open the shared page with the right link and the right words for it; **Import** should take you to the list with the import there. Share one of them again after saving it: the page says the household already has it. Then open the shared page from a link on another site (`/add/shared?text=` followed by a link, typed in Chrome) and leave it: nothing should be imported.
+
+### iPhone: the Shortcut (T3.8)
+
+Safari has no share target, so an iPhone sends a link with a Shortcut, "Send to Recipeflare", in its share sheet. The Shortcut cannot sign in as a person does: it carries an Access **service token** made for that one phone, and the Worker knows from the secret `ACCESS_SERVICE_TOKENS` whose phone it is, so the import is that member's. The token can send a link to import and do nothing else; anything else it asks is refused. Its member must already have signed in to the app once: a token never makes a member.
+
+**Once for each iPhone**, in the Cloudflare dashboard:
+
+1. **Zero Trust** > **Access controls** > **Service credentials** > **Service Tokens** > **Create Service Token**. Name it after the phone ("Ada's iPhone"), and set **Service Token Duration** to one year. Copy the **Client ID** and the **Client Secret** now: the secret is shown once. Keep both off the repository, and out of chat and email.
+2. **Access controls** > **Applications**, open the application for the hostname the phone will send to (staging first, to check it), **Policies**, and add a policy whose **Action** is **Service Auth**, including that service token (selector **Service Token**). One Service Auth policy can include every phone's token. Do not add the token to the Allow policy: Access only lets a service token through a Service Auth policy, and otherwise asks it to sign in.
+3. **Notifications** > **Add** > **Expiring Access Service Token**, so that you hear a week before a token runs out. Refreshing a token from its page gives it another year with the same Client ID and secret.
+
+**Then in GitHub**, in the GitHub environment for that hostname, add or update the secret `ACCESS_SERVICE_TOKENS`: a JSON object from each phone's Client ID to the email address its member signs in with, for example `{"<client id>.access": "<member's address>"}`, with one entry for each phone. Deploy. A phone's Client ID left out of it, or a token whose member has been disabled, is refused. If every request then answers "Sign-in is not set up on this server", the secret is not a JSON object of Client IDs and email addresses.
+
+**On the iPhone**, in the Shortcuts app:
+
+1. Press **+** to make a new Shortcut and name it "Send to Recipeflare".
+2. In its details (the **i** or the name at the top), turn on **Show in Share Sheet**, and have it receive **URLs** and **Text**. If there is no input, have it stop.
+3. Add **Get URLs from Input**, from the Shortcut Input.
+4. Add **Get Item from List**, the **First Item**.
+5. Add **Get Contents of URL**. Its URL is `https://` followed by the hostname and `/api/v1/imports`. Under **Show More**: **Method** POST; **Headers** `CF-Access-Client-Id`, with the Client ID, and `CF-Access-Client-Secret`, with the Client Secret; **Request Body** JSON, with two Text fields, `kind` set to `url` and `url` set to the Item from List.
+6. Add **Get Dictionary Value**: the value for `status` in the Contents of URL.
+7. Add **If** the Dictionary Value **has any value**: **Show Notification** "Sent to Recipeflare". **Otherwise**: **Show Notification** "Not sent. Open Recipeflare and paste the link on Add."
+
+The Shortcut carries the token's secret, so never share it or post it: a Shortcut shared from the phone takes its headers with it. A phone that is lost has its token deleted in Zero Trust, which stops it at once.
+
+**To check it** (staging first): share a TikTok, an Instagram Reel and a YouTube video, each from its own app (**Share**, then **More** or the iPhone's own share sheet, then **Send to Recipeflare**). Each should say "Sent to Recipeflare", and each should be on the list as that member's import. Then change one character of the secret in the Shortcut and share again: it should say "Not sent", and nothing should be imported.
+
+**If the headers are not sent.** If every share says "Not sent" while the token, the policy and the secret are right, the Shortcut may not be sending its headers. Build it the other way instead, which needs no token: after step 4, add **URL Encode** on the Item from List, then a **Text** action holding `https://`, the hostname, `/add/shared?url=` and the URL-encoded text, then **Open URLs**. Sharing then opens the shared page in Safari, signed in as Safari is, and you press **Import** there. Say which way worked: the plan records it.
 
 ## The database
 

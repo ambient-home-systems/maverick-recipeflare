@@ -29,17 +29,19 @@ async function findByEmail(db: D1Database, email: string) {
  * owner, with the household row, when nobody is here yet; otherwise as a member
  * when `autoEnroll` is on. The identity provider's own policy is the allowlist.
  *
+ * With `existingOnly`, nobody is added: someone who is not a member is refused.
+ *
  * Usually one read. A first visit adds one batch and a second read.
  */
 export async function memberForEmail(
   db: D1Database,
   rawEmail: string,
-  options: { autoEnroll: boolean },
+  options: { autoEnroll: boolean; existingOnly?: boolean },
 ): Promise<Member> {
   const email = rawEmail.trim().toLowerCase();
   let row = await findByEmail(db, email);
 
-  if (!row) {
+  if (!row && !options.existingOnly) {
     const now = new Date().toISOString();
     // Each statement decides for itself whether anyone is here yet, so two
     // first visits at the same moment still give one household and one owner.
