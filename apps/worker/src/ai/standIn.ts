@@ -235,6 +235,17 @@ export const standInBinding: AiBinding = {
           parts.some((part) => part.part !== "post") ? readVideoByRule(parts) : readByRule(text),
         );
       }
+      case "recipe_method": {
+        // A video's method: the steps it reads by rule from what was said.
+        const words = asked(inputs).split("The video's words:\n\n")[1] ?? "";
+        return answer({
+          steps: readVideoByRule(videoSourceParts(words)).steps.map(({ section, text }) => ({
+            section,
+            text,
+          })),
+          notes: [],
+        });
+      }
       default:
         throw new Error("7003: The stand-in has no answer for this kind of question");
     }

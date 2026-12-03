@@ -3,11 +3,17 @@ import { AiCheckResponse, ErrorBody, ImportDetail, ImportJob } from "@recipeflar
 import { fixtureMember, pastedLemonBars } from "@recipeflare/schema/fixtures";
 import { beforeAll, describe, expect, it } from "vitest";
 import { aiFor } from "../src/ai";
-import { BUILD_PROMPT } from "../src/ai/prompts";
+import { BUILD_PROMPT, METHOD_PROMPT, VIDEO_BUILD_PROMPT } from "../src/ai/prompts";
 import { type AiSettings, createAiRunner } from "../src/ai/runner";
 import { readByRule } from "../src/ai/standIn";
 import { createImportJob, loadImportJob, loadImportJobForRun } from "../src/db/importJobs";
-import { buildDraft, draftFromReading, type Reading } from "../src/imports/build";
+import {
+  buildDraft,
+  COPIED_DOUBT,
+  copiedSpeech,
+  draftFromReading,
+  type Reading,
+} from "../src/imports/build";
 import { IMPORT_HANDLERS } from "../src/imports/handlers";
 import { type ImportTools, PermanentImportError, runImportJob } from "../src/imports/runner";
 import { sourceOf, wordsOf } from "../src/imports/sourceCheck";
@@ -96,6 +102,126 @@ describe("the words of a text", () => {
     // Every word is in the text, but not as this line.
     expect(source.hasRun("4 cloves garlic")).toBe(false);
     expect(source.hasRun("garlic 2 cloves")).toBe(false);
+  });
+});
+
+describe("a video's method, written in a call of its own", () => {
+  // Invented: a cook talking through toast, the way speech comes.
+  const SAID =
+    "Said in the video:\nSo you need two slices of bread and some butter. Get your bread. In the toaster. Wait for it. Wait for it. Out it comes. Butter on. Spread it right out. Done.";
+  const COPIED = [
+    "Get your bread.",
+    "In the toaster.",
+    "Wait for it.",
+    "Out it comes.",
+    "Butter on.",
+    "Spread it right out.",
+  ];
+  const WRITTEN = { by: "written", foods: [["butter"], ["bread"]] } as const;
+  const copiedReading = () =>
+    chatAnswer(
+      reading({
+        title: "",
+        yield: null,
+        prepTime: null,
+        cookTime: null,
+        ingredients: [
+          { section: null, line: "two slices of bread", doubt: null },
+          { section: null, line: "some butter", doubt: null },
+        ],
+        steps: COPIED.map((text) => ({ section: null, text, doubt: null })),
+        notes: [],
+      }),
+    );
+
+  it("asks for the method beside the ingredients, and uses the steps it writes", async () => {
+    const method = chatAnswer({
+      steps: [
+        { section: null, text: "Toast the two slices of bread." },
+        { section: null, text: "Spread the butter over the toast while it is hot." },
+      ],
+      notes: ["Butter spreads best on hot toast."],
+    });
+    const binding = standInBinding([copiedReading()], undefined, method);
+
+    const draft = await buildDraft(SAID, createAiRunner(binding, {}), WRITTEN);
+
+    expect(draft.stepSections[0]?.steps.map((step) => step.text)).toEqual([
+      "Toast the two slices of bread.",
+      "Spread the butter over the toast while it is hot.",
+    ]);
+    expect(draft.notes.map((note) => note.text)).toEqual(["Butter spreads best on hot toast."]);
+    expect(draft.doubts).toEqual([]);
+    // The method is told the ingredient lines the write-up copied, then the video's words.
+    const asked = JSON.stringify(binding.methodCalls[0]?.inputs);
+    expect(asked).toContain("- two slices of bread\\n- some butter");
+    expect(asked).toContain("The video's words:");
+    expect(asked).toContain("In the toaster.");
+    expect(asked).toContain(METHOD_PROMPT.system.slice(0, 40));
+    // The write-up before it was asked as a video's.
+    expect(JSON.stringify(binding.calls[0]?.inputs)).toContain(
+      VIDEO_BUILD_PROMPT.system.slice(0, 40),
+    );
+  });
+
+  it("keeps the write-up's steps when the method call fails, and says if they are what was said", async () => {
+    const binding = standInBinding(
+      [copiedReading()],
+      undefined,
+      new Error("3040: Capacity temporarily exceeded"),
+    );
+
+    const draft = await buildDraft(SAID, createAiRunner(binding, {}), WRITTEN);
+
+    expect(draft.stepSections[0]?.steps.map((step) => step.text)).toEqual(COPIED);
+    expect(draft.doubts).toEqual([{ where: "step:0", why: COPIED_DOUBT }]);
+  });
+
+  it("says so when the method it writes is still what was said", async () => {
+    const method = chatAnswer({
+      steps: COPIED.map((text) => ({ section: null, text })),
+      notes: [],
+    });
+    const binding = standInBinding([copiedReading()], undefined, method);
+
+    const draft = await buildDraft(SAID, createAiRunner(binding, {}), WRITTEN);
+
+    expect(draft.doubts).toContainEqual({ where: "step:0", why: COPIED_DOUBT });
+  });
+
+  it("asks nothing more when the steps are copied, or there is no recipe", async () => {
+    const copied = standInBinding([chatAnswer(reading())]);
+    await buildDraft(TEXT, createAiRunner(copied, {}));
+    expect(copied.methodCalls).toHaveLength(0);
+
+    const none = standInBinding([
+      chatAnswer(reading({ recipe: false, ingredients: [], steps: [] })),
+    ]);
+    await expect(buildDraft(SAID, createAiRunner(none, {}), WRITTEN)).rejects.toThrow();
+    expect(none.methodCalls).toHaveLength(0);
+  });
+});
+
+describe("copiedSpeech", () => {
+  const said = "Said in the video:\nGet your bread. In the toaster. Wait for it. Out it comes.";
+
+  it("is true when three or more steps, and at least half, are what was said", () => {
+    expect(copiedSpeech(["Get your bread.", "In the toaster.", "Wait for it."], said)).toBe(true);
+  });
+
+  it("is false for written steps, for short ones, and for words on screen", () => {
+    expect(copiedSpeech(["Toast the bread.", "Butter it."], said)).toBe(false);
+    expect(
+      copiedSpeech(["Get your bread.", "In the toaster.", "Wait.", "Toast it well."], said),
+    ).toBe(false);
+    const shown =
+      "Words on screen:\nPut the bread in the toaster\nWait for it to pop\nSpread the butter on";
+    expect(
+      copiedSpeech(
+        ["Put the bread in the toaster.", "Wait for it to pop.", "Spread the butter on."],
+        shown,
+      ),
+    ).toBe(false);
   });
 });
 
@@ -202,6 +328,16 @@ describe("steps written from what a video said or showed", () => {
     ]);
   });
 
+  it("says when most of the steps are still what was said, word for word", () => {
+    const draft = written([
+      "Okay so you want two cups of flour and some cold butter",
+      "cut that butter in till it's like peas.",
+      "Then a few spoons of ice water",
+      "and chill it for an hour.",
+    ]);
+
+    expect(draft.doubts).toEqual([{ where: "step:0", why: COPIED_DOUBT }]);
+  });
   it("copies and checks every word when the steps were written down to begin with", () => {
     const draft = draftFromReading(
       reading({ steps: [{ section: null, text: "Bake it at 400 until crisp.", doubt: null }] }),
