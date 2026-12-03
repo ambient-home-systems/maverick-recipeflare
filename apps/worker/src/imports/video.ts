@@ -11,6 +11,7 @@ import {
   RecipeDraft,
   type VideoPlatform,
   videoLink,
+  videoSource,
 } from "@recipeflare/schema";
 import { AiFailure } from "../ai/failure";
 import { FRAMES_PROMPT, LISTEN_VERSION } from "../ai/prompts";
@@ -403,29 +404,6 @@ async function captionsOf(
   return captionsText(
     new TextDecoder().decode(await mediaBytes(tools.env.MEDIA, job.id, file.name)),
   );
-}
-
-/**
- * The words a draft is written up from, each part labelled by where it came
- * from, as the build plan has it: the post text leads for the title and the
- * ingredients, what was said for the steps. A post text alone is given as it is.
- */
-export function videoSource(parts: {
-  post: string | null;
-  captions: string;
-  heard: string;
-  screen: string;
-}): string {
-  const labelled = [
-    ["Post text", parts.post ?? ""],
-    ["Captions on the video", parts.captions],
-    ["Said in the video", parts.heard],
-    ["Words on screen", parts.screen],
-  ].filter(([, text]) => (text ?? "").trim() !== "");
-  if (labelled.length === 1 && labelled[0]?.[0] === "Post text") {
-    return labelled[0][1] ?? "";
-  }
-  return labelled.map(([label, text]) => `${label}:\n${(text ?? "").trim()}`).join("\n\n");
 }
 
 /** Said when only the first hour of a long video was listened to. */

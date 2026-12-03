@@ -41,6 +41,7 @@ import { emptyEditorValue, fromRecipe, type LineReader } from "./editor/editorSt
 import type { SiteOutcome } from "./editor/NamedSites";
 import { RecipeEditorScreen, type Review } from "./editor/RecipeEditorScreen";
 import { prepareReview } from "./editor/reviewState";
+import { videoOriginal, videoWordsAsset, videoWordsFile, writtenFrom } from "./editor/videoWords";
 import { importHost } from "./recipes/ImportRow";
 
 const editRoute = getRouteApi("/recipes/$slug/edit");
@@ -135,21 +136,32 @@ function Editor({
   const save = useSaveRecipe();
   const changeImport = useChangeImport();
   const startImport = useStartImport();
-  // Read once: the review is a copy of what the import found, as the lists stood when it opened.
-  const [prepared] = useState(() =>
-    importing?.result
-      ? prepareReview(
-          importing.result.draft,
-          lists,
-          ingredientParser(lists),
-          importing.assets,
-          importing.result.readBy === "ai",
-        )
-      : null,
-  );
   // Photos added here are shown from the device and sent with the save, so an
   // abandoned recipe leaves nothing on the server.
   const added = useRef(new Map<string, { file: File; url: string }>());
+  // Read once: the review is a copy of what the import found, as the lists stood when it opened.
+  const [prepared] = useState(() => {
+    if (!importing?.result) {
+      return null;
+    }
+    const review = prepareReview(
+      importing.result.draft,
+      lists,
+      ingredientParser(lists),
+      importing.assets,
+      importing.result.readBy === "ai",
+    );
+    // A video's words go with the recipe as a file, which the cook can remove
+    // here like any attachment. A bookmark keeps only its title, link and picture.
+    const words = importing.result.sourceText;
+    if (importing.kind === "video" && importing.result.readBy !== "link" && words) {
+      const file = videoWordsFile(words);
+      const id = newId();
+      added.current.set(id, { file, url: URL.createObjectURL(file) });
+      review.value.assets = [...review.value.assets, videoWordsAsset(id, file)];
+    }
+    return review;
+  });
   const sentPhotos = useRef(new Map<string, Asset>());
   useEffect(() => {
     const photos = added.current;
@@ -357,6 +369,7 @@ function Editor({
     importing && prepared
       ? {
           from: importHost(importing),
+          fromParts: video && !bookmark ? (writtenFrom(sourceText) ?? undefined) : undefined,
           sourceUrl: importing.sourceUrl ?? undefined,
           byAi: importing.result?.readBy === "ai",
           byHand,
@@ -407,30 +420,38 @@ function Editor({
                           : `Side ${index + 1} of the card`,
                   })),
                 }
-              : pagePicture || sourceText
-                ? {
-                    title: "Original",
-                    caption: sourceText
-                      ? pasted
-                        ? "The text as you pasted it."
-                        : video
-                          ? "The post's text, as it was read."
+              : video
+                ? // A video's words, part by part under where each was read, and its picture.
+                  videoOriginal(
+                    sourceText,
+                    pagePicture
+                      ? {
+                          id: pagePicture.id,
+                          url: assetUrl(pagePicture, "full"),
+                          alt: "The video's picture",
+                        }
+                      : null,
+                  )
+                : pagePicture || sourceText
+                  ? {
+                      title: "Original",
+                      caption: sourceText
+                        ? pasted
+                          ? "The text as you pasted it."
                           : "The words of the page, as they were read."
-                      : video
-                        ? "The video's picture. Open the video to see the rest."
                         : "The picture from the page. Open the page to check the rest against it.",
-                    text: sourceText ?? undefined,
-                    photos: pagePicture
-                      ? [
-                          {
-                            id: pagePicture.id,
-                            url: assetUrl(pagePicture, "full"),
-                            alt: video ? "The video's picture" : "The picture from the page",
-                          },
-                        ]
-                      : [],
-                  }
-                : undefined,
+                      text: sourceText ?? undefined,
+                      photos: pagePicture
+                        ? [
+                            {
+                              id: pagePicture.id,
+                              url: assetUrl(pagePicture, "full"),
+                              alt: "The picture from the page",
+                            },
+                          ]
+                        : [],
+                    }
+                  : undefined,
         }
       : undefined;
 

@@ -1,4 +1,10 @@
-import { fixtureCardImports, fixtureImportJobs } from "@recipeflare/schema/fixtures";
+import {
+  fixtureCardImports,
+  fixtureImportJobs,
+  fixtureVideoImports,
+  importVideoHeard,
+  importVideoSite,
+} from "@recipeflare/schema/fixtures";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import {
   EMPTY_LIST_STATE,
@@ -23,6 +29,8 @@ const route = getRouteApi("/mock/list");
 const SCENE_NOTES: Record<ListScene, string> = {
   library: "Nine sample recipes. Search, the dividers, the filters and the sort all work.",
   imports: "Three imports from a link above the recipes: one being read, one ready, one refused.",
+  videos:
+    "Five videos on their way in: one being fetched, one listened to, one whose words on screen are read, one ready written up from what was said, and one kept as a link that names its website.",
   cards:
     "A sitting of four cards on its way in: one being read, one being written up, one ready, and one whose photo could not be read.",
   loading: "What the list shows while recipes are on their way.",
@@ -58,12 +66,29 @@ export function MockList() {
         recipes={loading ? null : firstRun ? [] : queryLibrary(state)}
         libraryCount={loading ? null : firstRun ? 0 : mockLibraryCount}
         imports={
-          scene === "imports" ? fixtureImportJobs : scene === "cards" ? fixtureCardImports : []
+          scene === "imports"
+            ? fixtureImportJobs
+            : scene === "cards"
+              ? fixtureCardImports
+              : scene === "videos"
+                ? fixtureVideoImports
+                : []
         }
         offline={scene === "offline"}
         links={{ newRecipe: "/mock/new", importLink: "/mock/add" }}
         thumbnailFor={placeholderThumbnail}
-        onReviewImport={() => navigate({ to: "/mock/review", search: {} })}
+        onReviewImport={(job) =>
+          navigate({
+            to: "/mock/review",
+            // A video opens the review of the same sample video.
+            search:
+              job.id === importVideoHeard.id
+                ? { scene: "video-heard" }
+                : job.id === importVideoSite.id
+                  ? { scene: "video-site" }
+                  : {},
+          })
+        }
         // Drawn so the failed row can be judged whole. They do nothing here, as the note below says.
         onRetryImport={() => {}}
         onTypeInImport={() => navigate({ to: "/mock/review", search: { scene: "hand" } })}

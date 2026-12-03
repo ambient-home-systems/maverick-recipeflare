@@ -515,3 +515,244 @@ export const importByHand: ImportJob = {
   updatedAt: "2026-11-23T10:08:00.000Z",
   finishedAt: "2026-11-23T10:08:00.000Z",
 };
+
+/*
+ * Video imports (Phase 3). Every post, transcript and word on screen here is
+ * invented, at example addresses; the platforms' own address shapes are kept
+ * so that a video link reads as one.
+ */
+
+const videoBase = { ...base, kind: "video", attempts: 1 } as const;
+
+/** A post whose own text holds the recipe: written up from it, nothing downloaded. */
+export const videoPostText = `Weeknight garlic noodles 🍜 15 minutes start to finish
+
+Ingredients:
+- 200 g egg noodles
+- 3 tbsp butter
+- 6 cloves garlic, minced
+- 2 tbsp soy sauce
+- 1 tbsp brown sugar
+- 2 spring onions, sliced
+
+1. Boil the noodles until just tender, then drain.
+2. Melt the butter and cook the garlic until golden.
+3. Stir in the soy sauce and sugar, toss the noodles through and top with spring onion.
+
+#noodles #weeknightdinner #easyrecipe`;
+
+const garlicNoodlesDraft = RecipeDraft.parse({
+  title: "Weeknight garlic noodles",
+  totalTimeSeconds: 15 * 60,
+  sourceName: "a_home_cook",
+  sourceUrl: "https://www.tiktok.com/@a_home_cook/video/7400000000000000101",
+  ingredientSections: [
+    {
+      items: [
+        { originalText: "200 g egg noodles" },
+        { originalText: "3 tbsp butter" },
+        { originalText: "6 cloves garlic, minced" },
+        { originalText: "2 tbsp soy sauce" },
+        { originalText: "1 tbsp brown sugar" },
+        { originalText: "2 spring onions, sliced" },
+      ],
+    },
+  ],
+  stepSections: [
+    {
+      steps: [
+        { text: "Boil the noodles until just tender, then drain." },
+        { text: "Melt the butter and cook the garlic until golden." },
+        {
+          text: "Stir in the soy sauce and sugar, toss the noodles through and top with spring onion.",
+        },
+      ],
+    },
+  ],
+});
+
+export const importVideoPost: ImportJob = {
+  ...videoBase,
+  id: fixtureId(IMPORT_JOB_GROUP, 40),
+  platform: "tiktok",
+  status: "needs_review",
+  stage: null,
+  sourceUrl: "https://www.tiktok.com/@a_home_cook/video/7400000000000000101",
+  result: {
+    draft: garlicNoodlesDraft,
+    issues: checkDraft(garlicNoodlesDraft),
+    sourceText: videoPostText,
+    readBy: "ai",
+    namedSites: [],
+    note: null,
+  },
+  createdAt: "2026-12-02T18:10:00.000Z",
+  updatedAt: "2026-12-02T18:10:30.000Z",
+  finishedAt: "2026-12-02T18:10:30.000Z",
+};
+
+/**
+ * A video whose recipe is spoken and shown, not written in the post: what was
+ * said, the words on screen, and the post's one line, each under its label as
+ * the Worker writes them (`videoSource()`).
+ */
+export const videoHeardText = `Post text:
+The crispiest roast potatoes 🥔 full method in the video
+
+Said in the video:
+Right, roast potatoes. I'm using three pounds of floury potatoes, peeled and cut into big chunks. Into salted boiling water for ten minutes, then drain them and give them a really good shake in the pan to rough up the edges. Meanwhile, 100 ml of olive oil goes into the roasting tin, in a hot oven at 220 degrees. Carefully tip the potatoes into the hot oil, two teaspoons of salt over the top, and roast for 50 minutes, turning them halfway. Last ten minutes, throw in a few sprigs of rosemary.
+
+Words on screen:
+3 lb floury potatoes
+80 ml olive oil
+220°C · 50 min`;
+
+const roastPotatoesDraft = RecipeDraft.parse({
+  title: "The crispiest roast potatoes",
+  totalTimeSeconds: 70 * 60,
+  sourceName: "Sunday Kitchen",
+  sourceUrl: "https://www.youtube.com/watch?v=ExAmPlE0001",
+  ingredientSections: [
+    {
+      items: [
+        { originalText: "3 lb floury potatoes, peeled and cut into big chunks" },
+        { originalText: "80 ml olive oil" },
+        { originalText: "two teaspoons of salt" },
+        { originalText: "a few sprigs of rosemary" },
+      ],
+    },
+  ],
+  stepSections: [
+    {
+      steps: [
+        { text: "Boil the potatoes in salted water for 10 minutes, then drain." },
+        { text: "Shake them in the pan to rough up the edges." },
+        { text: "Heat the oil in a roasting tin in the oven at 220°C." },
+        {
+          text: "Tip the potatoes into the hot oil, season with the salt and roast for 50 minutes, turning them halfway.",
+        },
+        { text: "Add the rosemary for the last 10 minutes." },
+      ],
+    },
+  ],
+  doubts: [
+    {
+      where: "ingredient:1",
+      why: "The video says “100 ml of olive oil”, where the line says 80: check the amount.",
+    },
+    { where: "ingredient:2", why: "Heard in the video, not written anywhere: check the amount." },
+    { where: "ingredient:3", why: "Heard in the video, not written anywhere: check the amount." },
+  ],
+});
+
+export const importVideoHeard: ImportJob = {
+  ...videoBase,
+  id: fixtureId(IMPORT_JOB_GROUP, 41),
+  platform: "youtube",
+  status: "needs_review",
+  stage: null,
+  sourceUrl: "https://www.youtube.com/watch?v=ExAmPlE0001",
+  result: {
+    draft: roastPotatoesDraft,
+    issues: checkDraft(roastPotatoesDraft),
+    sourceText: videoHeardText,
+    readBy: "ai",
+    namedSites: [],
+    note: null,
+  },
+  createdAt: "2026-12-02T18:20:00.000Z",
+  updatedAt: "2026-12-02T18:22:40.000Z",
+  finishedAt: "2026-12-02T18:22:40.000Z",
+};
+
+/** A bookmark: a video's title and link, with the post's text beside it and why. */
+function videoBookmark(
+  id: number,
+  platform: "tiktok" | "instagram" | "youtube" | "facebook",
+  sourceUrl: string,
+  title: string,
+  postText: string,
+  note: string,
+  namedSites: string[] = [],
+): ImportJob {
+  const draft = RecipeDraft.parse({ title, sourceUrl });
+  return {
+    ...videoBase,
+    id: fixtureId(IMPORT_JOB_GROUP, id),
+    platform,
+    status: "needs_review",
+    stage: null,
+    sourceUrl,
+    result: { draft, issues: [], sourceText: postText, readBy: "link", namedSites, note },
+    createdAt: "2026-12-02T18:30:00.000Z",
+    updatedAt: "2026-12-02T18:30:20.000Z",
+    finishedAt: "2026-12-02T18:30:20.000Z",
+  };
+}
+
+/** A video the platform would not hand over: its post's text holds no recipe. */
+export const importVideoRefused = videoBookmark(
+  42,
+  "instagram",
+  "https://www.instagram.com/reel/ExAmPlE0002/",
+  "Instagram video by a_home_cook",
+  "Sunday lunch sorted 🙌 save this one for later! #sundaylunch #comfortfood",
+  "The site turned the app away for this video. It is kept as a link.",
+);
+
+/** A video with no recipe in it anywhere: a bookmark. */
+export const importVideoBookmark = videoBookmark(
+  43,
+  "tiktok",
+  "https://www.tiktok.com/@a_home_cook/video/7400000000000000102",
+  "Taste test: five supermarket pestos",
+  "Which one wins? 👀 #tastetest #pesto",
+  "Nothing in the post, its sound or its pictures could be read as a recipe. It is kept as a link.",
+);
+
+/** A post that names the cook's own site, where the recipe is: offered in review, first. */
+export const importVideoSite = videoBookmark(
+  44,
+  "facebook",
+  "https://www.facebook.com/watch/?v=1000000000000001",
+  "Easy chicken traybake",
+  "Easy chicken traybake for busy nights. Recipe on cooking.example.com #dinner #traybake",
+  "No recipe could be read from the post's text, which is beside it. It is kept as a link.",
+  ["https://cooking.example.com"],
+);
+
+/** Videos on their way in, one at each stage the list names. Newest first. */
+export const fixtureVideoImports: ImportJob[] = [
+  {
+    ...videoBase,
+    id: fixtureId(IMPORT_JOB_GROUP, 45),
+    platform: "youtube",
+    status: "running",
+    stage: "listen:2",
+    sourceUrl: "https://www.youtube.com/watch?v=ExAmPlE0003",
+    createdAt: "2026-12-02T18:40:00.000Z",
+    updatedAt: "2026-12-02T18:41:30.000Z",
+  },
+  {
+    ...videoBase,
+    id: fixtureId(IMPORT_JOB_GROUP, 46),
+    platform: "instagram",
+    status: "running",
+    stage: "download",
+    sourceUrl: "https://www.instagram.com/reel/ExAmPlE0004/",
+    createdAt: "2026-12-02T18:39:00.000Z",
+    updatedAt: "2026-12-02T18:39:10.000Z",
+  },
+  {
+    ...videoBase,
+    id: fixtureId(IMPORT_JOB_GROUP, 47),
+    platform: "tiktok",
+    status: "running",
+    stage: "frames",
+    sourceUrl: "https://www.tiktok.com/@a_home_cook/video/7400000000000000103",
+    createdAt: "2026-12-02T18:38:00.000Z",
+    updatedAt: "2026-12-02T18:39:50.000Z",
+  },
+  importVideoHeard,
+  importVideoSite,
+];

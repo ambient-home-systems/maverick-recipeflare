@@ -78,11 +78,20 @@ export function importStatus(job: ImportJob): string {
       if (job.kind === "text" || job.stage === "build" || job.stage === "details") {
         return "Writing it up";
       }
-      return job.kind === "photo"
-        ? "Reading the card"
-        : job.kind === "video"
-          ? "Reading the post"
-          : "Reading the page";
+      if (job.kind === "video") {
+        // A video is fetched, listened to a piece at a time, and its pictures read.
+        if (job.stage === "download") {
+          return "Fetching the video";
+        }
+        if (job.stage?.startsWith("listen:")) {
+          return "Listening to the video";
+        }
+        if (job.stage === "frames") {
+          return "Reading the words on screen";
+        }
+        return "Reading the post";
+      }
+      return job.kind === "photo" ? "Reading the card" : "Reading the page";
     case "needs_review":
       // One that failed and was handed over has nothing to review: it is typed in from what was sent.
       return job.result?.readBy === "hand" ? "Ready to type in" : "Ready to review";

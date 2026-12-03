@@ -148,6 +148,28 @@ const screens: { name: string; open: (page: Page) => Promise<void> }[] = [
       await expect(page.getByText(/Nothing was read from/)).toBeVisible();
     },
   },
+  // A video's review and its rows in the list, as the mock draws them (T3.6).
+  {
+    name: "the list, with videos coming in",
+    open: async (page) => {
+      await page.goto("/mock/list?scene=videos");
+      await expect(page.getByRole("list", { name: "Imports" })).toBeVisible();
+    },
+  },
+  {
+    name: "reviewing a video written up from what was said",
+    open: async (page) => {
+      await page.goto("/mock/review?scene=video-heard");
+      await expect(page.getByText(/Written up by AI/)).toBeVisible();
+    },
+  },
+  {
+    name: "reviewing a video kept as a link, that names its website",
+    open: async (page) => {
+      await page.goto("/mock/review?scene=video-site");
+      await expect(page.getByRole("textbox", { name: "Website" })).toBeVisible();
+    },
+  },
   {
     name: "the editor, with a line the rules could not read",
     open: async (page) => {

@@ -18,6 +18,11 @@ import {
   importForeign,
   importNeedsReview,
   importPastedText,
+  importVideoBookmark,
+  importVideoHeard,
+  importVideoPost,
+  importVideoRefused,
+  importVideoSite,
 } from "@recipeflare/schema/fixtures";
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useMemo, useRef, useState } from "react";
@@ -29,12 +34,22 @@ import {
 } from "../pages/editor/editorState";
 import { RecipeEditorScreen, type Review } from "../pages/editor/RecipeEditorScreen";
 import { prepareReview } from "../pages/editor/reviewState";
+import {
+  videoOriginal,
+  videoWordsAsset,
+  videoWordsFile,
+  writtenFrom,
+} from "../pages/editor/videoWords";
+import { importHost } from "../pages/recipes/ImportRow";
 import { EmptyState } from "../ui/Notice";
 import { Page } from "../ui/Page";
 import { assignStocks } from "../ui/stock";
 import { mockRecipe, placeholderPhoto } from "./mockLibrary";
 import cardBack from "./placeholders/card-back.svg";
 import cardFront from "./placeholders/card-front.svg";
+import chickenPicture from "./placeholders/chicken.svg";
+import chiliPicture from "./placeholders/chili.svg";
+import cookiesPicture from "./placeholders/cookies.svg";
 import pagePicture from "./placeholders/pancakes.svg";
 import {
   EDITOR_SCENE_LABELS,
@@ -300,10 +315,145 @@ export function MockNew() {
 }
 
 const reviewRoute = getRouteApi("/mock/review");
+
+/** The sample video of each video scene, with a placeholder for its picture. */
+const VIDEO_SCENES = {
+  "video-post": { job: importVideoPost, picture: chiliPicture },
+  "video-heard": { job: importVideoHeard, picture: cookiesPicture },
+  "video-refused": { job: importVideoRefused, picture: null },
+  "video-bookmark": { job: importVideoBookmark, picture: pagePicture },
+  "video-site": { job: importVideoSite, picture: chickenPicture },
+} as const;
+const isVideoScene = (scene: string): scene is keyof typeof VIDEO_SCENES => scene in VIDEO_SCENES;
 const PAGE_PICTURE_ID = "00000000-0000-7000-8000-0600000000f1";
 
 /** The editor in review mode, on what the sample import found. */
 export function MockReview() {
+  const { scene = "link" } = reviewRoute.useSearch();
+  return isVideoScene(scene) ? <MockVideoReview key={scene} scene={scene} /> : <MockPageReview />;
+}
+
+/**
+ * Review of a sample video, as `EditorPage` builds it for a real one: written
+ * up by a model, or kept as a link, with the words it was written from beside it.
+ */
+function MockVideoReview({ scene }: { scene: keyof typeof VIDEO_SCENES }) {
+  const navigate = useNavigate();
+  const mock = useMockLists();
+  const { job, picture } = VIDEO_SCENES[scene];
+  const result = job.result;
+  const bookmark = result?.readBy === "link";
+  const words = useMemo(() => {
+    const text = result?.sourceText;
+    return !bookmark && text ? { id: newId(), file: videoWordsFile(text) } : null;
+  }, [result, bookmark]);
+  const prepared = useMemo(() => {
+    if (!result) {
+      return null;
+    }
+    const lists = { units: fixtureUnits, foods: fixtureFoods, organizers: fixtureOrganizers };
+    const review = prepareReview(result.draft, lists, ingredientParser(lists), [], !bookmark);
+    if (words) {
+      review.value.assets = [videoWordsAsset(words.id, words.file)];
+    }
+    return review;
+  }, [result, bookmark, words]);
+  if (!prepared || !result) {
+    return null;
+  }
+  const leave = () => navigate({ to: "/mock/list", search: { scene: "videos" } });
+
+  const review: Review = {
+    from: importHost(job),
+    fromParts: bookmark ? undefined : (writtenFrom(result.sourceText) ?? undefined),
+    sourceUrl: job.sourceUrl ?? undefined,
+    openLabel: "Open the video",
+    byAi: !bookmark,
+    bookmark: bookmark ? { note: result.note ?? "" } : undefined,
+    attention: bookmark ? [] : prepared.attention,
+    flaggedRows: bookmark ? [] : prepared.flaggedRows,
+    flaggedParts: bookmark ? [] : prepared.flaggedParts,
+    suggestions: prepared.suggestions,
+    offered: prepared.offered,
+    // Nothing is sent from the mock: importing a named site only says it started.
+    namedSites:
+      result.namedSites.length > 0
+        ? { sites: result.namedSites, onImport: async () => ({ started: true }) }
+        : undefined,
+    original: videoOriginal(
+      result.sourceText,
+      picture ? { id: "video", url: picture, alt: "The video's picture" } : null,
+    ),
+  };
+
+  return (
+    <>
+      <RecipeEditorScreen
+        mode="review"
+        initial={prepared.value}
+        review={review}
+        lists={mock.lists}
+        parse={mock.parse}
+        stockFor={mock.stockFor}
+        photoUrl={(asset) => mock.addedUrl(asset)}
+        onAddPhotos={mock.onAddPhotos}
+        onCreateUnit={mock.onCreateUnit}
+        onReadLine={mock.readLine}
+        onCreateOrganizer={mock.onCreateOrganizer}
+        onSave={leave}
+        onLeave={leave}
+        backLabel="All recipes"
+      />
+      <ReviewControls scene={scene} />
+    </>
+  );
+}
+
+/** Every review scene, to go between them. */
+function ReviewControls({ scene }: { scene: ReviewScene }) {
+  return (
+    <Controls>
+      <ul className="mt-3 flex flex-wrap gap-2">
+        {REVIEW_SCENES.map((option: ReviewScene) => (
+          <li key={option}>
+            <Link
+              to="/mock/review"
+              search={option === "link" ? {} : { scene: option }}
+              aria-current={option === scene ? "true" : undefined}
+              className={sceneClass(option === scene)}
+            >
+              {REVIEW_SCENE_LABELS[option]}
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 text-sm">
+        “From pasted text” is a draft an AI model wrote up, with two things it was unsure of and the
+        pasted text to check it against.
+      </p>
+      <p className="mt-3 text-sm">
+        “In another language” is a draft that is not in English, which review offers to have
+        translated. Here the offer only leads back to the list.
+      </p>
+      <p className="mt-3 text-sm">
+        “From a card” shows where the photographed card will sit in Phase 2: it takes turns with the
+        recipe on a phone and sits beside it on a tablet held sideways. Every picture here is a
+        placeholder drawing.
+      </p>
+      <p className="mt-3 text-sm">
+        The five video scenes are invented posts. “From what was said” is written up from the
+        video's sound and the words on its screen: the lines only heard, and an amount the video
+        says otherwise, are marked check. “Could not be had” and “Kept as a link” are bookmarks.
+        “Names its website” offers the site the post names; here Import only says it started. The
+        words a video was written from are kept with the recipe as a file, listed under attachments,
+        which can be removed before saving.
+      </p>
+    </Controls>
+  );
+}
+
+/** Review of a sample page, pasted text or card. */
+function MockPageReview() {
   const { scene = "link" } = reviewRoute.useSearch();
   const navigate = useNavigate();
   const mock = useMockLists();
@@ -424,35 +574,7 @@ export function MockReview() {
         onLeave={leave}
         backLabel="All recipes"
       />
-      <Controls>
-        <ul className="mt-3 flex flex-wrap gap-2">
-          {REVIEW_SCENES.map((option: ReviewScene) => (
-            <li key={option}>
-              <Link
-                to="/mock/review"
-                search={option === "link" ? {} : { scene: option }}
-                aria-current={option === scene ? "true" : undefined}
-                className={sceneClass(option === scene)}
-              >
-                {REVIEW_SCENE_LABELS[option]}
-              </Link>
-            </li>
-          ))}
-        </ul>
-        <p className="mt-3 text-sm">
-          “From pasted text” is a draft an AI model wrote up, with two things it was unsure of and
-          the pasted text to check it against.
-        </p>
-        <p className="mt-3 text-sm">
-          “In another language” is a draft that is not in English, which review offers to have
-          translated. Here the offer only leads back to the list.
-        </p>
-        <p className="mt-3 text-sm">
-          “From a card” shows where the photographed card will sit in Phase 2: it takes turns with
-          the recipe on a phone and sits beside it on a tablet held sideways. Every picture here is
-          a placeholder drawing.
-        </p>
-      </Controls>
+      <ReviewControls scene={scene} />
     </>
   );
 }
