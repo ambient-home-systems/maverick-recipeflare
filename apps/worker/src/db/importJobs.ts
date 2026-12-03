@@ -57,6 +57,8 @@ export type AiCallRecord = {
   outputTokens: number | null;
   /** How many of the tokens written were reasoning, when the model says. */
   reasoningTokens?: number | null;
+  /** For a call that listened to audio: how many seconds of it. */
+  audioSeconds?: number | null;
   tries: number;
   at: string;
   /** Why the call gave no answer: the failure's reason and the service's words. Absent for one that did. */
@@ -240,6 +242,7 @@ export async function importCalls(db: D1Database, id: string): Promise<ImportCal
     inputTokens: call.inputTokens,
     outputTokens: call.outputTokens,
     reasoningTokens: call.reasoningTokens ?? null,
+    audioSeconds: call.audioSeconds ?? null,
     tries: call.tries,
     failed: call.failed ?? null,
     at: call.at,

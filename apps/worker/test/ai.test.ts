@@ -4,8 +4,10 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { costOf, neuronsOf } from "../src/ai/cost";
 import { AiFailure, classifyFailure } from "../src/ai/failure";
+import { loggedRunner } from "../src/ai/log";
 import { AI_PROFILES, profileNamed, toldNotToReason } from "../src/ai/profiles";
 import { createAiRunner, describeCut, jsonIn } from "../src/ai/runner";
+import { aiLog } from "../src/db/aiCalls";
 import { chatAnswer, signedIn, standInBinding } from "./helpers";
 
 /**
@@ -111,6 +113,11 @@ describe("asking a model", () => {
     // A model added to a profile without its price from the pricing page fails here.
     for (const profile of Object.values(AI_PROFILES)) {
       for (const [task, model] of Object.entries(profile.models)) {
+        // A speech model is priced by the audio minute; every other by the token.
+        if (task === "listen") {
+          expect(model.perMinute, `${profile.name}: ${task}`).toBeGreaterThan(0);
+          continue;
+        }
         expect(model.price?.input, `${profile.name}: ${task}`).toBeGreaterThan(0);
         expect(model.price?.output, `${profile.name}: ${task}`).toBeGreaterThan(0);
       }
@@ -132,6 +139,12 @@ describe("asking a model", () => {
     );
     // A model no profile names, as the connection check may ask, has no price here.
     expect(neuronsOf({ model: "@cf/other/model", inputTokens: 10, outputTokens: 10 })).toBeNull();
+    // A speech model is billed by the audio minute: 90 seconds at 46.63 Neurons a minute.
+    const whisper = "@cf/openai/whisper-large-v3-turbo";
+    expect(
+      neuronsOf({ model: whisper, inputTokens: null, outputTokens: null, audioSeconds: 90 }),
+    ).toBeCloseTo(69.9, 1);
+    expect(neuronsOf({ model: whisper, inputTokens: null, outputTokens: null })).toBeNull();
     expect(
       costOf([
         { model: writer, inputTokens: 1500, outputTokens: 600 },
@@ -542,5 +555,79 @@ describe("saying where a cut-off answer stopped", () => {
       `${text.length} characters; stopped in "readable"; ends in 60 characters of white space`,
     );
     expect(describeCut("", FIELDS)).toBe("0 characters; stopped before any field");
+  });
+});
+
+describe("transcribing", () => {
+  const AUDIO = new TextEncoder().encode("ID3 not really audio");
+  const heard = (text: string, duration = 61.5) => ({
+    text: ` ${text} `,
+    word_count: 3,
+    transcription_info: { language: "en", duration, duration_after_vad: duration - 2 },
+  });
+
+  it("sends the audio to the speech model through the gateway, and says how long it was", async () => {
+    const binding = standInBinding([heard("two eggs please")]);
+    const runner = createAiRunner(binding, {});
+
+    const answer = await runner.transcribe({
+      audio: AUDIO,
+      language: "en",
+      promptVersion: "listen-1",
+    });
+
+    expect(answer).toMatchObject({
+      value: { text: "two eggs please", language: "en" },
+      task: "listen",
+      model: "@cf/openai/whisper-large-v3-turbo",
+      promptVersion: "listen-1",
+      audioSeconds: 61.5,
+      usage: null,
+    });
+    const [call] = binding.calls;
+    expect(call?.model).toBe("@cf/openai/whisper-large-v3-turbo");
+    expect(call?.inputs).toMatchObject({ task: "transcribe", vad_filter: true, language: "en" });
+    expect(typeof call?.inputs.audio).toBe("string");
+    // Nothing of what was heard is kept by the gateway unless the owner asked for it.
+    expect(call?.options).toMatchObject({
+      extraHeaders: { "cf-aig-collect-log-payload": "false" },
+      gateway: { metadata: { task: "listen" } },
+    });
+  });
+
+  it("is written to the AI log with the seconds it heard, which say what it cost", async () => {
+    const binding = standInBinding([heard("two eggs please", 90)]);
+    const runner = loggedRunner(createAiRunner(binding, {}), env.DB, { source: "import" });
+
+    await runner.transcribe({ audio: AUDIO, promptVersion: "listen-1" });
+
+    const log = await aiLog(env.DB, 1);
+    const listened = log.sums.find((sum) => sum.job === "listen");
+    expect(listened).toMatchObject({ model: "@cf/openai/whisper-large-v3-turbo", calls: 1 });
+    // 90 seconds at 46.63 Neurons a minute.
+    expect(listened?.neurons).toBe(70);
+    expect(listened?.uncosted).toBe(0);
+  });
+
+  it("leaves the language to the model when the platform did not say", async () => {
+    const binding = standInBinding([heard("deux oeufs")]);
+
+    await createAiRunner(binding, {}).transcribe({ audio: AUDIO });
+
+    expect(binding.calls[0]?.inputs).not.toHaveProperty("language");
+  });
+
+  it("fails when the answer is not what a speech model says", async () => {
+    const binding = standInBinding([{ nothing: "here" }]);
+
+    const failure = await createAiRunner(binding, {})
+      .transcribe({ audio: AUDIO })
+      .then(
+        () => null,
+        (error: unknown) => error,
+      );
+
+    expect(failure).toBeInstanceOf(AiFailure);
+    expect(failure).toMatchObject({ reason: "bad_answer" });
   });
 });

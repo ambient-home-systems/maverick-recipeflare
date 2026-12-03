@@ -253,7 +253,7 @@ export const aiCalls = sqliteTable(
     at: text("at").notNull(),
     /** Who asked: `import`, `comparison`, `editor` or `check`. */
     source: text("source").notNull(),
-    /** The AI task: `read`, `build`, `details`, `translate`. */
+    /** The AI task: `read`, `build`, `details`, `translate`, `listen`. */
     task: text("task").notNull(),
     /** Which wording of the prompt was used. Null for the connection check. */
     prompt: text("prompt"),
@@ -262,6 +262,8 @@ export const aiCalls = sqliteTable(
     milliseconds: integer("milliseconds").notNull(),
     inputTokens: integer("input_tokens"),
     outputTokens: integer("output_tokens"),
+    /** For a call that listened to audio: how many seconds of it. A speech model is billed by them. */
+    audioSeconds: real("audio_seconds"),
     /** How many times the model was asked before its answer fitted. Nought for a call that gave none. */
     tries: integer("tries").notNull(),
     /** `ok`, `cut_short` for an answer cut off at its limit and kept, or why the call failed. */

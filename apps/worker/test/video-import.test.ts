@@ -9,12 +9,12 @@ import {
 import { fixtureMember } from "@recipeflare/schema/fixtures";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { createAiRunner } from "../src/ai/runner";
-import { createImportJob, loadImportJob } from "../src/db/importJobs";
+import { createImportJob, loadImportJob, loadImportJobForRun } from "../src/db/importJobs";
 import type { FetcherAnswer, FetcherTool } from "../src/fetcher";
 import type { Reading } from "../src/imports/build";
 import { IMPORT_HANDLERS } from "../src/imports/handlers";
 import { type ImportTools, runImportJob } from "../src/imports/runner";
-import { followShortLink } from "../src/imports/video";
+import { CUT_DOUBT, followShortLink } from "../src/imports/video";
 import { chatAnswer, seedLists, signedIn, standInBinding } from "./helpers";
 
 const db = env.DB;
@@ -372,8 +372,8 @@ describe("a video import", () => {
     expect(await mediaOf(created.id)).toEqual(["frame-1.jpg", "subs.en-orig.vtt"]);
     const kept = await env.MEDIA.get(`import-media/${created.id}/subs.en-orig.vtt`);
     expect(await kept?.text()).toBe("WEBVTT\n\nTwo eggs");
-    // Until T3.5 reads them, the import ends as a bookmark that says so.
-    expect((await job(created.id)).result?.note).toMatch(/fetched, but the app cannot read it yet/);
+    // With captions and no audio, the words on screen are read next.
+    expect(await job(created.id)).toMatchObject({ status: "running", stage: "frames" });
   });
 
   it("asks for the captions in the video's own language, and then not for its audio", async () => {
@@ -472,12 +472,16 @@ describe("a video import", () => {
     expect(await mediaOf(created.id)).toEqual([]);
   });
 
-  it("keeps a post whose text holds no recipe as a bookmark, and offers the site it names", async () => {
+  it("keeps a video nothing could be read from as a bookmark, and offers the site its post names", async () => {
     const created = await queued();
-    const { tools, binding } = toolsWith(fetcherSaying(seen(POST_ELSEWHERE)));
+    // The video gives nothing more; the model finds no recipe in the post text alone.
+    const { tools, binding } = toolsWith(fetcherSaying(seen(POST_ELSEWHERE), fetchedFiles({})), [
+      chatAnswer({ ...READING, recipe: false, ingredients: [], steps: [] }),
+    ]);
 
     expect(await runImportJob(created.id, IMPORT_HANDLERS, tools, null)).toEqual({ ack: true });
     await runImportJob(created.id, IMPORT_HANDLERS, tools, "download");
+    await runImportJob(created.id, IMPORT_HANDLERS, tools, "build");
 
     const after = await job(created.id);
     expect(after.status).toBe("needs_review");
@@ -487,15 +491,15 @@ describe("a video import", () => {
       namedSites: ["https://atholmescooking.com"],
       issues: [],
     });
-    expect(after.result?.note).toMatch(/holds no recipe.*kept as a link/s);
+    expect(after.result?.note).toMatch(/No recipe could be read.*kept as a link/s);
     expect(after.result?.draft).toMatchObject({
       title: "Garlic bread for soup night",
       sourceUrl: url,
       imageUrl: "https://cdn.example.com/cover.jpg",
     });
     expect(after.result?.draft.ingredientSections).toEqual([]);
-    // No model was asked: there was nothing to write up.
-    expect(binding.calls).toHaveLength(0);
+    // One model was asked, to write up the post text, and found nothing.
+    expect(binding.calls).toHaveLength(1);
   });
 
   it("keeps a video as a bookmark on an install with no fetcher", async () => {
@@ -573,5 +577,185 @@ describe("a video import", () => {
       .bind(created.id)
       .first<{ review: string | null }>();
     expect(row?.review).toBeNull();
+  });
+});
+
+describe("reading what a video has", () => {
+  const url = `https://www.tiktok.com/@a_cook/video/${TT}`;
+  const queued = () =>
+    createImportJob(
+      db,
+      { kind: "video", sourceUrl: url, input: { url, platform: "tiktok" } },
+      fixtureMember.id,
+    );
+  const job = async (id: string) => ImportJob.parse(await loadImportJob(db, id));
+  const kept = async (id: string) => (await loadImportJobForRun(db, id))?.work;
+
+  // Invented: what a video says, shows and writes.
+  const SAID_ONE =
+    "Garlic bread for soup night. You need 1 loaf crusty bread and 4 tbsp butter, soft.";
+  const SAID_TWO =
+    "Add 2 cloves garlic, crushed. Mix the butter and garlic. Bake at 400 until crisp.";
+  const heard = (text: string, duration = 600) => ({
+    text,
+    transcription_info: { language: "en", duration },
+  });
+  const screenReading = (words: string) =>
+    chatAnswer({ readable: true, sides: [words], unsure: [] });
+  const SAID_READING: Reading = {
+    ...READING,
+    ingredients: [
+      { section: null, line: "1 loaf crusty bread", doubt: null },
+      { section: null, line: "4 tbsp butter, soft", doubt: null },
+      { section: null, line: "2 cloves garlic, crushed", doubt: null },
+    ],
+  };
+
+  /** Runs every stage the job asks for, in order, as the queue would. */
+  async function runAll(id: string, tools: ImportTools) {
+    const stages: (string | null)[] = [];
+    for (let step = 0; step < 16; step++) {
+      const at = await job(id);
+      if (at.status !== "queued" && at.status !== "running") {
+        break;
+      }
+      stages.push(at.stage);
+      await runImportJob(id, IMPORT_HANDLERS, tools, at.stage);
+    }
+    return stages;
+  }
+
+  const toolsFor = (fetcher: FetcherTool, answers: unknown[]) => {
+    const binding = standInBinding(answers);
+    const tools: ImportTools = {
+      fetch: (async () => {
+        throw new Error("no network here");
+      }) as unknown as typeof fetch,
+      env,
+      ai: createAiRunner(binding, {}),
+      fetcher,
+      send: async () => {},
+    };
+    return { binding, tools };
+  };
+
+  it("listens to each piece of audio in turn, reads the screen, and writes it up from all of it", async () => {
+    const created = await queued();
+    const files = { "audio-00.mp3": "ID3 one", "audio-01.mp3": "ID3 two", "frame-1.jpg": "jpeg" };
+    const fetcher = fetcherSaying(seen(POST_ELSEWHERE), fetchedFiles(files), files);
+    const { tools, binding } = toolsFor(fetcher, [
+      heard(SAID_ONE),
+      heard(SAID_TWO, 120),
+      screenReading("Garlic Bread"),
+      chatAnswer(SAID_READING),
+    ]);
+
+    const stages = await runAll(created.id, tools);
+
+    expect(stages).toEqual([null, "download", "listen:1", "listen:2", "frames", "build"]);
+    const after = await job(created.id);
+    expect(after.status).toBe("needs_review");
+    expect(after.result?.readBy).toBe("ai");
+    expect(after.result?.sourceText).toContain("Post text:\nJust another easy dinner");
+    expect(after.result?.sourceText).toContain(`Said in the video:\n${SAID_ONE}\n${SAID_TWO}`);
+    expect(after.result?.sourceText).toContain("Words on screen:\nGarlic Bread");
+    // Every ingredient line came from what was said, not from anything written: each is marked.
+    const heardOnly = after.result?.draft.doubts.filter((doubt) => doubt.why.startsWith("Heard"));
+    expect(heardOnly?.map((doubt) => doubt.where)).toEqual([
+      "ingredient:0",
+      "ingredient:1",
+      "ingredient:2",
+    ]);
+    // The pieces were sent to the speech model one at a time, each to be written down.
+    const whisper = binding.calls.filter((call) => call.model.includes("whisper"));
+    expect(whisper).toHaveLength(2);
+    // Each call is in the import's record, the listening with the seconds it heard.
+    const calls = (await kept(created.id))?.calls ?? [];
+    expect(calls.map((call) => [call.task, call.audioSeconds ?? null])).toEqual([
+      ["listen", 600],
+      ["listen", 120],
+      ["read", null],
+      ["build", null],
+      // Which of the household's own organizers fit, asked beside the write-up.
+      ["details", null],
+    ]);
+  });
+
+  it("reads the captions on the video, and listens to nothing", async () => {
+    const created = await queued();
+    const vtt = `WEBVTT\n\n00:00.000 --> 00:05.000\n${SAID_ONE}\n\n00:05.000 --> 00:09.000\n${SAID_TWO}\n`;
+    const files = { "subs.en-orig.vtt": vtt };
+    const fetcher = fetcherSaying(seen(POST_ELSEWHERE), fetchedFiles(files), files);
+    const { tools, binding } = toolsFor(fetcher, [chatAnswer(SAID_READING)]);
+
+    expect(await runAll(created.id, tools)).toEqual([null, "download", "build"]);
+
+    const after = await job(created.id);
+    expect(after.result?.sourceText).toContain(`Captions on the video:\n${SAID_ONE}\n${SAID_TWO}`);
+    expect(binding.calls.some((call) => call.model.includes("whisper"))).toBe(false);
+  });
+
+  it("goes on from the piece that failed when it is tried again", async () => {
+    const created = await queued();
+    const files = { "audio-00.mp3": "ID3 one", "audio-01.mp3": "ID3 two" };
+    const fetcher = fetcherSaying(seen(POST_ELSEWHERE), fetchedFiles(files), files);
+    const { tools, binding } = toolsFor(fetcher, [
+      heard(SAID_ONE),
+      new Error("3040: Capacity temporarily exceeded, please try again."),
+      heard(SAID_TWO),
+      chatAnswer(SAID_READING),
+    ]);
+
+    await runImportJob(created.id, IMPORT_HANDLERS, tools, null);
+    await runImportJob(created.id, IMPORT_HANDLERS, tools, "download");
+    await runImportJob(created.id, IMPORT_HANDLERS, tools, "listen:1");
+    expect(await runImportJob(created.id, IMPORT_HANDLERS, tools, "listen:2")).toMatchObject({
+      ack: false,
+    });
+    await runImportJob(created.id, IMPORT_HANDLERS, tools, "listen:2");
+    await runImportJob(created.id, IMPORT_HANDLERS, tools, "build");
+
+    expect(await job(created.id)).toMatchObject({ status: "needs_review" });
+    // The first piece was written down once; only the second was asked for again.
+    const pieces = binding.calls
+      .filter((call) => call.model.includes("whisper"))
+      .map((call) => atob(String(call.inputs.audio)));
+    expect(pieces).toEqual(["ID3 one", "ID3 two", "ID3 two"]);
+  });
+
+  it("says when only the first hour of a long video was listened to", async () => {
+    const created = await queued();
+    const files = { "audio-00.mp3": "ID3 one" };
+    const cut = { ...fetchedFiles(files), cut: true } as FetcherDownload;
+    const fetcher = fetcherSaying(seen(POST_ELSEWHERE), cut, files);
+    const { tools } = toolsFor(fetcher, [heard(SAID_ONE), chatAnswer(SAID_READING)]);
+
+    await runAll(created.id, tools);
+
+    const doubts = (await job(created.id)).result?.draft.doubts ?? [];
+    expect(doubts).toContainEqual({ where: "title", why: CUT_DOUBT });
+  });
+
+  it("shows a model that will not take every picture at once one picture at a time", async () => {
+    const created = await queued();
+    const files = { "frame-1.jpg": "one", "frame-2.jpg": "two" };
+    const fetcher = fetcherSaying(seen(POST_ELSEWHERE), fetchedFiles(files), files);
+    const { tools, binding } = toolsFor(fetcher, [
+      new Error("3006: Request is too large"),
+      screenReading("Garlic Bread"),
+      screenReading("Bake at 400"),
+      chatAnswer(SAID_READING),
+    ]);
+
+    await runAll(created.id, tools);
+
+    const read = binding.calls.filter((call) => {
+      const asked = call.inputs as { response_format?: { json_schema?: { name?: string } } };
+      return asked.response_format?.json_schema?.name === "screen_reading";
+    });
+    expect(read).toHaveLength(3);
+    expect((await job(created.id)).result?.sourceText).toContain(
+      "Words on screen:\nGarlic Bread\n\nBake at 400",
+    );
   });
 });

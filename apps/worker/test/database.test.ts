@@ -63,7 +63,7 @@ beforeAll(async () => {
 });
 
 describe("the migrations", () => {
-  it("are the eight on disk, applied in order", async () => {
+  it("are the nine on disk, applied in order", async () => {
     const applied = await db
       .prepare("SELECT name FROM d1_migrations ORDER BY id")
       .all<{ name: string }>();
@@ -76,6 +76,7 @@ describe("the migrations", () => {
       "seed_common_foods/migration.sql",
       "ai_calls/migration.sql",
       "household_ai_profile/migration.sql",
+      "ai_call_audio_seconds/migration.sql",
     ]);
   });
 

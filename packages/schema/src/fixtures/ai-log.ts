@@ -13,6 +13,7 @@ const call = (changes: Partial<AiLogEntry>): AiLogEntry => ({
   milliseconds: 6200,
   inputTokens: 1100,
   outputTokens: 240,
+  audioSeconds: null,
   tries: 1,
   outcome: "ok",
   detail: null,
@@ -130,11 +131,15 @@ export const fixtureAiLog: AiLogResponse = {
 };
 
 const named = (id: string, name: string) => ({ id, name });
+/** The speech model, the same in every set, as the app's own sets have it. */
+const listener = { id: "@cf/example/listener-1", name: "Listener 1" };
+
 const all = (model: { id: string; name: string }) => ({
   read: model,
   build: model,
   details: model,
   translate: model,
+  listen: listener,
 });
 const reader = named(READER, "Card Reader 1");
 const writer = named(WRITER, "Recipe Writer 2");

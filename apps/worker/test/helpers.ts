@@ -109,6 +109,7 @@ export const noAi: AiRunner = {
     throw new Error("this test was not expected to use a model");
   },
   run: () => Promise.reject(new Error("this test was not expected to use a model")),
+  transcribe: () => Promise.reject(new Error("this test was not expected to use a model")),
 };
 
 /** One call a stand-in binding was asked to make. */

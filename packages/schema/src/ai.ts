@@ -5,7 +5,7 @@ import { Id, LIMITS, Timestamp } from "./primitives";
  * The jobs a model does in an import, as docs/phase-2-plan.md §4 names them.
  * Which model does each is a setting; see the Worker's `ai/profiles.ts`.
  */
-export const AiTask = z.enum(["read", "build", "details", "translate"]);
+export const AiTask = z.enum(["read", "build", "details", "translate", "listen"]);
 export type AiTask = z.infer<typeof AiTask>;
 
 /** Why a model call did not give an answer, in words the app can act on. */
@@ -29,7 +29,8 @@ export type AiFailureReason = z.infer<typeof AiFailureReason>;
 
 /** Body of `POST /ai/check`. `model` tries one model by its ID in place of the profile's. */
 export const AiCheckRequest = z.object({
-  task: AiTask.default("build"),
+  // The check asks a question in words; listening takes audio, and is not checked this way.
+  task: AiTask.exclude(["listen"]).default("build"),
   model: z.string().trim().min(1).max(200).optional(),
 });
 export type AiCheckRequest = z.infer<typeof AiCheckRequest>;
@@ -131,6 +132,8 @@ export const AiLogEntry = z.object({
   milliseconds: z.int().min(0),
   inputTokens: z.int().min(0).nullable(),
   outputTokens: z.int().min(0).nullable(),
+  /** For a call that listened to audio: how many seconds of it. A speech model is billed by them. */
+  audioSeconds: z.number().min(0).nullable().default(null),
   /** How many times the model was asked before its answer fitted. Nought for a call that gave none. */
   tries: z.int().min(0),
   /** `ok`, `cut_short` for an answer cut off at its limit and kept, or why the call failed. */

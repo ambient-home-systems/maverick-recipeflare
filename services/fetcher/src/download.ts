@@ -41,6 +41,8 @@ export type Download =
 
 /** The most audio fetched: an hour (decision 9 of the plan). */
 export const AUDIO_SECONDS = 3600;
+/** The audio is handed over in pieces this long, one transcription each. */
+export const PIECE_SECONDS = 600;
 /** Frames are taken from at most the first ten minutes: the video is downloaded for them. */
 export const FRAME_SECONDS = 600;
 /** The most pictures taken from one post. */
@@ -195,7 +197,34 @@ export async function download(
     if (audio.code !== 0 || !(await filesIn(dir)).includes("audio.mp3")) {
       return failure(version, started, audio.stderr, audio.timedOut);
     }
-    await add("audio.mp3", "audio");
+    // In ten-minute pieces, without converting it again: one transcription each.
+    const split = await tools.run(
+      tools.ffmpeg,
+      [
+        "-i",
+        join(dir, "audio.mp3"),
+        "-f",
+        "segment",
+        "-segment_time",
+        String(PIECE_SECONDS),
+        "-c",
+        "copy",
+        "-y",
+        join(dir, "audio-%02d.mp3"),
+      ],
+      AUDIO_MS,
+    );
+    const pieces = (await filesIn(dir)).filter((name) => /^audio-\d{2}\.mp3$/.test(name));
+    if (split.code === 0 && pieces.length > 0) {
+      await rm(join(dir, "audio.mp3"), { force: true });
+      for (const piece of pieces) {
+        await add(piece, "audio");
+      }
+    } else {
+      // Not split: the whole of it is one piece.
+      await rename(join(dir, "audio.mp3"), join(dir, "audio-00.mp3"));
+      await add("audio-00.mp3", "audio");
+    }
   }
 
   // Frames need the picture, so a small copy of the video is fetched, its

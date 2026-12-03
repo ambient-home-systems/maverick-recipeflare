@@ -26,10 +26,36 @@ const PRICES = new Map(
   ),
 );
 
-type Counted = { model: string; inputTokens: number | null; outputTokens: number | null };
+/** Neurons for an audio minute, for each speech model, by ID and by the last part of it. */
+const PER_MINUTE = new Map(
+  Object.values(AI_PROFILES).flatMap((profile) =>
+    Object.values(profile.models).flatMap((model) =>
+      model.perMinute !== undefined
+        ? [[model.id, model.perMinute] as const, [lastPart(model.id), model.perMinute] as const]
+        : [],
+    ),
+  ),
+);
 
-/** What one call cost, or null when that is not known: no token counts, or a model with no price. */
+type Counted = {
+  model: string;
+  inputTokens: number | null;
+  outputTokens: number | null;
+  audioSeconds?: number | null;
+};
+
+/**
+ * What one call cost, or null when that is not known: no token counts, or a
+ * model with no price. A speech model's cost is worked out from the seconds of
+ * audio it was given; it reports no tokens.
+ */
 export function neuronsOf(call: Counted): number | null {
+  const perMinute = PER_MINUTE.get(call.model) ?? PER_MINUTE.get(lastPart(call.model));
+  if (perMinute !== undefined) {
+    return call.audioSeconds === null || call.audioSeconds === undefined
+      ? null
+      : (call.audioSeconds / 60) * perMinute;
+  }
   const price = PRICES.get(call.model) ?? PRICES.get(lastPart(call.model));
   if (!price || call.inputTokens === null || call.outputTokens === null) {
     return null;

@@ -363,6 +363,7 @@ describe("reading a photographed card", () => {
           asked.push([request.schemaName, request.timeoutMs]);
           return tools.ai.run(request);
         },
+        transcribe: (request) => tools.ai.transcribe(request),
       },
     };
 
