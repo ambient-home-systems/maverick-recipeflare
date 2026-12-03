@@ -99,6 +99,121 @@ describe("the words of a text", () => {
   });
 });
 
+describe("steps written from what a video said or showed", () => {
+  // Invented: a cook talking through a pie crust.
+  const SAID =
+    "Said in the video:\nOkay so you want two cups of flour and some cold butter, cut that butter in till it's like peas. Then a few spoons of ice water, and chill it for an hour.";
+  const FOODS = [
+    ["all-purpose flour", "flour", "all purpose flour"],
+    ["butter"],
+    ["egg", "eggs"],
+    ["vanilla extract", "vanilla"],
+    ["salt"],
+  ];
+  const written = (steps: string[], changes: Partial<Reading> = {}) =>
+    draftFromReading(
+      reading({
+        title: "",
+        yield: null,
+        prepTime: null,
+        cookTime: null,
+        ingredients: [{ section: null, line: "two cups of flour", doubt: null }],
+        steps: steps.map((text) => ({ section: null, text, doubt: null })),
+        notes: [],
+        ...changes,
+      }),
+      SAID,
+      { by: "written", foods: FOODS },
+    );
+
+  it("keeps steps in the model's own words with no doubt, figures for numbers said in words included", () => {
+    const draft = written([
+      "Cut the cold butter into the 2 cups of all-purpose flour until it looks like peas.",
+      "Stir in the ice water a spoonful at a time, then chill the dough for an hour.",
+    ]);
+
+    expect(draft.doubts).toEqual([]);
+    expect(draft.stepSections[0]?.steps.map((step) => step.text)).toEqual([
+      "Cut the cold butter into the 2 cups of all-purpose flour until it looks like peas.",
+      "Stir in the ice water a spoonful at a time, then chill the dough for an hour.",
+    ]);
+  });
+
+  it("flags a step that brings in a number or a food the video did not give", () => {
+    const draft = written([
+      "Bake at 375 for 20 minutes.",
+      "Beat in the eggs and the vanilla.",
+      "Add a pinch of salt.",
+      "Chill for an hour.",
+    ]);
+
+    expect(draft.doubts).toEqual([
+      {
+        where: "step:0",
+        why: 'Names what the video did not give: "375", "20". Check it against the video.',
+      },
+      {
+        where: "step:1",
+        why: 'Names what the video did not give: "eggs", "vanilla". Check it against the video.',
+      },
+      {
+        where: "step:2",
+        why: 'Names what the video did not give: "salt". Check it against the video.',
+      },
+    ]);
+  });
+
+  it("checks notes the same way, and still copies ingredient lines word for word", () => {
+    const draft = written(["Chill for an hour."], {
+      ingredients: [{ section: null, line: "2 cups flour", doubt: null }],
+      notes: ["It keeps in the freezer for 3 months."],
+    });
+
+    expect(draft.doubts.map((doubt) => doubt.where)).toEqual(["ingredient:0", "note:0"]);
+  });
+
+  it("writes steps from words on screen, checking what they name against them", () => {
+    // Invented: a silent video's captions burnt into the picture, a few words at a time.
+    const SHOWN =
+      "Words on screen:\nPie crust\n2 cups flour\ncold butter\nrub in\nice water\nchill 1 hr";
+    const draft = draftFromReading(
+      reading({
+        title: "Pie crust",
+        yield: null,
+        prepTime: null,
+        cookTime: null,
+        ingredients: [{ section: null, line: "2 cups flour", doubt: null }],
+        steps: [
+          { section: null, text: "Rub the cold butter into the flour.", doubt: null },
+          { section: null, text: "Add ice water, then chill for 1 hour.", doubt: null },
+          { section: null, text: "Bake at 400.", doubt: null },
+        ],
+        notes: [],
+      }),
+      SHOWN,
+      { by: "written", foods: FOODS },
+    );
+
+    expect(draft.doubts).toEqual([
+      {
+        where: "step:2",
+        why: 'Names what the video did not give: "400". Check it against the video.',
+      },
+    ]);
+  });
+
+  it("copies and checks every word when the steps were written down to begin with", () => {
+    const draft = draftFromReading(
+      reading({ steps: [{ section: null, text: "Bake it at 400 until crisp.", doubt: null }] }),
+      TEXT,
+    );
+
+    expect(draft.doubts.map((doubt) => doubt.why)).toEqual([
+      'Has a word that is not in the text: "it".',
+    ]);
+  });
+});
+
 describe("a draft from what a model read", () => {
   it("keeps a faithful reading as it is, with no doubts", () => {
     const draft = draftFromReading(reading(), TEXT);

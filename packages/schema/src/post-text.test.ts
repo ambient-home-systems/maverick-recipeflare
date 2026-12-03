@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { namedSites, postHasRecipe, postPieces, videoSource, videoSourceParts } from "./post-text";
+import {
+  fromTheVideo,
+  namedSites,
+  postHasRecipe,
+  postPieces,
+  videoSource,
+  videoSourceParts,
+} from "./post-text";
 
 // Invented post texts, shaped as the ones the owner's checks met (T3.1 of the Phase 3 plan).
 const WHOLE_RECIPE = `Twenty Minute Lemon Chicken- Ingredients:
@@ -139,5 +146,25 @@ describe("videoSource and videoSourceParts", () => {
   it("has no parts when there is no text", () => {
     expect(videoSourceParts("  ")).toEqual([]);
     expect(videoSource({})).toBe("");
+  });
+});
+
+describe("fromTheVideo", () => {
+  it("is true when a video's words include what was said in it, its captions or the words on screen", () => {
+    expect(fromTheVideo(videoSource({ post: "Dinner!", heard: "You need two eggs." }))).toBe(true);
+    expect(fromTheVideo(videoSource({ captions: "You need two eggs." }))).toBe(true);
+    expect(fromTheVideo(videoSource({ post: "Dinner!", screen: "2 eggs\nbake 20 min" }))).toBe(
+      true,
+    );
+    expect(fromTheVideo(videoSource({ screen: "2 eggs" }))).toBe(true);
+  });
+
+  it("is false for a post text alone, empty parts, or nothing", () => {
+    expect(fromTheVideo(videoSource({ post: "Ingredients:\n2 eggs" }))).toBe(false);
+    expect(
+      fromTheVideo(videoSource({ post: "Ingredients:\n2 eggs", heard: " ", screen: "" })),
+    ).toBe(false);
+    expect(fromTheVideo(null)).toBe(false);
+    expect(fromTheVideo("")).toBe(false);
   });
 });

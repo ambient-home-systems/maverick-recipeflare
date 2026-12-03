@@ -4,6 +4,7 @@ import {
   type FetchedPost,
   type FetcherReason,
   type FetcherWant,
+  fromTheVideo,
   LIMITS,
   looksEnglish,
   namedSites,
@@ -16,8 +17,9 @@ import {
 import { AiFailure } from "../ai/failure";
 import { FRAMES_PROMPT, LISTEN_VERSION } from "../ai/prompts";
 import type { AiImage } from "../ai/runner";
+import { listFoods } from "../db/lists";
 import { importMediaKey, keepImportMedia } from "../media";
-import { doubtsAbout } from "./build";
+import { doubtsAbout, type StepsFrom } from "./build";
 import { captionsText } from "./captions";
 import { afterBuild, detailsStage } from "./details";
 import { heardDoubts } from "./heard";
@@ -25,6 +27,7 @@ import { draftWithOrganizers } from "./organizers";
 import { CardReading } from "./photo";
 import {
   type ImportHandler,
+  type ImportTools,
   isLastAttempt,
   LinkOnly,
   NextStage,
@@ -406,6 +409,22 @@ async function captionsOf(
   );
 }
 
+/**
+ * How a video's steps are got: written when its words include what was said
+ * or shown in it, copied as written when they are its post text alone (Phase 3
+ * plan, decision 15). Speech copied as it was said made a pile of chatter for
+ * steps, and words on screen come a few at a time.
+ */
+async function stepsFrom(source: string, tools: ImportTools): Promise<StepsFrom> {
+  if (!fromTheVideo(source)) {
+    return { by: "copied" };
+  }
+  const foods = (await listFoods(tools.env.DB)).map((food) =>
+    [food.name, food.pluralName ?? "", ...food.aliases].filter((form) => form.trim() !== ""),
+  );
+  return { by: "written", foods };
+}
+
 /** Said when only the first hour of a long video was listened to. */
 export const CUT_DOUBT = "The video runs past an hour; only its first hour was listened to.";
 
@@ -430,7 +449,7 @@ export const importFromVideo: ImportHandler = async (job, input, tools, work) =>
       return bookmark(link, platform, post, NOTES.nothingSaid);
     }
     try {
-      const draft = await draftWithOrganizers(source, tools);
+      const draft = await draftWithOrganizers(source, tools, await stepsFrom(source, tools));
       const doubts = [
         ...draft.doubts,
         ...heardDoubts(draft, `${post.text ?? ""}\n${screen}`, `${captions}\n${heard}`),

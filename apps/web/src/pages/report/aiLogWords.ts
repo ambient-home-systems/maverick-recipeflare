@@ -14,6 +14,7 @@ import { costWords, tookWords, uncostedWords } from "./reportWords";
 const JOBS: Record<string, string> = {
   read: "Reading a card",
   build: "Writing a recipe up",
+  "build-video": "Writing a recipe up from a video",
   lines: "Reading ingredient lines",
   organize: "Suggesting organizers",
   translate: "Translating",
