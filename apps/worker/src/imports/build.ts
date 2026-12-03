@@ -1,9 +1,9 @@
 import { type DraftDoubt, LIMITS, RecipeDraft, readStatedDuration } from "@recipeflare/schema";
 import { z } from "zod";
-import { BUILD_PROMPT } from "../ai/prompts";
+import { BUILD_PROMPT, SPOKEN_BUILD_PROMPT } from "../ai/prompts";
 import type { AiRunner } from "../ai/runner";
 import { PermanentImportError } from "./runner";
-import { quoted, type Source, sourceOf } from "./sourceCheck";
+import { quoted, type Source, sourceOf, wordsOf } from "./sourceCheck";
 import { readYield } from "./url";
 
 /**
@@ -82,10 +82,87 @@ function stated(value: string | null, source: Source, max: number): string | nul
 export const doubtText = (why: string) => why.trim().slice(0, LIMITS.doubtLength);
 
 /**
+ * How a recipe's steps were got from its text. `copied`: as written, every
+ * word checked against the text. `written`: in a model's own words from what
+ * a video said (Phase 3 plan, decision 15), checked for what they name, not
+ * how they say it. `foods` are the household's foods, each as its name, plural
+ * and other spellings, which a written step must not bring in.
+ */
+export type StepsFrom = { by: "copied" } | { by: "written"; foods: readonly (readonly string[])[] };
+
+/** Numbers a transcript may spell out, as the figures a step may write them in. */
+const NUMBER_WORDS: Record<string, string> = {
+  one: "1",
+  two: "2",
+  three: "3",
+  four: "4",
+  five: "5",
+  six: "6",
+  seven: "7",
+  eight: "8",
+  nine: "9",
+  ten: "10",
+  eleven: "11",
+  twelve: "12",
+  fifteen: "15",
+  twenty: "20",
+  thirty: "30",
+  forty: "40",
+  fifty: "50",
+  sixty: "60",
+  ninety: "90",
+  hundred: "100",
+  dozen: "12",
+  half: "1/2",
+  halves: "1/2",
+  third: "1/3",
+  thirds: "1/3",
+  quarter: "1/4",
+  quarters: "1/4",
+};
+
+/** The numbers in a text, spelt-out ones as figures: "two cups, 350 degrees" has 2 and 350. */
+function numbersOf(text: string): string[] {
+  return wordsOf(text).flatMap((word) => {
+    if (/^\d/.test(word)) {
+      return [word.replace(/,(?=\d{3}\b)/g, "")];
+    }
+    const figure = NUMBER_WORDS[word];
+    return figure === undefined ? [] : [figure];
+  });
+}
+
+/**
+ * What a step written from a video names that the video did not say: a
+ * number (an amount, a time, a temperature, a size) or one of the household's
+ * foods. Rewording is not checked: speech is never in a step's words.
+ */
+export function unsaid(
+  written: string,
+  source: Source,
+  said: string,
+  foods: readonly (readonly string[])[],
+): string[] {
+  const saidNumbers = new Set(numbersOf(said));
+  const numbers = numbersOf(written).filter((number) => !saidNumbers.has(number));
+  const step = sourceOf(written);
+  // A food is said when any of its spellings was: "eggs" in a step, "egg" in the video.
+  const named = foods.flatMap((forms) => {
+    const used = forms.find((form) => step.hasRun(form));
+    return used !== undefined && !forms.some((form) => source.hasRun(form)) ? [used] : [];
+  });
+  return [...new Set([...numbers, ...named])];
+}
+
+/**
  * Makes a draft of what a model read, checked against the text it read from.
  * Throws `too_thin` when there is no recipe in it.
  */
-export function draftFromReading(reading: Reading, text: string): RecipeDraft {
+export function draftFromReading(
+  reading: Reading,
+  text: string,
+  from: StepsFrom = { by: "copied" },
+): RecipeDraft {
   const source = sourceOf(text);
   const ingredients = reading.ingredients.filter((entry) => entry.line.trim() !== "");
   const steps = reading.steps.filter((entry) => entry.text.trim() !== "");
@@ -122,16 +199,30 @@ export function draftFromReading(reading: Reading, text: string): RecipeDraft {
       doubt(where, "Is not written this way in the text. Check the amount and the wording.");
     }
   });
+  /** A step or note written from a video, flagged when it names what the video did not say. */
+  const named = (where: string, written: string) => {
+    if (from.by !== "written") {
+      invented(where, written);
+      return;
+    }
+    const absent = unsaid(written, source, text, from.foods);
+    if (absent.length > 0) {
+      doubt(
+        where,
+        `Names what the video did not say: ${quoted(absent)}. Check it against the video.`,
+      );
+    }
+  };
   steps.forEach((entry, index) => {
     const where = `step:${index}`;
     if (entry.doubt?.trim()) {
       doubt(where, entry.doubt);
     }
-    invented(where, entry.text);
+    named(where, entry.text);
   });
   const notes = reading.notes.map((note) => note.trim()).filter((note) => note !== "");
   notes.forEach((note, index) => {
-    invented(`note:${index}`, note);
+    named(`note:${index}`, note);
   });
 
   const made = readYield(stated(reading.yield, source, 200));
@@ -196,20 +287,28 @@ export function doubtsAbout(
   return doubts;
 }
 
-/** Asks a model to copy the recipe out of `text`, and checks what it wrote. */
-export async function buildDraft(text: string, ai: AiRunner): Promise<RecipeDraft> {
+/**
+ * Asks a model to copy the recipe out of `text`, or, for a video whose recipe
+ * was said, to copy its ingredients and write its steps, and checks what it wrote.
+ */
+export async function buildDraft(
+  text: string,
+  ai: AiRunner,
+  from: StepsFrom = { by: "copied" },
+): Promise<RecipeDraft> {
   if (text.trim() === "") {
     throw tooThin();
   }
+  const prompt = from.by === "written" ? SPOKEN_BUILD_PROMPT : BUILD_PROMPT;
   const answer = await ai.run({
     task: "build",
-    promptVersion: BUILD_PROMPT.version,
-    system: BUILD_PROMPT.system,
+    promptVersion: prompt.version,
+    system: prompt.system,
     prompt: `The text:\n\n${text}`,
     schema: Reading,
     schemaName: "recipe_reading",
     // A long recipe, written out once, with room for the model to think first.
     maxTokens: 12_000,
   });
-  return draftFromReading(answer.value, text);
+  return draftFromReading(answer.value, text, from);
 }

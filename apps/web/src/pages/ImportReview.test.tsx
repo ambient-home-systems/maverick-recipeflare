@@ -1066,6 +1066,10 @@ describe("reviewing a video a model wrote up", () => {
     expect(screen.getByText(/Written up by AI from/).textContent).toContain(
       "a TikTok video: its post text.",
     );
+    // Its steps were copied as written, so nothing is said about their wording.
+    expect(screen.getByText(/Written up by AI from/).textContent).toContain(
+      "Check it against the original: it can misread.",
+    );
     expect(screen.getByText("The post's text, as it was read.")).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Post text" })).toBeNull();
     expect(screen.getByRole("link", { name: /Open the video/ })).toBeTruthy();
@@ -1078,6 +1082,10 @@ describe("reviewing a video a model wrote up", () => {
 
     expect(screen.getByText(/Written up by AI from/).textContent).toContain(
       "a YouTube video: its post text, what was said in it and the words on screen.",
+    );
+    // Its steps were written from what was said, and review says so (decision 15).
+    expect(screen.getByText(/Written up by AI from/).textContent).toContain(
+      "The steps are in its own words, from what was said: check them against the video.",
     );
     const original = screen.getByRole("complementary", { name: "Original" });
     expect(

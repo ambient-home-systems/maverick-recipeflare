@@ -47,6 +47,11 @@ export type Review = {
    * several to say: "its post text and what was said in it", for a video.
    */
   fromParts?: string;
+  /**
+   * True when a model wrote the steps in its own words from what a video said,
+   * rather than copying them (Phase 3 plan, decision 15). The screen says so.
+   */
+  stepsWritten?: boolean;
   sourceUrl?: string;
   /**
    * What needs attention, in plain sentences: "No steps were found". `field`
@@ -764,8 +769,12 @@ export function RecipeEditorScreen({
                 {review.byAi ? "Written up by AI from " : "Read from "}
                 <span className="font-semibold">{review.from}</span>
                 {review.fromParts ? `: ${review.fromParts}` : ""}.
-                {review.byAi ? " Check it against the original: it can misread." : ""} Nothing is
-                saved until you press Save recipe.
+                {review.stepsWritten
+                  ? " The steps are in its own words, from what was said: check them against the video."
+                  : review.byAi
+                    ? " Check it against the original: it can misread."
+                    : ""}{" "}
+                Nothing is saved until you press Save recipe.
               </p>
             )}
             {review.sourceUrl ? (

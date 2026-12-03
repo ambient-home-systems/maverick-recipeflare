@@ -225,3 +225,15 @@ export function videoSourceParts(text: string): { part: VideoPart; label: string
     text: whole.slice(start.body, (starts[index + 1]?.at ?? whole.length + 2) - 2).trim(),
   }));
 }
+
+/**
+ * Whether a video's draft was written from speech: its words include what was
+ * said in it or its captions. Its steps are then written in a model's own
+ * words from what was said, not copied (the owner's decision of 3 Dec 2026,
+ * Phase 3 plan, decision 15); the Worker asks for them that way and review says so.
+ */
+export function fromSpeech(sourceText: string | null): boolean {
+  return videoSourceParts(sourceText ?? "").some(
+    ({ part, text }) => (part === "heard" || part === "captions") && text.trim() !== "",
+  );
+}

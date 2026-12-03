@@ -3,7 +3,7 @@ import { z } from "zod";
 import { AiFailure } from "../ai/failure";
 import { ORGANIZE_PROMPT } from "../ai/prompts";
 import { listOrganizers } from "../db/lists";
-import { buildDraft } from "./build";
+import { buildDraft, type StepsFrom } from "./build";
 import type { ImportTools } from "./runner";
 
 /**
@@ -110,11 +110,15 @@ export async function suggestOrganizers(text: string, tools: ImportTools): Promi
  * it. Two calls, made side by side so that the second costs the cook no wait.
  * The draft is what matters: when it cannot be made, that is the outcome.
  */
-export async function draftWithOrganizers(text: string, tools: ImportTools): Promise<RecipeDraft> {
+export async function draftWithOrganizers(
+  text: string,
+  tools: ImportTools,
+  from?: StepsFrom,
+): Promise<RecipeDraft> {
   const suggesting = suggestOrganizers(text, tools).catch((): Suggested => NONE);
   let draft: RecipeDraft;
   try {
-    draft = await buildDraft(text, tools.ai);
+    draft = await buildDraft(text, tools.ai, from);
   } finally {
     // Waited for either way, so that its call is on the job's record.
     await suggesting;

@@ -2,6 +2,7 @@ import {
   type Asset,
   draftText,
   type Food,
+  fromSpeech,
   type ImportDetail,
   type ImportJob,
   type ImportListResponse,
@@ -370,6 +371,7 @@ function Editor({
       ? {
           from: importHost(importing),
           fromParts: video && !bookmark ? (writtenFrom(sourceText) ?? undefined) : undefined,
+          stepsWritten: video && !bookmark && fromSpeech(sourceText),
           sourceUrl: importing.sourceUrl ?? undefined,
           byAi: importing.result?.readBy === "ai",
           byHand,
