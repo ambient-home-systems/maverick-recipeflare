@@ -770,3 +770,56 @@ describe("reviewing an import", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Review import" })).toBeTruthy();
   });
 });
+
+describe("reviewing a video", () => {
+  it("draws one written up from its post text, with the text beside it", async () => {
+    await renderAt("/mock/review?scene=video-post");
+    expect(screen.getByText(/Written up by AI from/).textContent).toContain(
+      "a TikTok video: its post text.",
+    );
+    const original = screen.getByRole("complementary", { name: "Original" });
+    expect(within(original).getByText(/Weeknight garlic noodles 🍜/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Open the video/ })).toBeTruthy();
+  });
+
+  it("draws one written up from what was said, each part under its heading, the heard lines marked", async () => {
+    await renderAt("/mock/review?scene=video-heard");
+    const original = screen.getByRole("complementary", { name: "Original" });
+    expect(
+      within(original)
+        .getAllByRole("heading", { level: 3 })
+        .map((heading) => heading.textContent),
+    ).toEqual(["Post text", "Said in the video", "Words on screen"]);
+    expect(screen.getAllByText(/Heard in the video, not written anywhere/).length).toBe(2);
+    expect(screen.getAllByText("From the video.txt").length).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ["video-refused", "The site turned the app away for this video."],
+    ["video-bookmark", "Nothing in the post, its sound or its pictures could be read as a recipe."],
+  ])("draws %s as a bookmark that says why, with nothing to check", async (scene, why) => {
+    await renderAt(`/mock/review?scene=${scene}`);
+    expect(screen.getByText(/No recipe could be read from/).textContent).toContain(why);
+    expect(screen.queryByText(/things? to check/)).toBeNull();
+    expect(screen.queryByText("From the video.txt")).toBeNull();
+  });
+
+  it("offers the website a post names, first", async () => {
+    await renderAt("/mock/review?scene=video-site");
+    const box = screen.getByLabelText("Website") as HTMLInputElement;
+    expect(box.value).toBe("https://cooking.example.com");
+    fireEvent.click(screen.getByRole("button", { name: "Import this page" }));
+    expect(await screen.findByText(/Importing it\. It is in the list/)).toBeTruthy();
+  });
+
+  it("is reached from Review on a video's row", async () => {
+    const { router } = await renderAt("/mock/list?scene=videos");
+    expect(screen.getByText("Listening to the video…")).toBeTruthy();
+    expect(screen.getByText("Fetching the video…")).toBeTruthy();
+    expect(screen.getByText("Reading the words on screen…")).toBeTruthy();
+    fireEvent.click(screen.getAllByRole("button", { name: "Review" })[0] as HTMLElement);
+    await waitFor(() =>
+      expect(router.state.location.search).toMatchObject({ scene: "video-heard" }),
+    );
+  });
+});

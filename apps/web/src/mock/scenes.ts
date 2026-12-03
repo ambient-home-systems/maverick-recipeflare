@@ -9,6 +9,7 @@ export const LIST_SCENES = [
   "library",
   "imports",
   "cards",
+  "videos",
   "loading",
   "first-run",
   "offline",
@@ -19,6 +20,7 @@ export const SCENE_LABELS: Record<ListScene, string> = {
   library: "Library",
   imports: "Imports",
   cards: "Cards coming in",
+  videos: "Videos coming in",
   loading: "Loading",
   "first-run": "First run",
   offline: "Offline",
@@ -80,7 +82,19 @@ export function validateMockEditorSearch(raw: Record<string, unknown>): {
   return scene === "editing" ? {} : { scene };
 }
 
-export const REVIEW_SCENES = ["link", "duplicate", "pasted", "foreign", "card", "hand"] as const;
+export const REVIEW_SCENES = [
+  "link",
+  "duplicate",
+  "pasted",
+  "foreign",
+  "card",
+  "hand",
+  "video-post",
+  "video-heard",
+  "video-refused",
+  "video-bookmark",
+  "video-site",
+] as const;
 export type ReviewScene = (typeof REVIEW_SCENES)[number];
 export const REVIEW_SCENE_LABELS: Record<ReviewScene, string> = {
   link: "From a link",
@@ -89,6 +103,11 @@ export const REVIEW_SCENE_LABELS: Record<ReviewScene, string> = {
   foreign: "In another language",
   card: "From a card (Phase 2)",
   hand: "A card typed in by hand",
+  "video-post": "Video: from its post text",
+  "video-heard": "Video: from what was said",
+  "video-refused": "Video: could not be had",
+  "video-bookmark": "Video: kept as a link",
+  "video-site": "Video: names its website",
 };
 
 export function validateMockReviewSearch(raw: Record<string, unknown>): {

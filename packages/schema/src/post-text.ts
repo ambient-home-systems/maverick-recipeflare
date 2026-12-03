@@ -157,3 +157,71 @@ function isPlatform(host: string): boolean {
     "fb.watch",
   ].some((platform) => name === platform || name.endsWith(`.${platform}`));
 }
+
+/**
+ * The parts a video's words are gathered from, in the order they are given to
+ * the write-up, and the label each part goes under (docs/phase-3-plan.md §4.2).
+ * The Worker writes the labels; review reads them back to show each part under
+ * its own heading.
+ */
+export const VIDEO_PARTS = [
+  { part: "post", label: "Post text" },
+  { part: "captions", label: "Captions on the video" },
+  { part: "heard", label: "Said in the video" },
+  { part: "screen", label: "Words on screen" },
+] as const;
+export type VideoPart = (typeof VIDEO_PARTS)[number]["part"];
+
+/**
+ * The words a video's draft was written from, labelled by part: a post text
+ * alone is given as it is, with no label; two parts or more each go under
+ * their label, separated by a blank line.
+ */
+export function videoSource(parts: Partial<Record<VideoPart, string | null>>): string {
+  const labelled = VIDEO_PARTS.map(({ part, label }) => ({
+    part,
+    label,
+    text: (parts[part] ?? "").trim(),
+  })).filter(({ text }) => text !== "");
+  if (labelled.length === 1 && labelled[0]?.part === "post") {
+    return labelled[0].text;
+  }
+  return labelled.map(({ label, text }) => `${label}:\n${text}`).join("\n\n");
+}
+
+/**
+ * The parts of a video's source text, as `videoSource()` wrote them. Text that
+ * does not start with a label is the post's text alone. A label is only read
+ * at the start of the text or after a blank line, and only in the order the
+ * parts are written, so a post that says "Words on screen:" in its own text is
+ * not cut in two.
+ */
+export function videoSourceParts(text: string): { part: VideoPart; label: string; text: string }[] {
+  const whole = text.trim();
+  if (whole === "") {
+    return [];
+  }
+  const starts: { part: VideoPart; label: string; at: number; body: number }[] = [];
+  let from = 0;
+  for (const { part, label } of VIDEO_PARTS) {
+    const heading = `${label}:\n`;
+    const at =
+      from === 0 && whole.startsWith(heading)
+        ? 0
+        : whole.indexOf(`\n\n${heading}`, Math.max(from, 1));
+    if (at < 0 || (starts.length === 0 && at !== 0)) {
+      continue;
+    }
+    const begins = at === 0 ? 0 : at + 2;
+    starts.push({ part, label, at: begins, body: begins + heading.length });
+    from = begins + heading.length;
+  }
+  if (starts.length === 0) {
+    return [{ part: "post", label: "Post text", text: whole }];
+  }
+  return starts.map((start, index) => ({
+    part: start.part,
+    label: start.label,
+    text: whole.slice(start.body, (starts[index + 1]?.at ?? whole.length + 2) - 2).trim(),
+  }));
+}

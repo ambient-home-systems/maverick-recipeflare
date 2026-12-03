@@ -18,7 +18,11 @@ import {
   importNeedsReview,
   importPastedText,
   importRunning,
+  importVideoBookmark,
+  importVideoHeard,
+  importVideoPost,
   pastedLemonBars,
+  videoHeardText,
 } from "@recipeflare/schema/fixtures";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -57,6 +61,7 @@ function fakeApi(
   const jobs = new Map((options.jobs ?? [importNeedsReview]).map((job) => [job.id, job]));
   const recipes = new Map<string, Recipe>();
   const calls: Call[] = [];
+  const files: { asset: Asset; text: string }[] = [];
   const refusal = (status: number, code: string) =>
     Response.json({ error: { code, message: code } }, { status });
   const list = (items: unknown[]) => Response.json({ items });
@@ -165,6 +170,24 @@ function fakeApi(
       }
       return Response.json(recipe, { status: 201 });
     }
+    if (method === "POST" && path === "/assets") {
+      // A file sent to be kept: it belongs to nothing until a save attaches it.
+      const file = init?.body as File;
+      const asset: Asset = {
+        id: newId(),
+        role: url.searchParams.get("role") === "attachment" ? "attachment" : "photo",
+        position: 0,
+        contentType: file.type,
+        sizeBytes: file.size,
+        width: null,
+        height: null,
+        hasVariants: false,
+        originalFilename: url.searchParams.get("filename"),
+        createdAt: "2026-12-02T18:00:00.000Z",
+      };
+      files.push({ asset, text: await file.text() });
+      return Response.json(asset, { status: 201 });
+    }
     if (method === "POST" && path === "/foods") {
       return Response.json(
         { ...fixtureFoods[0], id: newId(), name: body.name, recipeCount: 0 },
@@ -177,7 +200,7 @@ function fakeApi(
 
   const sent = (method: string, path?: string) =>
     calls.filter((call) => call.method === method && (path === undefined || call.path === path));
-  return { calls, sent, jobs, recipes };
+  return { calls, sent, jobs, recipes, files };
 }
 
 const REVIEW = `/imports/${importNeedsReview.id}/review`;
@@ -1029,5 +1052,78 @@ describe("reviewing a video kept as a bookmark", () => {
       title: "Easy dinner",
       importJobId: bookmarked.id,
     });
+  });
+});
+
+describe("reviewing a video a model wrote up", () => {
+  const review = (job: ImportJob) => `/imports/${job.id}/review`;
+
+  it("says it was written from the post's text, and shows that text", async () => {
+    fakeApi({ jobs: [importVideoPost] });
+    await renderAt(review(importVideoPost));
+    await reviewOpen();
+
+    expect(screen.getByText(/Written up by AI from/).textContent).toContain(
+      "a TikTok video: its post text.",
+    );
+    expect(screen.getByText("The post's text, as it was read.")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Post text" })).toBeNull();
+    expect(screen.getByRole("link", { name: /Open the video/ })).toBeTruthy();
+  });
+
+  it("shows what was said and shown, each part under its heading, and marks what was only heard", async () => {
+    fakeApi({ jobs: [importVideoHeard] });
+    await renderAt(review(importVideoHeard));
+    await reviewOpen();
+
+    expect(screen.getByText(/Written up by AI from/).textContent).toContain(
+      "a YouTube video: its post text, what was said in it and the words on screen.",
+    );
+    const original = screen.getByRole("complementary", { name: "Original" });
+    expect(
+      within(original)
+        .getAllByRole("heading", { level: 3 })
+        .map((heading) => heading.textContent),
+    ).toEqual(["Post text", "Said in the video", "Words on screen"]);
+    expect(within(original).getByText(/three pounds of floury potatoes/)).toBeTruthy();
+    // Each line only heard, and the amount the video says otherwise, is in the list to check.
+    const toCheck = screen.getByRole("heading", { name: /things to check/ }).nextElementSibling;
+    const items = within(toCheck as HTMLElement)
+      .getAllByRole("listitem")
+      .map((item) => item.textContent ?? "");
+    expect(items.filter((text) => text.includes("Heard in the video"))).toHaveLength(2);
+    expect(items.some((text) => text.includes("The video says “100 ml of olive oil”"))).toBe(true);
+  });
+
+  it("keeps the words it was written from with the recipe, as a file", async () => {
+    const { sent, files } = fakeApi({ jobs: [importVideoHeard] });
+    await renderAt(review(importVideoHeard));
+    await reviewOpen();
+
+    expect(screen.getAllByText("From the video.txt").length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: "Save recipe" }));
+    // Foods the household does not have are confirmed once, as for a typed recipe.
+    const foods = await screen.findByRole("dialog", { name: /Add \d+ foods?\?/ });
+    fireEvent.click(within(foods).getByRole("button", { name: /^Add/ }));
+
+    await waitFor(() => expect(sent("POST", "/recipes")).toHaveLength(1));
+    expect(files).toHaveLength(1);
+    expect(files[0]?.text).toBe(`${videoHeardText}\n`);
+    expect(files[0]?.asset.originalFilename).toBe("From the video.txt");
+    expect(sent("POST", "/recipes")[0]?.body?.assets).toEqual([
+      { id: files[0]?.asset.id, role: "attachment" },
+    ]);
+  });
+
+  it("keeps no file for a bookmark", async () => {
+    const { sent, files } = fakeApi({ jobs: [importVideoBookmark] });
+    await renderAt(review(importVideoBookmark));
+    await reviewOpen();
+
+    expect(screen.queryByText("From the video.txt")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Save recipe" }));
+
+    await waitFor(() => expect(sent("POST", "/recipes")).toHaveLength(1));
+    expect(files).toHaveLength(0);
   });
 });

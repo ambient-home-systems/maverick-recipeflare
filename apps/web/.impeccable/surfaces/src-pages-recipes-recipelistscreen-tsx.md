@@ -34,6 +34,10 @@ DECISIONS:
 
 FINISH: reviewed by the finish reviewer on 22 Nov 2026, verdict "ship after fixes", seven fixes, all made: the one-line meta, a warning icon on every problem, the failed import's wording and layout, shorter sort labels with a sort icon, placeholder drawings on neutral grounds, a spoken count in the filter sheet, and one name and a plus for "Type a recipe". The sheet's rise was added from the review's ceiling note. DESIGN.md is updated for the components this screen adds (search field, chips, sheet, import row).
 
+## Videos coming in (T3.6)
+
+Drawn at `/mock/list?scene=videos`. A video's row is an import row like the rest, with the clapperboard tile. Until it has a title it is called by its platform ("YouTube video"). While it runs it says which stage it is at, in the words the Phase 3 plan gives: "Reading the post", "Fetching the video", "Listening to the video", "Reading the words on screen", "Writing it up". A video's audio is heard a piece at a time, but the row does not count pieces: the list says only what is happening, not how far along it is.
+
 ## Unresolved
 
 - Whether the search field should stay in view while the list scrolls.

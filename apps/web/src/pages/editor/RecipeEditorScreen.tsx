@@ -42,6 +42,11 @@ import { StepList } from "./StepList";
 export type Review = {
   /** Where it came from, in a few words: "recipes.example.com". */
   from: string;
+  /**
+   * Which parts of the source the draft was written from, when there are
+   * several to say: "its post text and what was said in it", for a video.
+   */
+  fromParts?: string;
   sourceUrl?: string;
   /**
    * What needs attention, in plain sentences: "No steps were found". `field`
@@ -93,8 +98,16 @@ export type Review = {
   /**
    * What the draft was read from, to check it against. For a link this is the
    * page's picture; for pasted text, the text; for a photographed card, its photos.
+   * A video's words come in `parts`, each under the heading of where it was
+   * read: the post text, the captions, what was said, the words on screen.
    */
-  original?: { title: string; photos: ViewerPhoto[]; caption: string; text?: string };
+  original?: {
+    title: string;
+    photos: ViewerPhoto[];
+    caption: string;
+    text?: string;
+    parts?: { label: string; text: string }[];
+  };
 };
 
 type RecipeEditorScreenProps = {
@@ -149,6 +162,10 @@ type RecipeEditorScreenProps = {
   asking?: boolean;
   review?: Review;
 };
+
+/** A box of words as they were read, to check the recipe against. */
+const ORIGINAL_TEXT =
+  "rounded-sm border border-rule bg-surface-sunk px-3 py-2 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]";
 
 const TITLES = { new: "New recipe", edit: "Edit recipe", review: "Review import" };
 
@@ -745,7 +762,8 @@ export function RecipeEditorScreen({
             ) : (
               <p className="[overflow-wrap:anywhere]">
                 {review.byAi ? "Written up by AI from " : "Read from "}
-                <span className="font-semibold">{review.from}</span>.
+                <span className="font-semibold">{review.from}</span>
+                {review.fromParts ? `: ${review.fromParts}` : ""}.
                 {review.byAi ? " Check it against the original: it can misread." : ""} Nothing is
                 saved until you press Save recipe.
               </p>
@@ -868,17 +886,27 @@ export function RecipeEditorScreen({
                 aria-label={original.title}
                 className={`${pane === "original" ? "block" : "hidden"} px-4 py-4 @[44rem]:block @[44rem]:border-r @[44rem]:border-rule`}
               >
-                <div className="@[44rem]:sticky @[44rem]:top-4">
+                {/* Beside the recipe it stays in view, and a long original scrolls inside it. */}
+                <div
+                  // biome-ignore lint/a11y/noNoninteractiveTabindex: a box that scrolls must be reachable by keyboard
+                  tabIndex={0}
+                  className="@[44rem]:sticky @[44rem]:top-4 @[44rem]:max-h-[calc(100dvh-var(--rf-nav-height)-6rem)] @[44rem]:overflow-y-auto"
+                >
                   <h2 className="font-bold">{original.title}</h2>
                   <p className="text-sm">{original.caption}</p>
                   {original.text ? (
-                    <p
-                      data-original-text
-                      className="mt-3 rounded-sm border border-rule bg-surface-sunk px-3 py-2 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]"
-                    >
+                    <p data-original-text className={`${ORIGINAL_TEXT} mt-3`}>
                       {original.text}
                     </p>
                   ) : null}
+                  {original.parts?.map((part) => (
+                    <section key={part.label} className="mt-3">
+                      <h3 className="text-sm font-bold">{part.label}</h3>
+                      <p data-original-text className={`${ORIGINAL_TEXT} mt-1`}>
+                        {part.text}
+                      </p>
+                    </section>
+                  ))}
                   <ul className="mt-3 grid gap-3">
                     {original.photos.map((photo, index) => (
                       <li key={photo.id}>

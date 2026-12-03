@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { namedSites, postHasRecipe, postPieces } from "./post-text";
+import { namedSites, postHasRecipe, postPieces, videoSource, videoSourceParts } from "./post-text";
 
 // Invented post texts, shaped as the ones the owner's checks met (T3.1 of the Phase 3 plan).
 const WHOLE_RECIPE = `Twenty Minute Lemon Chicken- Ingredients:
@@ -95,5 +95,49 @@ describe("namedSites", () => {
     expect(
       namedSites("a.example.com A.example.com b.example.com c.example.com d.example.com"),
     ).toEqual(["https://a.example.com", "https://b.example.com", "https://c.example.com"]);
+  });
+});
+
+describe("videoSource and videoSourceParts", () => {
+  it("gives a post text alone as it is, and reads it back as the post's", () => {
+    const text = videoSource({ post: "2 eggs\n1 cup milk", captions: "", heard: null });
+    expect(text).toBe("2 eggs\n1 cup milk");
+    expect(videoSourceParts(text)).toEqual([
+      { part: "post", label: "Post text", text: "2 eggs\n1 cup milk" },
+    ]);
+  });
+
+  it("labels each part, and reads the parts back in order", () => {
+    const text = videoSource({
+      post: "Weeknight noodles",
+      heard: "Two hundred grams of noodles.\n\nThen the sauce.",
+      screen: "2 tbsp soy sauce",
+    });
+    expect(text).toBe(
+      "Post text:\nWeeknight noodles\n\nSaid in the video:\nTwo hundred grams of noodles.\n\nThen the sauce.\n\nWords on screen:\n2 tbsp soy sauce",
+    );
+    expect(videoSourceParts(text)).toEqual([
+      { part: "post", label: "Post text", text: "Weeknight noodles" },
+      {
+        part: "heard",
+        label: "Said in the video",
+        text: "Two hundred grams of noodles.\n\nThen the sauce.",
+      },
+      { part: "screen", label: "Words on screen", text: "2 tbsp soy sauce" },
+    ]);
+  });
+
+  it("does not cut a post in two at a label in its own words", () => {
+    const post = "Recipe below!\n\nWords on screen:\nsee the video";
+    expect(videoSourceParts(post)).toEqual([{ part: "post", label: "Post text", text: post }]);
+    // Nor a later part at an earlier label.
+    const text = videoSource({ heard: "first\n\nPost text:\nnot a label here", screen: "1 egg" });
+    expect(videoSourceParts(text).map((part) => part.part)).toEqual(["heard", "screen"]);
+    expect(videoSourceParts(text)[0]?.text).toBe("first\n\nPost text:\nnot a label here");
+  });
+
+  it("has no parts when there is no text", () => {
+    expect(videoSourceParts("  ")).toEqual([]);
+    expect(videoSource({})).toBe("");
   });
 });

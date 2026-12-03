@@ -50,6 +50,22 @@ DECISIONS:
 
 FINISH (step details): reviewed by the finish reviewer on 24 Nov 2026, verdict "fix", five fixes, all made: a closed step names three ingredients and counts the rest, and a line with no food is called by its words up to the first comma, so the note stays shorter than the step; the legend became a sentence ("Cook mode shows these with the step.") where it had read as a third label over two labelled fields; the Time box is short inside a field of the row's width, so its problem does not wrap in a column, and the problem is said when the box is left, not while it is typed; the picker's title is "Used in this step", which fits one line on a phone. The fixes were looked at in a browser afterwards; the reviewer has not seen them.
 
+## Reviewing a video (T3.6)
+
+Scope: review of a video import, written up by a model or kept as a link, and the website a post names. Drawn at `/mock/review` in five scenes: `video-post`, `video-heard`, `video-refused`, `video-bookmark` and `video-site`, from invented fixtures. Phase 3 plan, §8 "Review".
+
+Job: the cook checks a draft against what the video gave. A video's words come from up to four places, and a transcript mishears. So the cook needs to see where each word came from and which lines were only heard.
+
+DECISIONS:
+- It is the same review. Nothing new is drawn for a video beyond the original's parts. The line at the top, "Open the video", the list of things to check, the "check" marks, the original beside the draft and the named site's box all work as they do for a page or a card.
+- The line at the top says which parts the draft was written from, after the video it came from: "Written up by AI from a YouTube video: its post text, what was said in it and the words on screen." It names only the parts the video actually gave.
+- In the original, the words are shown part by part. Each part sits under a small heading ("Post text", "Captions on the video", "Said in the video", "Words on screen"), in the order the model was given them, with the boxed text of a pasted original. A post text alone has no heading: it is the same as pasted text. The video's picture comes after the words, because the words are what the cook checks against.
+- The original pane stays in view beside the recipe on a wide card. A long transcript scrolls inside it rather than running off below the action bar.
+- A line only heard, and a line whose amount the video says otherwise, are things to check like any doubt. Each is marked "check" on its row and listed with the reason. Nothing changes the line.
+- A video that could not be had, or had no recipe, is a bookmark. The note at the top says why ("The site turned the app away for this video."), nothing is listed to check, and the post's text is the original.
+- A website the post names is offered before the recipe, in the box from T3.3. Pressing Import starts an ordinary link import.
+- The words a draft was written from are kept with the recipe as an attachment, "From the video.txt" (decision 7 of the Phase 3 plan). It shows in Photos and files as any attachment does, where the cook can remove it before saving. A bookmark keeps no file.
+
 ## Unresolved
 
 - The owner approved the step details on 24 Nov 2026 and expects they may want adjusting later. Adding and removing a link and correcting a time on a phone are not recorded as tried.
@@ -59,3 +75,4 @@ FINISH (step details): reviewed by the finish reviewer on 24 Nov 2026, verdict "
 - Uploading: the mock shows a chosen photo from the device and sends it nowhere. Progress and failure of a real upload are drawn with T1.10.
 - The browser's own back button and a reload are not guarded in the mock; the real editor (T1.8) must guard them.
 - Whether the open row should scroll itself into view on a small phone.
+- Video review (T3.6) has not been through the finish reviewer. The owner going through the five scenes on a phone is its check. Only placeholder drawings stand in for a video's picture.

@@ -1,4 +1,5 @@
-import { RecipeDraft } from "@recipeflare/schema";
+import { RecipeDraft, videoSourceParts } from "@recipeflare/schema";
+import { importVideoHeard } from "@recipeflare/schema/fixtures";
 import { describe, expect, it } from "vitest";
 import { HEARD_ONLY, heardDoubts, saidAmounts } from "../src/imports/heard";
 
@@ -57,5 +58,23 @@ describe("saidAmounts", () => {
       { amount: 1, said: "a pinch of salt" },
     ]);
     expect(saidAmounts("salt, lots of it", "salt")).toEqual([]);
+  });
+});
+
+describe("the sample video review draws", () => {
+  it("marks the lines the rules would mark", () => {
+    const result = importVideoHeard.result;
+    const parts = videoSourceParts(result?.sourceText ?? "");
+    const of = (part: string) => parts.find((one) => one.part === part)?.text ?? "";
+    if (!result) {
+      throw new Error("the sample has no draft");
+    }
+    expect(
+      heardDoubts(
+        result.draft,
+        `${of("post")}\n${of("screen")}`,
+        `${of("captions")}\n${of("heard")}`,
+      ),
+    ).toEqual(result.draft.doubts);
   });
 });

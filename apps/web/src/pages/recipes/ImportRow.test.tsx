@@ -47,4 +47,14 @@ describe("a video import in the list", () => {
     expect(importStatus(video({ stage: "build" }))).toBe("Writing it up");
     expect(importStatus(video({ status: "queued" }))).toBe("Waiting to start");
   });
+
+  it("says which stage of a video it is at", () => {
+    expect(importStatus(video({ stage: "post" }))).toBe("Reading the post");
+    expect(importStatus(video({ stage: "download" }))).toBe("Fetching the video");
+    expect(importStatus(video({ stage: "listen:1" }))).toBe("Listening to the video");
+    expect(importStatus(video({ stage: "listen:3" }))).toBe("Listening to the video");
+    expect(importStatus(video({ stage: "frames" }))).toBe("Reading the words on screen");
+    expect(importStatus(video({ stage: "details" }))).toBe("Writing it up");
+    expect(importStatus(video({ stage: "translate" }))).toBe("Translating it");
+  });
 });
