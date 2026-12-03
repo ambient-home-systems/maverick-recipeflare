@@ -21,7 +21,7 @@ export function isFullScreen(pathname: string): boolean {
 }
 
 /**
- * The app's destinations. Phase 4 adds the planner and the shopping list; the
+ * The app's destinations. Phase 4, if it is built, adds the planner and the shopping list; the
  * bar and the rail are built to take five.
  */
 export const NAV_ITEMS: readonly NavItem[] = [

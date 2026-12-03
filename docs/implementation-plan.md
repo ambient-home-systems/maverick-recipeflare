@@ -60,7 +60,7 @@ Four places where this plan reads the build plan in a particular way, so you can
 
 ## Decisions since the build plan
 
-Made by the owner on 22 Nov 2026 in answer to this plan's open questions, with later ones dated. The second one amends the build plan's roadmap; the build plan's text has not been edited.
+Made by the owner on 22 Nov 2026 in answer to this plan's open questions, with later ones dated. The second one amends the build plan's roadmap; the build plan's text has not been edited for it. The build plan was edited once, at the owner's request, for the change to its roadmap of 3 Dec 2026, the last row.
 
 | Decision | Choice | What it changes |
 | --- | --- | --- |
@@ -79,6 +79,7 @@ Made by the owner on 22 Nov 2026 in answer to this plan's open questions, with l
 | Sending a recipe from the browser (23 Nov 2026) | A bookmark for the desktop browser sends the recipe page the browser is showing to the app | [§7.3](#73-the-url-handler). The browser headers did not get past the site in question; the owner's Mealie imports it because it runs on the home network and imitates a browser's connection, which a Worker cannot |
 | Foods a household starts with (1 Dec 2026) | The owner asked for common spices and dairy to be built in, with the ways cards write them: "salt & pepper" and "salt and pepper" had become two foods | A second seed migration adds 91 foods under two labels. It adds a food only where nothing of the household's own has its name, plural or other spellings ([data model](#31-tables), `foods`) |
 | Video downloader (2 Dec 2026) | Nothing may depend on something installed at home. The downloader (yt-dlp and ffmpeg) runs in a Cloudflare Container | Amends the build plan's "Home server agent, Container as fallback". No fetch agent, no second queue; see the [Phase 3 plan](phase-3-plan.md), §3 |
+| Planning and shopping (3 Dec 2026) | Phase 4 (meal planner, shopping lists, and the Home Assistant API, which exists mostly to show those) moves to the end of the roadmap as a decision point: built only if the owner decides to, after Phase 6. The owner would not use it in their own household and does not want to commit time to it now | The build plan's summary, scope and roadmap are edited. Phase numbers are kept: Phase 5 follows Phase 3. Nothing built so far changes; the reserved bare `/api/...` paths stay reserved |
 
 ## 1. Frontend framework
 
