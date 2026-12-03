@@ -338,4 +338,4 @@ Each task is one pull request with its ID in the title. Hours are estimates and 
     - The list's words for each stage.
     - The accessibility check on the list of videos and two of the reviews, in both themes.
     - Every test project, lint and typecheck.
-  - *Not checked here:* the owner going through the mock on a phone, which is T3.6's acceptance. Phone screenshots are in `apps/web/.impeccable/review/video/`.
+  - *Not checked here:* the owner going through the mock on a phone, which is T3.6's acceptance.
