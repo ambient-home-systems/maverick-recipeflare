@@ -746,7 +746,7 @@ The middleware runs an ordered list of identity providers. Each inspects the req
 | Access JWT | 0 | `Cf-Access-Jwt-Assertion` | Email |
 | Dev identity | 0, local only | A local variable | Email |
 | API token | 3–4 | `Authorization: Bearer` | Member ID from a hashed token row |
-| Access service token | 3 | An Access JWT with `common_name` and no email | Member mapped from the client ID |
+| Access service token | 3 (built in T3.8) | An Access JWT with `common_name` and no email | Email of the member mapped from the client ID in `ACCESS_SERVICE_TOKENS`; sending a link to import only |
 | Passkey session | 6 | Session cookie | Member ID |
 
 A list in configuration (`AUTH_PROVIDERS`) says which providers are on: `access` for our install now, `passkey,token` for a Deploy-button install later. Unset means `access`. The dev provider is not in the list; it switches itself on ([§6.3](#63-local-development-without-access)). Providers receive the whole request, so Phase 4 can accept only API tokens on the Home Assistant hostname.
@@ -770,7 +770,7 @@ As built in T0.12:
 
 ### 6.2 Cloudflare Access
 
-- **Validation.** `jose` verifies the token against the keys at `https://<team>.cloudflareaccess.com/cdn-cgi/access/certs`, checking the signature (RS256 only), issuer, audience (the application's AUD tag) and expiry; a token with no expiry is refused. The key set is held by the provider for the life of the Worker instance; Access rotates keys every six weeks and keeps the old key valid for seven days, which `jose`'s remote key set handles by fetching again when a token names a key it has not seen. A missing or invalid token is rejected even when Access is in front. A valid token with no email address, which is what a service token is, gets 403 until Phase 3 gives service tokens their own provider.
+- **Validation.** `jose` verifies the token against the keys at `https://<team>.cloudflareaccess.com/cdn-cgi/access/certs`, checking the signature (RS256 only), issuer, audience (the application's AUD tag) and expiry; a token with no expiry is refused. The key set is held by the provider for the life of the Worker instance; Access rotates keys every six weeks and keeps the old key valid for seven days, which `jose`'s remote key set handles by fetching again when a token names a key it has not seen. A missing or invalid token is rejected even when Access is in front. A valid token with no email address and no `common_name` gets 403. One with a `common_name` and no email is a service token's, and is the service-token provider's (T3.8): `access` in `AUTH_PROVIDERS` turns on both, the service-token provider asked first. It maps the client ID to a member's email through the secret `ACCESS_SERVICE_TOKENS`, refuses an unknown one with 403 `unknown_service_token` without falling through, lets the token do nothing but `POST /api/v1/imports` (403 `service_token_scope` otherwise), and never makes a member: a phone's member must already be one (403 `not_a_member`).
 - **Application type.** A hostname-based self-hosted application on a custom domain, not the Worker-level toggle, because of the WebSocket limitation. Staging gets its own application and AUD tag.
 - **No side doors.** `workers_dev` and `preview_urls` are off for staging and production, so the only hostnames are the protected ones.
 - **Session length.** Set to a month so family phones are rarely sent back to the login page.

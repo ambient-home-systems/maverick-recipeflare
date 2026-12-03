@@ -1,18 +1,23 @@
 import { createMiddleware } from "hono/factory";
-import { accessProvider } from "./access";
+import { accessProvider, accessTokens } from "./access";
 import { devProvider } from "./dev";
 import { memberForEmail } from "./members";
+import { serviceTokenProvider } from "./serviceToken";
 import { type AppEnv, AuthError, type IdentityProvider, notSignedIn } from "./types";
 
-/** Providers that `AUTH_PROVIDERS` can name. Passkeys and API tokens join this list in later phases. */
-type Listed = { access: IdentityProvider };
+/**
+ * Providers that `AUTH_PROVIDERS` can name. Passkeys and API tokens join this
+ * list in later phases. `access` is Cloudflare Access for both its kinds of
+ * sign-in: a phone's service token, asked first, then a person.
+ */
+type Listed = { access: IdentityProvider[] };
 
 function listedProviders(setting: string | undefined, listed: Listed): IdentityProvider[] {
   const names = (setting ?? "access")
     .split(",")
     .map((name) => name.trim())
     .filter((name) => name !== "");
-  return names.map((name) => {
+  return names.flatMap((name) => {
     if (name in listed) {
       return listed[name as keyof Listed];
     }
@@ -29,7 +34,8 @@ function listedProviders(setting: string | undefined, listed: Listed): IdentityP
  * `fetchKeys` is how the Access provider fetches its public keys; tests pass a stub.
  */
 export function requireMember(options: { fetchKeys?: typeof fetch } = {}) {
-  const listed: Listed = { access: accessProvider(options.fetchKeys) };
+  const tokens = accessTokens(options.fetchKeys);
+  const listed: Listed = { access: [serviceTokenProvider(tokens), accessProvider(tokens)] };
 
   return createMiddleware<AppEnv>(async (c, next) => {
     try {
@@ -40,6 +46,7 @@ export function requireMember(options: { fetchKeys?: typeof fetch } = {}) {
         if (identity) {
           const member = await memberForEmail(c.env.DB, identity.email, {
             autoEnroll: c.env.AUTH_AUTO_ENROLL !== "false",
+            existingOnly: identity.existingOnly,
           });
           c.set("member", member);
           return next();

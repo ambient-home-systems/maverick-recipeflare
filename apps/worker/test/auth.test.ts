@@ -28,6 +28,8 @@ beforeAll(async () => {
 // Whoever signs in first becomes the owner, so every test starts with nobody.
 beforeEach(async () => {
   await env.DB.batch([
+    // A phone's token makes imports, which name their member.
+    env.DB.prepare("DELETE FROM import_jobs"),
     env.DB.prepare("DELETE FROM members"),
     env.DB.prepare("DELETE FROM household"),
   ]);
@@ -82,6 +84,7 @@ type Ask = {
   origin?: string;
   method?: string;
   headers?: Record<string, string>;
+  body?: unknown;
   bindings?: Partial<Bindings>;
   fetchKeys?: typeof fetch;
   app?: ReturnType<typeof createApp>;
@@ -93,9 +96,13 @@ function ask(options: Ask = {}) {
   if (options.token !== undefined) {
     headers.set("Cf-Access-Jwt-Assertion", options.token);
   }
+  if (options.body !== undefined) {
+    headers.set("Content-Type", "application/json");
+  }
   const request = new Request(`${options.origin ?? APP}${options.path ?? "/api/v1/me"}`, {
     method: options.method ?? "GET",
     headers,
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
   });
   return app.fetch(request, settings(options.bindings));
 }
@@ -303,10 +310,8 @@ describe("a request Access did not sign properly", () => {
     await refused(await ask({ token: "not-a-token" }));
   });
 
-  it("is refused with 403 when the token carries no email address", async () => {
-    const response = await ask({
-      token: await accessToken(null, { claims: { common_name: "x" } }),
-    });
+  it("is refused with 403 when the token names neither a person nor a service token", async () => {
+    const response = await ask({ token: await accessToken(null) });
 
     expect(response.status).toBe(403);
     expect(await errorCode(response)).toBe("not_a_member");
@@ -318,6 +323,150 @@ describe("a request Access did not sign properly", () => {
       token: "not-a-token",
       bindings: { AUTH_MODE: "dev", DEV_MEMBER_EMAIL: "cook@example.com" },
     });
+
+    expect(response.status).toBe(401);
+  });
+});
+
+describe("a phone's service token", () => {
+  const PHONE = "0123456789abcdef0123456789abcdef.access";
+  const OTHER_PHONE = "fedcba9876543210fedcba9876543210.access";
+  const tokens = { ACCESS_SERVICE_TOKENS: JSON.stringify({ [PHONE]: "Ada@Example.com" }) };
+
+  /** A token as Access signs it for a service token: its client ID, no email, an empty subject. */
+  const phoneToken = (clientId: string, options: TokenOptions = {}) =>
+    accessToken(null, {
+      ...options,
+      claims: { common_name: clientId, sub: "", ...options.claims },
+    });
+
+  const sendLink = async (clientId: string, overrides: Partial<Ask> = {}) =>
+    ask({
+      method: "POST",
+      path: "/api/v1/imports",
+      body: { kind: "url", url: "https://kitchen.example.com/recipes/phone-soup" },
+      token: await phoneToken(clientId),
+      bindings: tokens,
+      ...overrides,
+    });
+
+  /** Ada signs in once with Access, as the owner, before her phone sends anything. */
+  const adaSignsIn = async () =>
+    signedInMember(await ask({ token: await accessToken("ada@example.com") }));
+
+  it("sends a link to import as the member whose phone it is", async () => {
+    const ada = await adaSignsIn();
+
+    const response = await sendLink(PHONE);
+
+    expect(response.status).toBe(202);
+    const job = await env.DB.prepare("SELECT created_by, source_url FROM import_jobs").first<{
+      created_by: string;
+      source_url: string;
+    }>();
+    expect(job).toEqual({
+      created_by: ada.id,
+      source_url: "https://kitchen.example.com/recipes/phone-soup",
+    });
+  });
+
+  it("refuses a client ID that is not given to a member, and does not fall through", async () => {
+    await adaSignsIn();
+    for (const bindings of [tokens, { ACCESS_SERVICE_TOKENS: undefined }]) {
+      const response = await sendLink(OTHER_PHONE, {
+        origin: "http://localhost:8787",
+        bindings: { ...bindings, AUTH_MODE: "dev", DEV_MEMBER_EMAIL: "ada@example.com" },
+      });
+
+      expect(response.status).toBe(403);
+      expect(await errorCode(response)).toBe("unknown_service_token");
+    }
+    expect(await env.DB.prepare("SELECT id FROM import_jobs").all()).toMatchObject({ results: [] });
+  });
+
+  it("does only what the Shortcut does: send a link to import", async () => {
+    await adaSignsIn();
+    for (const [method, path] of [
+      ["GET", "/api/v1/me"],
+      ["GET", "/api/v1/imports"],
+      ["DELETE", "/api/v1/recipes/sunday-soup"],
+      ["POST", "/api/v1/imports/compare"],
+    ] as const) {
+      const response = await ask({
+        method,
+        path,
+        token: await phoneToken(PHONE),
+        bindings: tokens,
+        headers: { "Content-Type": "application/json" },
+      });
+
+      expect(response.status).toBe(403);
+      expect(await errorCode(response)).toBe("service_token_scope");
+    }
+  });
+
+  it("never makes a member, not even the household's first", async () => {
+    const response = await sendLink(PHONE);
+
+    expect(response.status).toBe(403);
+    expect(await errorCode(response)).toBe("not_a_member");
+    expect((await memberRows()).results).toHaveLength(0);
+    expect(await env.DB.prepare("SELECT id FROM household").all()).toMatchObject({ results: [] });
+  });
+
+  it("is refused once its member has been disabled", async () => {
+    await adaSignsIn();
+    await env.DB.prepare("UPDATE members SET disabled_at = ?1")
+      .bind(new Date().toISOString())
+      .run();
+
+    const response = await sendLink(PHONE);
+
+    expect(response.status).toBe(403);
+    expect(await errorCode(response)).toBe("member_disabled");
+  });
+
+  it("is refused when the token only says it is a service token's", async () => {
+    await adaSignsIn();
+    for (const options of [
+      { signWith: otherKeys },
+      { audience: "another-application" },
+      { expires: Math.floor(Date.now() / 1000) - 60 },
+    ]) {
+      const response = await sendLink(PHONE, { token: await phoneToken(PHONE, options) });
+
+      expect(response.status).toBe(401);
+    }
+  });
+
+  it("leaves a person's token to the Access provider", async () => {
+    // A person's token that also carries a common name is still that person's.
+    const response = await ask({
+      token: await accessToken("grace@example.com", { claims: { common_name: PHONE } }),
+      bindings: tokens,
+    });
+
+    expect((await signedInMember(response)).email).toBe("grace@example.com");
+  });
+
+  it("answers 500, naming nothing of the secret, when the client IDs are not set out right", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    await adaSignsIn();
+    for (const setting of [
+      "{not json",
+      JSON.stringify([PHONE]),
+      JSON.stringify({ [PHONE]: "ada" }),
+    ]) {
+      const response = await sendLink(PHONE, { bindings: { ACCESS_SERVICE_TOKENS: setting } });
+
+      expect(response.status).toBe(500);
+      expect(await errorCode(response)).toBe("auth_not_configured");
+    }
+    expect(JSON.stringify(logged.mock.calls)).not.toContain(PHONE);
+  });
+
+  it("is ignored with Access switched off", async () => {
+    const response = await sendLink(PHONE, { bindings: { ...tokens, AUTH_PROVIDERS: "" } });
 
     expect(response.status).toBe(401);
   });
