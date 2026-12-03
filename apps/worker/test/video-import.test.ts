@@ -9,7 +9,7 @@ import {
 } from "@recipeflare/schema";
 import { fixtureMember } from "@recipeflare/schema/fixtures";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { BUILD_PROMPT, VIDEO_BUILD_PROMPT } from "../src/ai/prompts";
+import { BUILD_PROMPT, METHOD_PROMPT, VIDEO_BUILD_PROMPT } from "../src/ai/prompts";
 import { createAiRunner } from "../src/ai/runner";
 import { createImportJob, loadImportJob, loadImportJobForRun } from "../src/db/importJobs";
 import type { FetcherAnswer, FetcherTool } from "../src/fetcher";
@@ -428,6 +428,8 @@ describe("a video import", () => {
     // A post's written recipe is copied as written, as pasted text is.
     const calls = (await loadImportJobForRun(db, created.id))?.work.calls ?? [];
     expect(calls.find((call) => call.task === "build")?.prompt).toBe(BUILD_PROMPT.version);
+    // And no method is written for it: its steps are as the post gives them.
+    expect(calls.map((call) => call.prompt)).not.toContain(METHOD_PROMPT.version);
   });
 
   it("fetches what the video has when the post text holds no recipe, and keeps it in R2", async () => {
@@ -748,15 +750,24 @@ describe("reading what a video has", () => {
     // Each call is in the import's record, the listening with the seconds it heard.
     const calls = (await kept(created.id))?.calls ?? [];
     // A recipe that was said has its steps written, not copied (decision 15).
-    expect(calls.find((call) => call.task === "build")?.prompt).toBe(VIDEO_BUILD_PROMPT.version);
-    expect(calls.map((call) => [call.task, call.audioSeconds ?? null])).toEqual([
+    // Its method is asked for after the write-up, in a call of its own.
+    expect(calls.filter((call) => call.task === "build").map((call) => call.prompt)).toEqual([
+      VIDEO_BUILD_PROMPT.version,
+      METHOD_PROMPT.version,
+    ]);
+    expect(binding.methodCalls).toHaveLength(1);
+    const record = calls.map((call) => [call.task, call.audioSeconds ?? null]);
+    expect(record.slice(0, 3)).toEqual([
       ["listen", 600],
       ["listen", 120],
       ["read", null],
-      ["build", null],
-      // Which of the household's own organizers fit, asked beside the write-up.
-      ["details", null],
     ]);
+    // The write-up and its method, and which of the household's own organizers
+    // fit, asked beside the write-up: their order depends on which ends first.
+    expect(record.slice(3).map(([task]) => task)).toEqual(
+      expect.arrayContaining(["build", "build", "details"]),
+    );
+    expect(record).toHaveLength(6);
   });
 
   it("reads the captions on the video, and listens to nothing", async () => {

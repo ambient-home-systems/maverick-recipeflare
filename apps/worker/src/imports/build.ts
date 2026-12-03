@@ -1,6 +1,13 @@
-import { type DraftDoubt, LIMITS, RecipeDraft, readStatedDuration } from "@recipeflare/schema";
+import {
+  type DraftDoubt,
+  LIMITS,
+  RecipeDraft,
+  readStatedDuration,
+  videoSourceParts,
+} from "@recipeflare/schema";
 import { z } from "zod";
-import { BUILD_PROMPT, VIDEO_BUILD_PROMPT } from "../ai/prompts";
+import { AiFailure } from "../ai/failure";
+import { BUILD_PROMPT, METHOD_PROMPT, VIDEO_BUILD_PROMPT } from "../ai/prompts";
 import type { AiRunner } from "../ai/runner";
 import { PermanentImportError } from "./runner";
 import { quoted, type Source, sourceOf, wordsOf } from "./sourceCheck";
@@ -37,6 +44,16 @@ export const Reading = z.object({
   notes: z.array(z.string()),
 });
 export type Reading = z.infer<typeof Reading>;
+
+/**
+ * What the model is asked to fill when it writes a video's method: the steps
+ * and notes alone, in its own words (`METHOD_PROMPT`).
+ */
+export const Method = z.object({
+  steps: z.array(z.object({ section: nullableText, text: z.string() })),
+  notes: z.array(z.string()),
+});
+export type Method = z.infer<typeof Method>;
 
 /** Headings that say what a list is, not which part of the recipe it is for. */
 const PLAIN_HEADING =
@@ -154,6 +171,27 @@ export function unsaid(
   return [...new Set([...numbers, ...named])];
 }
 
+/** Said when most of a video's steps are what was said, word for word. */
+export const COPIED_DOUBT =
+  "These steps are what was said in the video, word for word, not a method written from it. Rewrite them, checking them against the video.";
+
+/**
+ * Whether steps written from a video are still what was said in it: three or
+ * more, and at least half of them, each three words or longer and found word
+ * for word in its speech or captions. Words on screen are not counted: a
+ * step shown on screen may be a step as it stands.
+ */
+export function copiedSpeech(steps: readonly string[], text: string): boolean {
+  const said = sourceOf(
+    videoSourceParts(text)
+      .filter(({ part }) => part === "heard" || part === "captions")
+      .map((part) => part.text)
+      .join("\n"),
+  );
+  const copied = steps.filter((step) => wordsOf(step).length >= 3 && said.hasRun(step));
+  return copied.length >= 3 && copied.length * 2 >= steps.length;
+}
+
 /**
  * Makes a draft of what a model read, checked against the text it read from.
  * Throws `too_thin` when there is no recipe in it.
@@ -213,6 +251,15 @@ export function draftFromReading(
       );
     }
   };
+  if (
+    from.by === "written" &&
+    copiedSpeech(
+      steps.map((entry) => entry.text),
+      text,
+    )
+  ) {
+    doubt("step:0", COPIED_DOUBT);
+  }
   steps.forEach((entry, index) => {
     const where = `step:${index}`;
     if (entry.doubt?.trim()) {
@@ -288,8 +335,38 @@ export function doubtsAbout(
 }
 
 /**
+ * Asks a model to write a video's method from its words and the ingredient
+ * lines already copied out of them. Null when it could not: the write-up's
+ * own steps then stand. Like `details`, this cannot fail an import.
+ */
+async function writeMethod(text: string, reading: Reading, ai: AiRunner): Promise<Method | null> {
+  const lines = reading.ingredients
+    .map((entry) => entry.line.trim())
+    .filter((line) => line !== "")
+    .map((line) => `- ${line}`);
+  try {
+    const answer = await ai.run({
+      task: "build",
+      promptVersion: METHOD_PROMPT.version,
+      system: METHOD_PROMPT.system,
+      prompt: `The ingredients:\n${lines.length > 0 ? lines.join("\n") : "None were given."}\n\nThe video's words:\n\n${text}`,
+      schema: Method,
+      schemaName: "recipe_method",
+      maxTokens: 6000,
+    });
+    return answer.value;
+  } catch (error) {
+    if (error instanceof AiFailure) {
+      return null;
+    }
+    throw error;
+  }
+}
+
+/**
  * Asks a model to copy the recipe out of `text`, or, for a video whose recipe
- * was said or shown, to copy its ingredients and write its steps, and checks what it wrote.
+ * was said or shown, to copy its ingredients, and then, in a call of its own,
+ * to write its method (`writeMethod()`). Checks what it wrote.
  */
 export async function buildDraft(
   text: string,
@@ -310,5 +387,17 @@ export async function buildDraft(
     // A long recipe, written out once, with room for the model to think first.
     maxTokens: 12_000,
   });
-  return draftFromReading(answer.value, text, from);
+  let reading = answer.value;
+  if (from.by === "written" && reading.recipe) {
+    const method = await writeMethod(text, reading, ai);
+    const steps = method?.steps.filter((step) => step.text.trim() !== "") ?? [];
+    if (method && steps.length > 0) {
+      reading = {
+        ...reading,
+        steps: steps.map((step) => ({ section: step.section, text: step.text, doubt: null })),
+        notes: method.notes,
+      };
+    }
+  }
+  return draftFromReading(reading, text, from);
 }

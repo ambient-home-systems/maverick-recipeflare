@@ -142,16 +142,23 @@ export const chatAnswer = (content: unknown, extra: Record<string, unknown> = {}
  * is answered with `organizers` (by default, none fit), and its calls are
  * listed under `organizerCalls`, so a test that is not about organizers is
  * not disturbed by it.
+ *
+ * A video's method is asked after its write-up, but only for a video, so it
+ * is kept apart the same way: answered with `method` (by default, no steps,
+ * which leaves the write-up's own) and listed under `methodCalls`.
  */
 export function standInBinding(
   answers: unknown[],
   organizers: unknown = chatAnswer({ categories: [], tags: [], tools: [] }),
-): AiBinding & { calls: AiCall[]; organizerCalls: AiCall[] } {
+  method: unknown = chatAnswer({ steps: [], notes: [] }),
+): AiBinding & { calls: AiCall[]; organizerCalls: AiCall[]; methodCalls: AiCall[] } {
   const calls: AiCall[] = [];
   const organizerCalls: AiCall[] = [];
+  const methodCalls: AiCall[] = [];
   return {
     calls,
     organizerCalls,
+    methodCalls,
     aiGatewayLogId: "log-1",
     lastRequestHttpStatusCode: null,
     run(model, inputs, options) {
@@ -161,6 +168,10 @@ export function standInBinding(
         return organizers instanceof Error
           ? Promise.reject(organizers)
           : Promise.resolve(organizers);
+      }
+      if (asked.response_format?.json_schema?.name === "recipe_method") {
+        methodCalls.push({ model, inputs, options });
+        return method instanceof Error ? Promise.reject(method) : Promise.resolve(method);
       }
       calls.push({ model, inputs, options });
       const answer = answers[Math.min(calls.length, answers.length) - 1];
