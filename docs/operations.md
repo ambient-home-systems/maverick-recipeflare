@@ -347,6 +347,52 @@ Nothing in GitHub changes: the address and its route live only in Cloudflare, an
 printf 'Authentication-Results: mx.cloudflare.net; dmarc=pass\r\nFrom: you@example.com\r\nTo: recipes@example.com\r\nSubject: Soup\r\nMessage-ID: <1@example.com>\r\n\r\nhttps://kitchen.example.com/recipes/soup\r\n' | curl --request POST 'http://localhost:8787/cdn-cgi/local/email' --url-query 'from=you@example.com' --url-query 'to=recipes@example.com' --data-binary @-
 ```
 
+## The Phase 3 gate run (T3.12)
+
+The gate of Phase 3 is that TikTok, Instagram Reels and YouTube links each produce a draft that can be reviewed. [Decision 8 of the Phase 3 plan](phase-3-plan.md#9-decisions-for-the-owner) says how it is counted. It is run on production, by the people who will use the app. It also covers the acceptance checks of T3.7, T3.8 and T3.9, which were left for this: a link sent by each way in.
+
+### Before the run
+
+1. **Deploy production** from `main` (see "Deploying"). It needs Docker, which GitHub's runners have. Then, signed in as the owner, open `/mock` on the production hostname and check the video fetcher with one link (see "The video fetcher", "Check it after a deploy"). The first check starts the Container.
+2. **Each Android phone:** install the app from the production hostname, and check that Recipeflare is in the share sheet (see "Android: the share sheet").
+3. **Each iPhone:** make its service token and Shortcut (see "iPhone: the Shortcut"). Adding `ACCESS_SERVICE_TOKENS` to the `production` GitHub environment takes effect at the next deploy, so add it before step 1 or deploy again after.
+4. **Email:** route the address you chose to the production Worker (see "Any device: email").
+
+### The run
+
+1. Gather fifteen public posts with recipes, as you would want to import them:
+   - five from TikTok;
+   - five from Instagram Reels;
+   - five from YouTube, with at least one Short and one full video.
+
+   In each five, at least two must have a recipe that is not in the post text: it is only said, or only written on screen. Facebook is not part of the gate (decision 13). A post with no recipe at all may be among them: it should arrive as a bookmark.
+2. Import them. Send at least one by each way in: the Android share sheet, the iPhone Shortcut, and email. Paste the rest on Add, or send them however you like.
+3. For each, wait for it in the list, open its review, and fix it as you would fix a card. Then save it. A bookmark is saved as a link.
+4. Note each one on the sheet below. Anything you had to work around becomes an issue, as at Phase 2's gate.
+
+**It passes** when each link reaches review as either:
+- a draft you could save with the fixes you would make to a card;
+- a bookmark, when the video has no recipe.
+
+"The fixes you would make to a card" is Phase 2's decision 6: at most three lines or steps changed, and no wrong amount that review did not flag. As at Phase 2's gate, a few over that limit do not fail the run, once the workarounds it finds are fixed.
+
+**If a platform mostly turns the Container away**, decision 2 applies. You are shown the numbers. That platform's links are read from their post text or kept as bookmarks, and the gate counts what the platform gives. Nothing goes round a refusal.
+
+### The sheet
+
+One row for each link. Keep the links themselves out of anything sent to the repository, which is public: the sheet needs only the platform and what happened.
+
+| # | Platform | Where the recipe is: post text, said, on screen, or none | Way in: Add, share sheet, Shortcut, or email | Reached review as: draft, bookmark, or failed and why | Changes in review | Workaround, if any |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | | | | | | |
+
+### Reading it
+
+- **Manage, Import report** lists each saved video as "Video", with what review changed in it, so the "Changes in review" column can be copied from it. It also warns of an amount corrected that review had not flagged. Its "Added up" line, which counts how many were within minor fixes, counts every kind of import, cards included, not only the videos.
+- **The same report gives T3.11's figures**, without a separate run. Take the line of one video whose recipe was in its post text and the line of one that needed everything (download, listening and the screen). Each says what the AI took and cost, and how long the fetcher was up and the most that cost. Note each video's length beside it.
+
+Send the sheet, the issues and those two lines. The plan then records the gate, and T3.11's figures replace its estimate.
+
 ## The database
 
 Each deploy applies any new database migrations before it uploads the code. The first deploy after the schema was added (T0.11) creates every table, the search index and its triggers, and 25 units.
