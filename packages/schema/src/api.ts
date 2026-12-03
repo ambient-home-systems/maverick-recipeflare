@@ -192,6 +192,13 @@ export const ImportRun = z.object({
   neurons: z.int().min(0).default(0),
   /** Its calls whose cost is not known: no token counts, or a model with no price. */
   uncosted: z.int().min(0).default(0),
+  /**
+   * For a video: how long the fetcher's Container was up for it, at work and
+   * then waiting to sleep. Zero when no Container was asked anything.
+   */
+  containerMs: z.int().min(0).default(0),
+  /** What that time cost, in dollars, at most: past what Workers Paid includes each month. */
+  containerDollars: z.number().min(0).default(0),
 });
 export type ImportRun = z.infer<typeof ImportRun>;
 

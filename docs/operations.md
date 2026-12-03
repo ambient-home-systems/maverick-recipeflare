@@ -273,6 +273,21 @@ To see it work on staging: import a TikTok, an Instagram Reel and a YouTube Shor
 
 **Instagram cookies.** Instagram answered the checks of T3.1 without a sign-in, so there are none. If it starts to refuse ("requires a log in", "login required"), make an Instagram account for this alone, never the household's own, sign in to it in a browser, export its cookies in the Netscape format, and add the whole file as the secret `INSTAGRAM_COOKIES` of the GitHub environment. Deploy; the fetcher uses them for Instagram links only, from its next start. That account may be flagged by Instagram; the build plan accepted that.
 
+### What a video costs (T3.11)
+
+The import report says, for each saved video, what its model calls took and cost, as for any import, and how long the fetcher's Container was up for it and the most that time cost. Each import keeps a record of what it asked the fetcher: how long each request took, from asking to the answer, a start included, and whether a Container answered at all. The report counts that time, then the two minutes the Container stays up with nothing to do before it sleeps, or the time until the import's next request when that came sooner. A request that reached no Container counts nothing.
+
+The cost is worked out from the `basic` instance (a quarter of a vCPU, 1 GiB of memory, 4 GB of disk) and the prices on Cloudflare's Containers pricing page, read on 3 Dec 2026: memory and disk for every second the Container is up, CPU only for what it uses. The app cannot see what the CPU used, so it counts the whole quarter of a vCPU for every second at work: the figure is the most it can have cost. Workers Paid includes 25 GiB-hours of memory, 375 vCPU-minutes and 200 GB-hours of disk a month, which the figure does not take off: it is what the time would cost past them, and at a household's pace the bill for it is nothing. Two imports in the same minutes share the Container's waiting, and each is counted with all of it.
+
+To measure it on staging, for T3.11 of the [Phase 3 plan](phase-3-plan.md):
+
+1. Leave the app with no video import for five minutes, so the Container is asleep.
+2. Import a video whose post text holds the recipe. Save it in review as you would.
+3. Leave it five minutes again, then import a video of about a minute whose recipe is only spoken, so that it is downloaded, listened to and read. Save it.
+4. Open Manage, Import report. Each of the two says what the AI took and cost, and how long the video fetcher was up and the most that cost. Send both lines and each video's length. They go into the plan in place of the estimate.
+
+The docs read on 3 Dec 2026 do not say where the dashboard shows a Container's running time, so the app's figure is the one to read. The bill is the last word.
+
 ## Sending a link from a phone or by email
 
 As well as pasting a link on Add, a phone can send one from the app it is in: an Android phone through its share sheet, an iPhone through a Shortcut. And any device can email one. Every way, the link becomes the same import as a pasted one, made by the member who sent it.

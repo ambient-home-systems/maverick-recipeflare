@@ -102,6 +102,13 @@ describe("the import report", () => {
       cookies.getByText("1 amount was corrected that the import had not doubted."),
     ).toBeTruthy();
 
+    // A video says how long its fetcher was up, beside what the AI took.
+    expect(
+      (await row("Meat Loaf")).getByText(
+        /The AI took 38 seconds .* The video fetcher was up 3 minutes: at most \$0\.00068/,
+      ),
+    ).toBeTruthy();
+
     // A link no model read says so by naming none.
     expect(
       (await row("Buttermilk Pancakes")).getByText("As you saved it: No changes."),
@@ -155,9 +162,12 @@ describe("the import report", () => {
       "Run again with qwen",
       "Run again with standard",
     ]);
-    // Four imports have a record: 1 + 0 + 5 + 0 changes. One more was typed in by hand.
-    expect(sums.getByText(/^4 imports\. 6 changes, 1\.5 each\./).textContent).toContain(
-      "1 could not be read and was typed in by hand.",
+    // Five imports have a record: 1 + 1 + 0 + 5 + 0 changes. One more was typed in by hand.
+    const own = sums.getByText(/^5 imports\. 7 changes, 1\.4 each\./).textContent;
+    expect(own).toContain("1 could not be read and was typed in by hand.");
+    // The fetcher's time is a video's alone, and is averaged over the videos.
+    expect(own).toContain(
+      "For each video the fetcher was up 3 minutes: at most $0.00068 past what Workers Paid includes.",
     );
   });
 

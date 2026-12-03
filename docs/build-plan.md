@@ -6,11 +6,11 @@ Nov 22, 2026
 
 We will build Maverick Recipeflare (Recipeflare for short), our own recipe app on Cloudflare, matching the Mealie features our household uses, with AI import as a core feature rather than an add-on. Migrating Mealie itself was evaluated and ruled out (next section).
 
-- **Stack:** a TypeScript Worker serving a static frontend and an API, with D1 (SQLite), R2, Durable Objects for live shopping lists, Queues and Workers AI. Our install sits behind Cloudflare Access; other installs use the app's own passkey login.
+- **Stack:** a TypeScript Worker serving a static frontend and an API, with D1 (SQLite), R2, Durable Objects (for live shopping lists, if those are built), Queues and Workers AI. Our install sits behind Cloudflare Access; other installs use the app's own passkey login.
 - **AI import:** one pipeline for web pages, pasted text, photos and social-media videos. Photos of paper recipe cards are the main path, since most of our recipes are hard copies. Every AI result is checked against a recipe schema and shown for review before saving.
 - **Video:** the only part that cannot run inside a Worker. The downloader (yt-dlp + ffmpeg) runs in a small fetch agent on the home server, with a Cloudflare Container as the fallback.
 - **Sharing:** other households can install their own copy with a Deploy to Cloudflare button. Native iOS and Android apps are a later goal, built by wrapping the same web app.
-- **Effort:** usable after Phase 2, about 95–160 hours (2–5 months at 8–12 hours a week). The full household feature set is about 220–360 hours (4–10 months). Packaging for other households adds 30–50 hours.
+- **Effort:** usable after Phase 2, about 95–160 hours (2–5 months at 8–12 hours a week). The household feature set, through Phase 5, is about 180–300 hours (4–9 months). Packaging for other households adds 30–50 hours. Meal planning and shopping lists (Phase 4) are not committed: since 3 Dec 2026 they are a decision point at the end of the roadmap, 40–60 hours more if they are built.
 - **Running cost:** the $5/month Workers Paid plan plus small AI usage, with no server to maintain apart from the optional home-server agent.
 
 ## Why not migrate Mealie
@@ -38,9 +38,9 @@ The app covers Mealie's household features in three tiers, plus a fourth tier fo
 | 1 Core | Search and filters | Full-text search; filter by tag, category, tool or food; sort | 1 |
 | 1 Core | Import from a URL | Reads the schema.org Recipe data most recipe sites publish | 1 |
 | 1 Core | Cook mode | Screen stays on, step and ingredient checkboxes, scaling, works offline | 1 |
-| 1 Core | Meal planner | Calendar by meal type, notes, random-pick rules by tag or category, iCal feed | 4 |
-| 1 Core | Shopping lists | Add a recipe with scaling, merge duplicates, sort by aisle, live sync between phones | 4 |
-| 1 Core | Home Assistant API | Mealie-compatible subset so HA's Mealie integration works unchanged | 4 |
+| 1 Core | Meal planner | Calendar by meal type, notes, random-pick rules by tag or category, iCal feed | 4 (decision point) |
+| 1 Core | Shopping lists | Add a recipe with scaling, merge duplicates, sort by aisle, live sync between phones | 4 (decision point) |
+| 1 Core | Home Assistant API | Mealie-compatible subset so HA's Mealie integration works unchanged | 4 (decision point) |
 | 2 AI | Import from photos | Main path for our paper recipes: photograph a stack of cards in one session, front and back paired, original photo kept | 2 |
 | 2 AI | Import from text or a page | Pasted text, page HTML, or a URL with no structured data | 2 |
 | 2 AI | Ingredient parser | Rule-based first, AI fallback, matched to our food and unit lists | 2 |
@@ -53,7 +53,7 @@ The app covers Mealie's household features in three tiers, plus a fourth tier fo
 | 3 Extras | Made-it timeline | Dated entries with a photo and notes | 5 |
 | 3 Extras | Conversions and output | US/metric conversion, print view, public share links | 5 |
 | 3 Extras | Bulk import and importers | List of URLs; Mealie export, Paprika, schema.org JSON (for other households) | 5 |
-| 3 Extras | Webhooks and backup | Meal-plan webhooks to Home Assistant; JSON + images export | 5 |
+| 3 Extras | Webhooks and backup | JSON + images export; meal-plan webhooks to Home Assistant only if Phase 4 is built | 5 |
 | 4 Sharing | Deploy button | Installs a full copy into another person's Cloudflare account | 6 |
 | 4 Sharing | Built-in login | Passkeys, household members added by invite link; Access optional | 6 |
 | 4 Sharing | Setup wizard | Protected first run, optional fetch agent, email and custom-domain steps | 6 |
@@ -194,7 +194,7 @@ The frontend stays a static single-page app that talks only to the JSON API, wit
 
 ## Home Assistant compatibility
 
-The app will answer the 30 Mealie API paths that Home Assistant's client library calls, so HA's Mealie integration works without a custom integration. The client is [aiomealie](https://github.com/joostlek/python-mealie) (MIT license), which sends a Bearer token and reads the server version from `/api/app/about`.
+**Deferred with Phase 4 (3 Dec 2026).** What Home Assistant gets from this is mostly meal plans and shopping lists, so it is decided together with them, at the end of the roadmap. If Phase 4 is built, the app will answer the 30 Mealie API paths that Home Assistant's client library calls, so HA's Mealie integration works without a custom integration. The client is [aiomealie](https://github.com/joostlek/python-mealie) (MIT license), which sends a Bearer token and reads the server version from `/api/app/about`.
 
 | Area | Paths (all under `/api`) |
 | --- | --- |
@@ -211,9 +211,11 @@ The app will answer the 30 Mealie API paths that Home Assistant's client library
 
 ## Roadmap
 
-Seven phases take the app from mockups to a copy other households can install themselves. The family can start using it after Phase 2, about 95–160 hours in (2–5 months at 8–12 hours a week). Native apps come after Phase 6.
+Six committed phases take the app from mockups to a copy other households can install themselves. The family can start using it after Phase 2, about 95–160 hours in (2–5 months at 8–12 hours a week). Native apps come after Phase 6.
 
-![Roadmap by phase with hours and gates, summarized in the table below.](images/roadmap.png)
+**Amended 3 Dec 2026:** the owner moved Phase 4, planning and shopping, to the end of the roadmap as a decision point: it is built only if the owner decides to, after Phase 6, and no time is committed to it until then. The phases keep their numbers, so that what is written about them elsewhere stays true: Phase 5 follows Phase 3. The picture below shows the order before this change.
+
+![Roadmap by phase with hours and gates, as planned on 22 Nov 2026. The table below is current.](images/roadmap.png)
 
 | Phase | Hours | Includes | Gate |
 | --- | --- | --- | --- |
@@ -221,14 +223,14 @@ Seven phases take the app from mockups to a copy other households can install th
 | 1 Core recipes | 40–70 | Recipe editor and viewer, organizers, foods and units, full-text search; import from a URL with structured data, images in R2, cook mode | 10 family recipes typed in and edited without workarounds |
 | 2 AI import | 35–60 | Photo import with batch capture of recipe cards; text import, ingredient parser, auto-organize; review screen beside the original photo; model per task through AI Gateway | **Usable:** 20 paper cards imported by photo with minor fixes (95–160 h in total, 2–5 months) |
 | 3 Social-media video import | 25–40 | Fetch agent on the home server, Queue, R2 media, Whisper, keyframe reading; Android share target, iOS Shortcut, email-a-link | TikTok, Reels and YouTube links each produce a reviewable draft |
-| 4 Planning and shopping | 40–60 | Meal planner, random-pick rules, iCal feed; shopping lists with live sync; Home Assistant API subset with contract tests | A week planned and shopped from the app; HA shows plans and lists |
-| 5 Household extras | 60–100 | Cookbooks, favorites, ratings, comments, made-it timeline; conversions, print, share links, bulk import, importers, webhooks, backup export | Full household feature set (220–360 h in total, 4–10 months) |
-| 6 Packaging for other households | 30–50 | Deploy to Cloudflare button, setup wizard, passkey login, household invite links; published fetch-agent image, setup guide, test install in a fresh account | A fresh account installs it and imports a recipe (250–410 h in total, 5–12 months) |
+| 5 Household extras | 60–100 | Cookbooks, favorites, ratings, comments, made-it timeline; conversions, print, share links, bulk import, importers, backup export | Full household feature set (180–300 h in total, 4–9 months) |
+| 6 Packaging for other households | 30–50 | Deploy to Cloudflare button, setup wizard, passkey login, household invite links; published fetch-agent image, setup guide, test install in a fresh account | A fresh account installs it and imports a recipe (210–350 h in total, 4–10 months) |
 | Later: native apps | Not estimated | Capacitor wrapper for iOS and Android with a native share extension | None yet |
+| Decision point: 4 Planning and shopping | 40–60, if built | Meal planner, random-pick rules, iCal feed; shopping lists with live sync; meal-plan webhooks; Home Assistant API subset with contract tests | First the owner decides whether to build it. If built: a week planned and shopped from the app; HA shows plans and lists |
 
 Hours are estimates at 8 to 12 hours a week.
 
-A phase ends when its gate passes, not on a date. AI and video import come before planning and shopping because they set this app apart and need real links to tune. Estimates assume Claude Code does most of the typing.
+A phase ends when its gate passes, not on a date. AI and video import came first because they set this app apart and need real links to tune. Planning and shopping wait for a decision because the owner would not use them in their own household. Estimates assume Claude Code does most of the typing.
 
 ## Running costs
 
@@ -249,7 +251,7 @@ For other installs, the setup guide will recommend Workers Paid. The free plan a
 
 ## Decisions and risks
 
-All nine decisions were made on 22 Nov 2026, including the name and the license for our own code. None are open.
+All nine decisions were made on 22 Nov 2026, including the name and the license for our own code. None are open. On 3 Dec 2026 the owner moved Phase 4, and the Home Assistant API with it, to the end of the roadmap as a decision point ([Roadmap](#roadmap)).
 
 | Decision | Choice | What it changes |
 | --- | --- | --- |

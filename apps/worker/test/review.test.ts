@@ -253,6 +253,39 @@ describe("GET /api/v1/imports/report", () => {
     expect(compareWith).toEqual(Object.keys(AI_PROFILES));
   });
 
+  it("says how long a video's fetcher was up for it, and the most that cost", async () => {
+    await startAgain();
+    const { id, input } = await inReview();
+    await save(id, input, "Report Fetched Biscuits");
+    // As the runner keeps them: a probe that started the Container, a download a minute later.
+    const fetches = [
+      {
+        what: "probe",
+        milliseconds: 9_000,
+        startedIn: 6_000,
+        reached: true,
+        at: "2026-12-03T10:00:09.000Z",
+      },
+      {
+        what: "download",
+        milliseconds: 21_000,
+        startedIn: null,
+        reached: true,
+        at: "2026-12-03T10:01:30.000Z",
+      },
+    ];
+    await db
+      .prepare("UPDATE import_jobs SET work = json_set(work, '$.fetches', json(?1)) WHERE id = ?2")
+      .bind(JSON.stringify(fetches), id)
+      .run();
+
+    const [card] = (await report()).cards;
+
+    // 9 s at work, 60 s up until the download was asked, 21 s at work, then 2 minutes to sleep.
+    expect(card?.containerMs).toBe(210_000);
+    expect(card?.containerDollars).toBeGreaterThan(0);
+  });
+
   it("offers nothing to compare with where it is not switched on, or to a member who is not the owner", async () => {
     expect((await report(elsewhere)).compareWith).toEqual([]);
     expect((await report(helper)).compareWith).toEqual([]);

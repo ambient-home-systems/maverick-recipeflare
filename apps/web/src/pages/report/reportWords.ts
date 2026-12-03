@@ -111,6 +111,23 @@ export function effortWords(
     .join(" ");
 }
 
+/**
+ * "The video fetcher was up 3 minutes: at most $0.00052 past what Workers Paid
+ * includes.": a video's Container time, at work and then waiting to sleep, and
+ * the most it can have cost. `each` says it of every video, for a sum. Nothing
+ * when no Container was asked anything.
+ */
+export function fetcherWords(
+  { containerMs, containerDollars }: { containerMs: number; containerDollars: number },
+  each = false,
+): string {
+  if (containerMs === 0) {
+    return "";
+  }
+  const lead = each ? "For each video the fetcher was up" : "The video fetcher was up";
+  return `${lead} ${tookWords(containerMs)}: at most ${dollarWords(containerDollars)} past what Workers Paid includes.`;
+}
+
 /** What a comparison is doing, or how it ended, when it has no review to show. */
 export function runStatus(run: ImportRun): string {
   switch (run.status) {
@@ -143,6 +160,10 @@ export type ReportSum = {
   neurons: number;
   /** Calls whose cost is not known, over all the cards: left out of `neurons`. */
   uncosted: number;
+  /** The fetcher's Container time for a video, on average, over the cards that used it. */
+  containerMs: number;
+  /** What that time cost for a video, at most, on average, in dollars. */
+  containerDollars: number;
   /**
    * Cards with nothing to measure because nothing was read: for the cook's own
    * reviews, those typed in by hand; for a profile, runs that failed.
@@ -157,6 +178,9 @@ const average = (values: readonly number[]) =>
 
 function sumOf(profile: string | null, runs: readonly ImportRun[], unread: number): ReportSum {
   const measured = runs.flatMap((run) => (run.review ? [{ review: run.review, run }] : []));
+  // A Container is a video's alone, so its time is averaged over the videos, not every card.
+  const fetched = measured.filter(({ run }) => run.containerMs > 0);
+  const dollars = fetched.reduce((sum, { run }) => sum + run.containerDollars, 0);
   return {
     profile,
     cards: measured.length,
@@ -167,6 +191,8 @@ function sumOf(profile: string | null, runs: readonly ImportRun[], unread: numbe
     milliseconds: average(measured.map(({ run }) => run.milliseconds)),
     neurons: average(measured.map(({ run }) => run.neurons)),
     uncosted: measured.reduce((sum, { run }) => sum + run.uncosted, 0),
+    containerMs: average(fetched.map(({ run }) => run.containerMs)),
+    containerDollars: fetched.length === 0 ? 0 : dollars / fetched.length,
   };
 }
 
