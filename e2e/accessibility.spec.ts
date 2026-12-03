@@ -14,10 +14,21 @@ import { emptyLibrary, makeRecipe } from "./helpers";
 test.use({ viewport: { width: 412, height: 6000 } });
 
 let slug = "";
+/** A video import, read by the scripted fetcher and model from what was said, waiting for review. */
+let videoImport = "";
 
 test.beforeAll(async ({ request }) => {
   await emptyLibrary(request);
   slug = (await makeRecipe(request, "Tomato Stew", { attachment: "tomato-stew-card.pdf" })).slug;
+  const started = await request.post("/api/v1/imports", {
+    data: { kind: "url", url: "https://www.youtube.com/shorts/SaidSoup001" },
+  });
+  videoImport = (await started.json()).id;
+  await expect
+    .poll(async () => (await (await request.get(`/api/v1/imports/${videoImport}`)).json()).status, {
+      timeout: 45_000,
+    })
+    .toBe("needs_review");
 });
 
 /** Findings that would stop someone using the screen. */
@@ -184,6 +195,26 @@ const screens: { name: string; open: (page: Page) => Promise<void> }[] = [
     open: async (page) => {
       await page.goto("/mock/review?scene=video-heard");
       await expect(page.getByText(/Written up by AI/)).toBeVisible();
+    },
+  },
+  {
+    name: "reviewing a video import, as the app made it",
+    open: async (page) => {
+      await page.goto(`/imports/${videoImport}/review`);
+      await expect(page.getByText(/what was said in it/)).toBeVisible();
+      await expect(page.getByText(/Heard in the video/).first()).toBeVisible();
+    },
+  },
+  {
+    name: "a video import's original, as the app made it",
+    open: async (page) => {
+      await page.goto(`/imports/${videoImport}/review`);
+      await page.getByRole("radio", { name: "Original" }).check({ force: true });
+      await expect(
+        page
+          .getByRole("complementary", { name: "Original" })
+          .getByRole("heading", { name: "Said in the video" }),
+      ).toBeVisible();
     },
   },
   {
