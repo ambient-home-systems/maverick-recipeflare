@@ -48,7 +48,7 @@ export type Review = {
    */
   fromParts?: string;
   /**
-   * True when a model wrote the steps in its own words from what a video said,
+   * True when a model wrote the steps in its own words from what a video said or showed,
    * rather than copying them (Phase 3 plan, decision 15). The screen says so.
    */
   stepsWritten?: boolean;
@@ -770,7 +770,7 @@ export function RecipeEditorScreen({
                 <span className="font-semibold">{review.from}</span>
                 {review.fromParts ? `: ${review.fromParts}` : ""}.
                 {review.stepsWritten
-                  ? " The steps are in its own words, from what was said: check them against the video."
+                  ? " The steps are in its own words, from the video: check them against it."
                   : review.byAi
                     ? " Check it against the original: it can misread."
                     : ""}{" "}

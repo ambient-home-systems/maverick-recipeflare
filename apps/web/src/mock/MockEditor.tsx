@@ -1,7 +1,7 @@
 import {
   type Asset,
   type Food,
-  fromSpeech,
+  fromTheVideo,
   ingredientParser,
   matchReading,
   newId,
@@ -367,7 +367,7 @@ function MockVideoReview({ scene }: { scene: keyof typeof VIDEO_SCENES }) {
   const review: Review = {
     from: importHost(job),
     fromParts: bookmark ? undefined : (writtenFrom(result.sourceText) ?? undefined),
-    stepsWritten: !bookmark && fromSpeech(result.sourceText),
+    stepsWritten: !bookmark && fromTheVideo(result.sourceText),
     sourceUrl: job.sourceUrl ?? undefined,
     openLabel: "Open the video",
     byAi: !bookmark,

@@ -4,7 +4,7 @@ import {
   type FetchedPost,
   type FetcherReason,
   type FetcherWant,
-  fromSpeech,
+  fromTheVideo,
   LIMITS,
   looksEnglish,
   namedSites,
@@ -410,12 +410,13 @@ async function captionsOf(
 }
 
 /**
- * How a video's steps are got: written from what was said when its words
- * include speech, copied as written otherwise (Phase 3 plan, decision 15).
- * Speech copied as it was said made a pile of chatter for steps.
+ * How a video's steps are got: written when its words include what was said
+ * or shown in it, copied as written when they are its post text alone (Phase 3
+ * plan, decision 15). Speech copied as it was said made a pile of chatter for
+ * steps, and words on screen come a few at a time.
  */
 async function stepsFrom(source: string, tools: ImportTools): Promise<StepsFrom> {
-  if (!fromSpeech(source)) {
+  if (!fromTheVideo(source)) {
     return { by: "copied" };
   }
   const foods = (await listFoods(tools.env.DB)).map((food) =>

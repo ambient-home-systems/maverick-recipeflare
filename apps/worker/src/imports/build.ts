@@ -1,6 +1,6 @@
 import { type DraftDoubt, LIMITS, RecipeDraft, readStatedDuration } from "@recipeflare/schema";
 import { z } from "zod";
-import { BUILD_PROMPT, SPOKEN_BUILD_PROMPT } from "../ai/prompts";
+import { BUILD_PROMPT, VIDEO_BUILD_PROMPT } from "../ai/prompts";
 import type { AiRunner } from "../ai/runner";
 import { PermanentImportError } from "./runner";
 import { quoted, type Source, sourceOf, wordsOf } from "./sourceCheck";
@@ -84,13 +84,13 @@ export const doubtText = (why: string) => why.trim().slice(0, LIMITS.doubtLength
 /**
  * How a recipe's steps were got from its text. `copied`: as written, every
  * word checked against the text. `written`: in a model's own words from what
- * a video said (Phase 3 plan, decision 15), checked for what they name, not
- * how they say it. `foods` are the household's foods, each as its name, plural
+ * a video said or showed (Phase 3 plan, decision 15), checked for what they
+ * name, not how they say it. `foods` are the household's foods, each as its name, plural
  * and other spellings, which a written step must not bring in.
  */
 export type StepsFrom = { by: "copied" } | { by: "written"; foods: readonly (readonly string[])[] };
 
-/** Numbers a transcript may spell out, as the figures a step may write them in. */
+/** Numbers a video may spell out, as the figures a step may write them in. */
 const NUMBER_WORDS: Record<string, string> = {
   one: "1",
   two: "2",
@@ -133,9 +133,9 @@ function numbersOf(text: string): string[] {
 }
 
 /**
- * What a step written from a video names that the video did not say: a
+ * What a step written from a video names that the video did not give: a
  * number (an amount, a time, a temperature, a size) or one of the household's
- * foods. Rewording is not checked: speech is never in a step's words.
+ * foods. Rewording is not checked: a written step is never in the video's words.
  */
 export function unsaid(
   written: string,
@@ -199,7 +199,7 @@ export function draftFromReading(
       doubt(where, "Is not written this way in the text. Check the amount and the wording.");
     }
   });
-  /** A step or note written from a video, flagged when it names what the video did not say. */
+  /** A step or note written from a video, flagged when it names what the video did not give. */
   const named = (where: string, written: string) => {
     if (from.by !== "written") {
       invented(where, written);
@@ -209,7 +209,7 @@ export function draftFromReading(
     if (absent.length > 0) {
       doubt(
         where,
-        `Names what the video did not say: ${quoted(absent)}. Check it against the video.`,
+        `Names what the video did not give: ${quoted(absent)}. Check it against the video.`,
       );
     }
   };
@@ -289,7 +289,7 @@ export function doubtsAbout(
 
 /**
  * Asks a model to copy the recipe out of `text`, or, for a video whose recipe
- * was said, to copy its ingredients and write its steps, and checks what it wrote.
+ * was said or shown, to copy its ingredients and write its steps, and checks what it wrote.
  */
 export async function buildDraft(
   text: string,
@@ -299,7 +299,7 @@ export async function buildDraft(
   if (text.trim() === "") {
     throw tooThin();
   }
-  const prompt = from.by === "written" ? SPOKEN_BUILD_PROMPT : BUILD_PROMPT;
+  const prompt = from.by === "written" ? VIDEO_BUILD_PROMPT : BUILD_PROMPT;
   const answer = await ai.run({
     task: "build",
     promptVersion: prompt.version,

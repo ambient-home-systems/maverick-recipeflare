@@ -9,7 +9,7 @@ import {
 } from "@recipeflare/schema";
 import { fixtureMember } from "@recipeflare/schema/fixtures";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { BUILD_PROMPT, SPOKEN_BUILD_PROMPT } from "../src/ai/prompts";
+import { BUILD_PROMPT, VIDEO_BUILD_PROMPT } from "../src/ai/prompts";
 import { createAiRunner } from "../src/ai/runner";
 import { createImportJob, loadImportJob, loadImportJobForRun } from "../src/db/importJobs";
 import type { FetcherAnswer, FetcherTool } from "../src/fetcher";
@@ -747,8 +747,8 @@ describe("reading what a video has", () => {
     expect(whisper).toHaveLength(2);
     // Each call is in the import's record, the listening with the seconds it heard.
     const calls = (await kept(created.id))?.calls ?? [];
-    // A recipe that was said has its steps written from what was said, not copied (decision 15).
-    expect(calls.find((call) => call.task === "build")?.prompt).toBe(SPOKEN_BUILD_PROMPT.version);
+    // A recipe that was said has its steps written, not copied (decision 15).
+    expect(calls.find((call) => call.task === "build")?.prompt).toBe(VIDEO_BUILD_PROMPT.version);
     expect(calls.map((call) => [call.task, call.audioSeconds ?? null])).toEqual([
       ["listen", 600],
       ["listen", 120],
@@ -835,5 +835,8 @@ describe("reading what a video has", () => {
     expect((await job(created.id)).result?.sourceText).toContain(
       "Words on screen:\nGarlic Bread\n\nBake at 400",
     );
+    // Nothing was said: its steps are written from the words on screen all the same (decision 15).
+    const calls = (await kept(created.id))?.calls ?? [];
+    expect(calls.find((call) => call.task === "build")?.prompt).toBe(VIDEO_BUILD_PROMPT.version);
   });
 });

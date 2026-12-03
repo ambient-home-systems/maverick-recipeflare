@@ -227,13 +227,15 @@ export function videoSourceParts(text: string): { part: VideoPart; label: string
 }
 
 /**
- * Whether a video's draft was written from speech: its words include what was
- * said in it or its captions. Its steps are then written in a model's own
- * words from what was said, not copied (the owner's decision of 3 Dec 2026,
- * Phase 3 plan, decision 15); the Worker asks for them that way and review says so.
+ * Whether a video's draft was written from the video itself: its words include
+ * what was said in it, its captions or the words on screen, not only its post
+ * text. Its steps are then written in a model's own words, not copied (the
+ * owner's decisions of 3 Dec 2026, Phase 3 plan, decision 15): speech wanders
+ * and words on screen come a few at a time, and neither copied is a method.
+ * The Worker asks for them that way and review says so.
  */
-export function fromSpeech(sourceText: string | null): boolean {
+export function fromTheVideo(sourceText: string | null): boolean {
   return videoSourceParts(sourceText ?? "").some(
-    ({ part, text }) => (part === "heard" || part === "captions") && text.trim() !== "",
+    ({ part, text }) => part !== "post" && text.trim() !== "",
   );
 }

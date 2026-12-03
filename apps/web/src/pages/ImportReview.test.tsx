@@ -1083,9 +1083,9 @@ describe("reviewing a video a model wrote up", () => {
     expect(screen.getByText(/Written up by AI from/).textContent).toContain(
       "a YouTube video: its post text, what was said in it and the words on screen.",
     );
-    // Its steps were written from what was said, and review says so (decision 15).
+    // Its steps were written from the video, not copied, and review says so (decision 15).
     expect(screen.getByText(/Written up by AI from/).textContent).toContain(
-      "The steps are in its own words, from what was said: check them against the video.",
+      "The steps are in its own words, from the video: check them against it.",
     );
     const original = screen.getByRole("complementary", { name: "Original" });
     expect(

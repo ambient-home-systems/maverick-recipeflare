@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  fromSpeech,
+  fromTheVideo,
   namedSites,
   postHasRecipe,
   postPieces,
@@ -149,16 +149,22 @@ describe("videoSource and videoSourceParts", () => {
   });
 });
 
-describe("fromSpeech", () => {
-  it("is true when a video's words include what was said in it or its captions", () => {
-    expect(fromSpeech(videoSource({ post: "Dinner!", heard: "You need two eggs." }))).toBe(true);
-    expect(fromSpeech(videoSource({ captions: "You need two eggs." }))).toBe(true);
+describe("fromTheVideo", () => {
+  it("is true when a video's words include what was said in it, its captions or the words on screen", () => {
+    expect(fromTheVideo(videoSource({ post: "Dinner!", heard: "You need two eggs." }))).toBe(true);
+    expect(fromTheVideo(videoSource({ captions: "You need two eggs." }))).toBe(true);
+    expect(fromTheVideo(videoSource({ post: "Dinner!", screen: "2 eggs\nbake 20 min" }))).toBe(
+      true,
+    );
+    expect(fromTheVideo(videoSource({ screen: "2 eggs" }))).toBe(true);
   });
 
-  it("is false for a post text alone, words on screen alone, or nothing", () => {
-    expect(fromSpeech(videoSource({ post: "Ingredients:\n2 eggs" }))).toBe(false);
-    expect(fromSpeech(videoSource({ post: "Dinner!", screen: "2 eggs" }))).toBe(false);
-    expect(fromSpeech(null)).toBe(false);
-    expect(fromSpeech("")).toBe(false);
+  it("is false for a post text alone, empty parts, or nothing", () => {
+    expect(fromTheVideo(videoSource({ post: "Ingredients:\n2 eggs" }))).toBe(false);
+    expect(
+      fromTheVideo(videoSource({ post: "Ingredients:\n2 eggs", heard: " ", screen: "" })),
+    ).toBe(false);
+    expect(fromTheVideo(null)).toBe(false);
+    expect(fromTheVideo("")).toBe(false);
   });
 });
