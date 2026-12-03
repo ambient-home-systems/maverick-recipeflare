@@ -273,9 +273,9 @@ To see it work on staging: import a TikTok, an Instagram Reel and a YouTube Shor
 
 **Instagram cookies.** Instagram answered the checks of T3.1 without a sign-in, so there are none. If it starts to refuse ("requires a log in", "login required"), make an Instagram account for this alone, never the household's own, sign in to it in a browser, export its cookies in the Netscape format, and add the whole file as the secret `INSTAGRAM_COOKIES` of the GitHub environment. Deploy; the fetcher uses them for Instagram links only, from its next start. That account may be flagged by Instagram; the build plan accepted that.
 
-## Sending a link from a phone
+## Sending a link from a phone or by email
 
-As well as pasting a link on Add, a phone can send one from the app it is in: an Android phone through its share sheet, an iPhone through a Shortcut. Either way the link becomes the same import as a pasted one, made by the member whose phone it is.
+As well as pasting a link on Add, a phone can send one from the app it is in: an Android phone through its share sheet, an iPhone through a Shortcut. And any device can email one. Every way, the link becomes the same import as a pasted one, made by the member who sent it.
 
 ### Android: the share sheet (T3.7)
 
@@ -312,6 +312,25 @@ The Shortcut carries the token's secret, so never share it or post it: a Shortcu
 **To check it** (staging first): share a TikTok, an Instagram Reel and a YouTube video, each from its own app (**Share**, then **More** or the iPhone's own share sheet, then **Send to Recipeflare**). Each should say "Sent to Recipeflare", and each should be on the list as that member's import. Then change one character of the secret in the Shortcut and share again: it should say "Not sent", and nothing should be imported.
 
 **If the headers are not sent.** If every share says "Not sent" while the token, the policy and the secret are right, the Shortcut may not be sending its headers. Build it the other way instead, which needs no token: after step 4, add **URL Encode** on the Item from List, then a **Text** action holding `https://`, the hostname, `/add/shared?url=` and the URL-encoded text, then **Open URLs**. Sharing then opens the shared page in Safari, signed in as Safari is, and you press **Import** there. Say which way worked: the plan records it.
+
+### Any device: email (T3.9)
+
+A link mailed to the household's recipes address is imported in the sender's name. The Worker acts only on a message from a member's own address (the one they sign in with) that Cloudflare found to pass DMARC, and takes the first link in its words. Anything else is rejected, with a reason the sender's mail server reports, and nothing is imported: a message from anyone else, a forwarded one, one with no link (a link in an attachment is not read), and one over 2 MiB. Nothing is sent back; the import is on the list.
+
+**Once, in the Cloudflare dashboard**, on the domain the app's hostnames are in:
+
+1. **Email** > **Email Routing**, and turn it on. Cloudflare adds the MX and SPF records it needs. **If the domain already receives mail somewhere else**, do not let it replace those MX records: read Cloudflare's Email Routing pages on subdomains first, and use one of those for the recipes address instead.
+2. **Routing rules** > **Custom addresses** > **Create address**. Choose the address (decision 6's default is a `recipes` address), set the action to **Send to a Worker**, and choose the production Worker, `recipeflare`. To try it on staging first, make a second address the same way, sent to `recipeflare-staging`, and remove it afterwards.
+
+Nothing in GitHub changes: the address and its route live only in Cloudflare, and the repository never names them.
+
+**To check it**: from a member's phone, share a recipe page and a video to the Mail app, or paste their links into a new message, and send it to the address. Each should appear on the list as that member's import within a few seconds. Send one from an address that is not a member's: it should come back refused, and nothing should be imported. Forward a message with a link in it: it should come back refused too.
+
+**On a computer**, with `pnpm dev` running, a message can be posted to the local Worker. Write the `Authentication-Results` line in by hand, as Email Routing would, and send it from `DEV_MEMBER_EMAIL`, after opening the app once so that you are a member:
+
+```bash
+printf 'Authentication-Results: mx.cloudflare.net; dmarc=pass\r\nFrom: you@example.com\r\nTo: recipes@example.com\r\nSubject: Soup\r\nMessage-ID: <1@example.com>\r\n\r\nhttps://kitchen.example.com/recipes/soup\r\n' | curl --request POST 'http://localhost:8787/cdn-cgi/local/email' --url-query 'from=you@example.com' --url-query 'to=recipes@example.com' --data-binary @-
+```
 
 ## The database
 
