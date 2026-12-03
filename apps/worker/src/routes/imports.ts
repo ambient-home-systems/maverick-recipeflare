@@ -24,7 +24,6 @@ import {
   createImportJob,
   createPhotoImportJob,
   deleteImportJob,
-  failImportJob,
   importCalls,
   importReport,
   listOpenImportJobs,
@@ -36,29 +35,9 @@ import {
   typeByHand,
 } from "../db/importJobs";
 import { errorBody, invalid, jsonBody, notFound, queryParams } from "../http";
-import type { ImportMessage } from "../imports/runner";
+import { enqueue, startLinkImport } from "../imports/start";
 import { followShortLink } from "../imports/video";
 import { removeAssets, removeImportMedia } from "../media";
-
-/**
- * Puts a job on the queue. Saving the job and sending its message are two
- * steps; if the send fails the job is marked failed and returned as it is, so
- * the app shows it and offers to try again.
- */
-async function enqueue(c: Context<AppEnv>, job: ImportJob): Promise<ImportJob> {
-  try {
-    const message: ImportMessage = { jobId: job.id, stage: job.stage };
-    await c.env.IMPORT_QUEUE.send(message);
-    return job;
-  } catch (error) {
-    console.error("import: could not queue a job", error);
-    await failImportJob(c.env.DB, job.id, {
-      code: "not_queued",
-      message: "The import could not be started. Try again.",
-    });
-    return (await loadImportJob(c.env.DB, job.id)) ?? job;
-  }
-}
 
 /** A link is a line of text. A page sent from a browser is its JSON-LD, and pasted text is text: both are capped. */
 const importBody = bodyLimit({
@@ -93,7 +72,7 @@ export const importRoutes = new Hono<AppEnv>()
       if ("refused" in job) {
         return invalid(c, [{ path: ["photos"], message: job.refused }]);
       }
-      return c.json(await enqueue(c, job), 202);
+      return c.json(await enqueue(c.env, job), 202);
     }
     if (request.kind === "text") {
       const job = await createImportJob(
@@ -101,20 +80,7 @@ export const importRoutes = new Hono<AppEnv>()
         { kind: "text", sourceUrl: null, input: { text: request.text } },
         c.get("member").id,
       );
-      return c.json(await enqueue(c, job), 202);
-    }
-    // A link to a video is a video import (docs/phase-3-plan.md §4.1). A short link is
-    // followed first, so the video is known by its own address; one that cannot be is kept
-    // as given. A page sent by the cook's browser is that page, and is read as one.
-    const video = request.page ? null : videoLink(request.url);
-    if (video !== null) {
-      const url = video.id === null ? await followShortLink(request.url, fetch) : request.url;
-      const job = await createImportJob(
-        c.env.DB,
-        { kind: "video", sourceUrl: url, input: { url, platform: video.platform } },
-        c.get("member").id,
-      );
-      return c.json(await enqueue(c, job), 202);
+      return c.json(await enqueue(c.env, job), 202);
     }
     const page = request.page
       ? { siteName: request.page.siteName, blocks: request.page.blocks, text: request.page.text }
@@ -124,13 +90,9 @@ export const importRoutes = new Hono<AppEnv>()
         { path: ["page", "blocks"], message: "That page is too large to import" },
       ]);
     }
-    const job = await createImportJob(
-      c.env.DB,
-      { kind: request.kind, sourceUrl: request.url, input: { url: request.url, page } },
-      c.get("member").id,
-    );
+    const job = await startLinkImport(c.env, { url: request.url, page }, c.get("member").id, fetch);
     // 202: the import has been taken on, not done.
-    return c.json(await enqueue(c, job), 202);
+    return c.json(job, 202);
   })
   // How each saved import was changed in review, and how other profiles did on the same cards.
   .get("/report", async (c) => {
@@ -155,7 +117,7 @@ export const importRoutes = new Hono<AppEnv>()
     }
     const { jobs, waiting } = await startComparisons(c.env.DB, profile, c.get("member").id);
     for (const job of jobs) {
-      await enqueue(c, job);
+      await enqueue(c.env, job);
     }
     const body: CompareResponse = { started: jobs.length, waiting };
     return c.json(body, 202);
@@ -198,7 +160,7 @@ export const importRoutes = new Hono<AppEnv>()
     const id = idParam(c);
     const job = id ? await requeueImportJob(c.env.DB, id) : null;
     // Only a failed import can be tried again.
-    return job ? c.json(await enqueue(c, job), 202) : notFound(c);
+    return job ? c.json(await enqueue(c.env, job), 202) : notFound(c);
   })
   // A card that could not be read, or text no recipe was made of, typed in from what was sent.
   .post("/:id/by-hand", async (c) => {
@@ -222,7 +184,7 @@ export const importRoutes = new Hono<AppEnv>()
     // What the draft was made from is what review shows beside it. A draft
     // read from a page's own data has no such text: its own words stand in.
     const job = await requeueForTranslation(c.env.DB, id, waiting.result?.sourceText || words);
-    return job ? c.json(await enqueue(c, job), 202) : notFound(c);
+    return job ? c.json(await enqueue(c.env, job), 202) : notFound(c);
   })
   .delete("/:id", async (c) => {
     const id = idParam(c);

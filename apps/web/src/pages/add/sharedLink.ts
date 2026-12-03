@@ -1,4 +1,4 @@
-import { UrlImportRequest, videoLink } from "@recipeflare/schema";
+import { firstLink, videoLink } from "@recipeflare/schema";
 import { articleFor, PLATFORMS } from "../recipes/ImportRow";
 
 /**
@@ -24,9 +24,6 @@ export function sharedFrom(raw: Record<string, unknown>): Shared {
   return shared;
 }
 
-/** Punctuation that ends a sentence around a link, not the link: "see https://x.com/a)." */
-const TRAILING = /[).,;:!?'"’”»\]]+$/;
-
 /**
  * The link to import: the first `http` or `https` address in the shared `url`,
  * then in `text`, then in `title`. Null when none of them has one the app can
@@ -34,12 +31,9 @@ const TRAILING = /[).,;:!?'"’”»\]]+$/;
  */
 export function sharedLink(shared: Shared): string | null {
   for (const field of [shared.url, shared.text, shared.title]) {
-    for (const found of (field ?? "").matchAll(/https?:\/\/[^\s<>"]+/gi)) {
-      const candidate = found[0].replace(TRAILING, "");
-      const request = UrlImportRequest.safeParse({ kind: "url", url: candidate });
-      if (request.success) {
-        return request.data.url;
-      }
+    const link = firstLink(field ?? "");
+    if (link !== null) {
+      return link;
     }
   }
   return null;

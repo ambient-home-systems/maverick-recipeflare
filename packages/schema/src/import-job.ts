@@ -131,6 +131,28 @@ export const UrlImportRequest = z.object({
 });
 export type UrlImportRequest = z.infer<typeof UrlImportRequest>;
 
+/** Punctuation that ends a sentence around a link, not the link: "see https://x.com/a)." */
+const AFTER_A_LINK = /[).,;:!?'"’”»\]]+$/;
+
+/**
+ * The first `http` or `https` address in some text that the app can import,
+ * with the punctuation a sentence puts after it left off. Null when there is
+ * none. Used for a link shared from another app and a link sent by email,
+ * where the link comes among words of their own.
+ */
+export function firstLink(text: string): string | null {
+  for (const found of text.matchAll(/https?:\/\/[^\s<>"]+/gi)) {
+    const request = UrlImportRequest.safeParse({
+      kind: "url",
+      url: found[0].replace(AFTER_A_LINK, ""),
+    });
+    if (request.success) {
+      return request.data.url;
+    }
+  }
+  return null;
+}
+
 /** Body of `POST /imports` for text pasted in: a recipe copied from anywhere, to be made into a draft. */
 export const TextImportRequest = z.object({
   kind: z.literal("text"),
