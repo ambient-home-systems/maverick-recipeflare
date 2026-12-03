@@ -7,6 +7,7 @@ import {
   costWords,
   dollarWords,
   effortWords,
+  fetcherWords,
   runStatus,
   summarise,
   sumWords,
@@ -39,6 +40,8 @@ const run = (profile: string | null, changes: Partial<ImportRun> = {}): ImportRu
   milliseconds: 10_000,
   neurons: 100,
   uncosted: 0,
+  containerMs: 0,
+  containerDollars: 0,
   ...changes,
 });
 const card = (changes: Partial<ReportCard> = {}): ReportCard => ({
@@ -117,6 +120,19 @@ describe("what a review says", () => {
     expect(effortWords({ milliseconds: 0, neurons: 0, uncosted: 0 })).toBe("");
   });
 
+  it("says how long a video's fetcher was up, and the most it cost", () => {
+    const fetched = { containerMs: 165_000, containerDollars: 0.00068 };
+
+    expect(fetcherWords(fetched)).toBe(
+      "The video fetcher was up 3 minutes: at most $0.00068 past what Workers Paid includes.",
+    );
+    expect(fetcherWords(fetched, true)).toBe(
+      "For each video the fetcher was up 3 minutes: at most $0.00068 past what Workers Paid includes.",
+    );
+    // A card, a page, or a video whose fetcher was never reached.
+    expect(fetcherWords({ containerMs: 0, containerDollars: 0 })).toBe("");
+  });
+
   it("says what a comparison with no result is doing, or why it has none", () => {
     expect(runStatus(run("gemma", { status: "queued", review: null }))).toBe("Waiting to start");
     expect(runStatus(run("gemma", { status: "running", review: null }))).toBe("Reading it again");
@@ -173,6 +189,8 @@ describe("the report added up", () => {
         // 100 and 301, each to the nearest Neuron.
         neurons: 201,
         uncosted: 0,
+        containerMs: 0,
+        containerDollars: 0,
       },
       {
         profile: "gemma",
@@ -184,6 +202,8 @@ describe("the report added up", () => {
         milliseconds: 30_000,
         neurons: 80,
         uncosted: 0,
+        containerMs: 0,
+        containerDollars: 0,
       },
       {
         profile: "qwen",
@@ -195,8 +215,21 @@ describe("the report added up", () => {
         milliseconds: 60_000,
         neurons: 650,
         uncosted: 1,
+        containerMs: 0,
+        containerDollars: 0,
       },
     ]);
+  });
+
+  it("averages a fetcher's time over the videos alone", () => {
+    const [own] = summarise([
+      card({ kind: "video", containerMs: 120_000, containerDollars: 0.0004 }),
+      card({ kind: "video", containerMs: 180_000, containerDollars: 0.0006 }),
+      card(),
+    ]);
+
+    expect(own).toMatchObject({ cards: 3, containerMs: 150_000 });
+    expect(own?.containerDollars).toBeCloseTo(0.0005);
   });
 
   it("leaves out a name with nothing measured yet", () => {

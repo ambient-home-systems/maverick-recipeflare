@@ -11,6 +11,7 @@ import {
   changesDetail,
   changesHeadline,
   effortWords,
+  fetcherWords,
   isUnderWay,
   runStatus,
   summarise,
@@ -47,6 +48,7 @@ function RunResult({ lead, run }: { lead: string; run: ImportRun }) {
         ) : null}
         <span>
           <span className="font-semibold">{lead}:</span> {runStatus(run)}
+          {fetcherWords(run) ? ` ${fetcherWords(run)}` : ""}
         </span>
       </p>
     );
@@ -61,6 +63,7 @@ function RunResult({ lead, run }: { lead: string; run: ImportRun }) {
         </span>
         {detail ? ` ${detail}` : ""}
         {effortWords(run) ? ` ${effortWords(run)}` : ""}
+        {fetcherWords(run) ? ` ${fetcherWords(run)}` : ""}
       </p>
       {warning ? (
         <p className="mt-1 flex items-start gap-2 text-sm font-semibold">
@@ -239,6 +242,7 @@ export function ImportReportScreen({
                       <span className="block text-sm">
                         {sumWords(sum)}
                         {effortWords(sum, true) ? ` ${effortWords(sum, true)}` : ""}
+                        {fetcherWords(sum, true) ? ` ${fetcherWords(sum, true)}` : ""}
                       </span>
                     </li>
                   ))}

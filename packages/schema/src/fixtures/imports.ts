@@ -328,18 +328,41 @@ const compared = (number: number, profile: string, run: Partial<ImportRun> = {})
   milliseconds: 21_000,
   neurons: 85,
   uncosted: 0,
+  containerMs: 0,
+  containerDollars: 0,
   ...run,
 });
 
 /**
- * The import report, with one import in each state the page has to show: an
- * amount corrected without a warning, a card still being run again, a run that
- * failed, a link no model read, and an import saved before the record was
- * kept. The numbers are invented; the titles are the invented fixture recipes'.
+ * The import report, with one import in each state the page has to show: a
+ * video and its fetcher's time, an amount corrected without a warning, a card
+ * still being run again, a run that failed, a link no model read, and an
+ * import saved before the record was kept. The numbers are invented; the titles are the invented fixture recipes'.
  */
 export const fixtureImportReport: ImportReport = {
   compareWith: ["standard", "gemma", "qwen"],
   cards: [
+    {
+      // A video whose recipe was only said: its audio and frames fetched, listened to and read.
+      id: fixtureId(IMPORT_JOB_GROUP, 48),
+      kind: "video",
+      title: "Meat Loaf",
+      slug: "meat-loaf",
+      byHand: false,
+      savedAt: "2026-11-25T18:40:00.000Z",
+      profile: "standard",
+      status: "completed",
+      review: review("standard", {
+        ingredients: { same: 7, moved: 0, changed: 1, added: 0, removed: 0 },
+      }),
+      error: null,
+      milliseconds: 38_000,
+      neurons: 420,
+      uncosted: 0,
+      containerMs: 165_000,
+      containerDollars: 0.00068,
+      comparisons: [],
+    },
     {
       id: fixtureId(IMPORT_JOB_GROUP, 20),
       kind: "photo",
@@ -358,6 +381,8 @@ export const fixtureImportReport: ImportReport = {
       milliseconds: 24_500,
       neurons: 310,
       uncosted: 0,
+      containerMs: 0,
+      containerDollars: 0,
       comparisons: [
         compared(21, "gemma", {
           review: review("gemma", {
@@ -385,6 +410,8 @@ export const fixtureImportReport: ImportReport = {
       milliseconds: 19_800,
       neurons: 280,
       uncosted: 0,
+      containerMs: 0,
+      containerDollars: 0,
       comparisons: [
         compared(24, "gemma", {
           review: review("gemma", {
@@ -414,6 +441,8 @@ export const fixtureImportReport: ImportReport = {
       milliseconds: 14_000,
       neurons: 230,
       uncosted: 0,
+      containerMs: 0,
+      containerDollars: 0,
       comparisons: [
         compared(27, "gemma", {
           status: "failed",
@@ -439,6 +468,8 @@ export const fixtureImportReport: ImportReport = {
       milliseconds: 0,
       neurons: 0,
       uncosted: 0,
+      containerMs: 0,
+      containerDollars: 0,
       comparisons: [],
     },
     {
@@ -457,6 +488,8 @@ export const fixtureImportReport: ImportReport = {
       milliseconds: 180_000,
       neurons: 30,
       uncosted: 2,
+      containerMs: 0,
+      containerDollars: 0,
       comparisons: [
         compared(31, "standard", {
           status: "failed",
@@ -488,6 +521,8 @@ export const fixtureImportReport: ImportReport = {
       milliseconds: 31_000,
       neurons: 0,
       uncosted: 0,
+      containerMs: 0,
+      containerDollars: 0,
       comparisons: [],
     },
   ],

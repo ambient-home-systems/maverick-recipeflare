@@ -4,7 +4,8 @@ import { fixtureMember } from "@recipeflare/schema/fixtures";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createAiRunner } from "../src/ai/runner";
 import { STAND_IN_HEARD, standInBinding as scriptedModel } from "../src/ai/standIn";
-import { createImportJob, loadImportJob } from "../src/db/importJobs";
+import { createImportJob, loadImportJob, loadImportJobForRun } from "../src/db/importJobs";
+import type { FetcherTool } from "../src/fetcher";
 import { fetcherFor } from "../src/fetcher";
 import { STAND_IN_POST, STAND_IN_SAID, standInFetcher } from "../src/fetcher/standIn";
 import { IMPORT_HANDLERS } from "../src/imports/handlers";
@@ -42,7 +43,15 @@ describe("a video import with the stand-in fetcher and the stand-in model", () =
     send: async () => {},
   };
 
-  async function importOf(url: string) {
+  /** What the job kept of what it asked the fetcher. */
+  const fetchesOf = async (id: string) =>
+    ((await loadImportJobForRun(db, id))?.work.fetches ?? []).map(({ what, reached, failed }) => ({
+      what,
+      reached,
+      ...(failed ? { failed } : {}),
+    }));
+
+  async function importOf(url: string, fetcher: FetcherTool | null = standInFetcher) {
     const created = await createImportJob(
       db,
       { kind: "video", sourceUrl: url, input: { url, platform: "tiktok" } },
@@ -55,7 +64,7 @@ describe("a video import with the stand-in fetcher and the stand-in model", () =
         return { job: at, stages };
       }
       stages.push(at.stage);
-      await runImportJob(created.id, IMPORT_HANDLERS, tools, at.stage);
+      await runImportJob(created.id, IMPORT_HANDLERS, { ...tools, fetcher }, at.stage);
     }
     throw new Error("the import did not finish");
   }
@@ -67,6 +76,8 @@ describe("a video import with the stand-in fetcher and the stand-in model", () =
 
     expect(stages).toEqual([null, "build"]);
     expect(job.status).toBe("needs_review");
+    // What it asked the fetcher is kept with it, for the report to say what the Container's time cost.
+    expect(await fetchesOf(job.id)).toEqual([{ what: "probe", reached: true }]);
     expect(job.result).toMatchObject({ readBy: "ai", sourceText: STAND_IN_POST, issues: [] });
     expect(job.result?.draft).toMatchObject({
       title: "Stand-in toast",
@@ -84,6 +95,10 @@ describe("a video import with the stand-in fetcher and the stand-in model", () =
 
     expect(stages).toEqual([null, "download", "listen:1", "frames", "build"]);
     expect(job.status).toBe("needs_review");
+    expect(await fetchesOf(job.id)).toEqual([
+      { what: "probe", reached: true },
+      { what: "download", reached: true },
+    ]);
     expect(job.result?.sourceText).toBe(
       `Post text:\n${STAND_IN_SAID}\n\nSaid in the video:\n${STAND_IN_HEARD}\n\nWords on screen:\nToast for one`,
     );
@@ -109,5 +124,40 @@ describe("a video import with the stand-in fetcher and the stand-in model", () =
     expect(stages).toEqual([null]);
     expect(job.status).toBe("needs_review");
     expect(job.result).toMatchObject({ readBy: "link", sourceText: null });
+    // The Container was up to be turned away.
+    expect(await fetchesOf(job.id)).toEqual([{ what: "probe", reached: true, failed: "refused" }]);
+  });
+
+  it("keeps nothing for an install with no fetcher, and no Container time for one that was not reached", async () => {
+    const none = await importOf(
+      "https://www.tiktok.com/@nofetcher/video/7400000000000000104",
+      null,
+    );
+    expect(none.job.result).toMatchObject({ readBy: "link" });
+    expect(await fetchesOf(none.job.id)).toEqual([]);
+
+    const unreachable: FetcherTool = {
+      ...standInFetcher,
+      async probe() {
+        return {
+          probe: {
+            ok: false,
+            ytDlp: "unknown",
+            milliseconds: 0,
+            reason: "unavailable",
+            detail: "Not here",
+          },
+          startedIn: null,
+        };
+      },
+    };
+    // Unavailable is tried again until the last attempt, then kept as a link.
+    const { job } = await importOf(
+      "https://www.tiktok.com/@unreached/video/7400000000000000105",
+      unreachable,
+    );
+    const fetches = await fetchesOf(job.id);
+    expect(fetches.length).toBeGreaterThan(0);
+    expect(fetches.every((fetch) => !fetch.reached && fetch.failed === "unavailable")).toBe(true);
   });
 });

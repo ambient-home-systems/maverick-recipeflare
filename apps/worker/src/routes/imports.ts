@@ -5,7 +5,6 @@ import {
   draftText,
   Id,
   type ImportDetail,
-  type ImportJob,
   type ImportListResponse,
   type ImportReport,
   ImportRequest,

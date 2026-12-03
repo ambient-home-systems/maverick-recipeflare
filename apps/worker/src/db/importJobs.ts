@@ -16,6 +16,7 @@ import {
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { costOf } from "../ai/cost";
+import { containerCost } from "../fetcher/cost";
 import { assets, importJobs, recipes } from "./schema";
 
 /**
@@ -66,13 +67,33 @@ export type AiCallRecord = {
 };
 
 /**
+ * One thing a job asked of the video fetcher, and how long it took: what the
+ * Container's time is worked out from (`fetcher/cost.ts`). Never the link.
+ */
+export type FetchRecord = {
+  what: "probe" | "download";
+  /** From asking to the answer, files handed over included, as the Worker saw it. */
+  milliseconds: number;
+  /** How long the Container took to start, when it had to; null when it was awake. */
+  startedIn: number | null;
+  /** False when no Container answered: none on this install, or one that could not be reached. */
+  reached: boolean;
+  /** The fetcher's reason when it gave nothing: refused, not found, failed. */
+  failed?: string;
+  /** When the answer came. */
+  at: string;
+};
+
+/**
  * What a staged import has gathered so far. A stage reads it, does its one
- * thing, and hands back what the next stage needs. `calls` and `steps` are the
+ * thing, and hands back what the next stage needs. `calls`, `fetches` and `steps` are the
  * runner's own; the rest is the handler's.
  */
 export type JobWork = {
   /** The model calls made for this job, in order. */
   calls?: AiCallRecord[];
+  /** What this job asked of the video fetcher, in order. */
+  fetches?: FetchRecord[];
   /** How many stages the job has finished. */
   steps?: number;
   [key: string]: unknown;
@@ -542,6 +563,8 @@ type ReportRow = {
   ms: number;
   /** The job's record of its model calls, as JSON. */
   calls: string | null;
+  /** The job's record of what it asked the video fetcher, as JSON. */
+  fetches: string | null;
 };
 
 function toRun(row: ReportRow, input: JobInput): ImportRun {
@@ -555,6 +578,7 @@ function toRun(row: ReportRow, input: JobInput): ImportRun {
       row.error_code === null ? null : { code: row.error_code, message: row.error_message ?? "" },
     milliseconds: Math.max(0, Math.round(row.ms)),
     ...costOf(row.calls === null ? [] : (JSON.parse(row.calls) as AiCallRecord[])),
+    ...containerCost(row.fetches === null ? [] : (JSON.parse(row.fetches) as FetchRecord[])),
   };
 }
 
@@ -571,7 +595,8 @@ export async function importReport(db: D1Database): Promise<ReportCard[]> {
        json_extract(j.result, '$.readBy') AS read_by,
        (SELECT COALESCE(SUM(json_extract(value, '$.milliseconds')), 0)
           FROM json_each(j.work, '$.calls')) AS ms,
-       json_extract(j.work, '$.calls') AS calls`;
+       json_extract(j.work, '$.calls') AS calls,
+       json_extract(j.work, '$.fetches') AS fetches`;
   const [saved, compared] = await db.batch<ReportRow>([
     db
       .prepare(

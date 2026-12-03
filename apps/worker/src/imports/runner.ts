@@ -16,6 +16,7 @@ import {
   advanceImportJob,
   claimImportJob,
   countAiImports,
+  type FetchRecord,
   failImportJob,
   finishComparison,
   finishImportJob,
@@ -301,6 +302,44 @@ function aiForJob(
 }
 
 /**
+ * The video fetcher one job is handed: the install's, with everything asked of
+ * it written down in `fetches`, to be kept with the job. What the Container's
+ * time cost is worked out from these (`fetcher/cost.ts`).
+ */
+function fetcherForJob(fetcher: FetcherTool, fetches: FetchRecord[]): FetcherTool {
+  const record = (
+    what: FetchRecord["what"],
+    started: number,
+    answer: { ok: true } | { ok: false; reason: string },
+    startedIn: number | null,
+  ) => {
+    fetches.push({
+      what,
+      milliseconds: Date.now() - started,
+      startedIn,
+      // An install with no Container, or one that could not be reached, ran nothing.
+      reached: answer.ok || answer.reason !== "unavailable",
+      ...(answer.ok ? {} : { failed: answer.reason }),
+      at: new Date().toISOString(),
+    });
+  };
+  return {
+    async probe(url) {
+      const started = Date.now();
+      const answer = await fetcher.probe(url);
+      record("probe", started, answer.probe, answer.startedIn);
+      return answer;
+    },
+    async download(url, want, keep) {
+      const started = Date.now();
+      const answer = await fetcher.download(url, want, keep);
+      record("download", started, answer, null);
+      return answer;
+    },
+  };
+}
+
+/**
  * Runs one stage of one job. Safe to call again for the same job: a job a
  * person already has is left alone, a message for a stage the job has left
  * is dropped, and a stage that was running when its last attempt died is
@@ -339,12 +378,19 @@ export async function runImportJob(
   }
 
   const calls: AiCallRecord[] = [...(loaded.work.calls ?? [])];
-  const made = calls.length;
-  /** What the job has gathered, with every model call made so far, this run's included. */
-  const withCalls = (work: JobWork): JobWork => (calls.length > 0 ? { ...work, calls } : work);
+  const fetches: FetchRecord[] = [...(loaded.work.fetches ?? [])];
+  const made = calls.length + fetches.length;
+  /** Whether this run asked a model or the fetcher anything, which is then to be kept. */
+  const asked = () => calls.length + fetches.length > made;
+  /** What the job has gathered, with every model call and fetch made so far, this run's included. */
+  const withRecords = (work: JobWork): JobWork => ({
+    ...work,
+    ...(calls.length > 0 ? { calls } : {}),
+    ...(fetches.length > 0 ? { fetches } : {}),
+  });
   const fail = async (code: string, message: string): Promise<RunOutcome> => {
-    if (calls.length > made) {
-      await keepImportWork(db, jobId, withCalls(loaded.work));
+    if (asked()) {
+      await keepImportWork(db, jobId, withRecords(loaded.work));
     }
     await failImportJob(db, jobId, { code, message });
     return { ack: true };
@@ -354,7 +400,11 @@ export async function runImportJob(
     const answer = await handler(
       job,
       input,
-      { ...tools, ai: aiForJob(tools, jobId, calls, input.compare?.profile) },
+      {
+        ...tools,
+        ai: aiForJob(tools, jobId, calls, input.compare?.profile),
+        fetcher: tools.fetcher ? fetcherForJob(tools.fetcher, fetches) : tools.fetcher,
+      },
       loaded.work,
     );
 
@@ -363,7 +413,7 @@ export async function runImportJob(
       if (answer.stage === job.stage || steps > MAX_STAGES) {
         return fail("bad_draft", "The import did not finish.");
       }
-      const work = withCalls({ ...answer.work, steps });
+      const work = withRecords({ ...answer.work, steps });
       if (!(await advanceImportJob(db, jobId, job.stage, answer.stage, work))) {
         // Another delivery of this message ran the stage first and has sent the next one.
         return { ack: true };
@@ -401,7 +451,7 @@ export async function runImportJob(
           profile: input.compare.profile,
           at: new Date().toISOString(),
         },
-        withCalls(loaded.work),
+        withRecords(loaded.work),
       );
       return { ack: true };
     }
@@ -412,7 +462,7 @@ export async function runImportJob(
       db,
       jobId,
       resultOf(answer, draft),
-      calls.length > 0 ? withCalls(loaded.work) : undefined,
+      calls.length + fetches.length > 0 ? withRecords(loaded.work) : undefined,
     );
     return { ack: true };
   } catch (thrown) {
@@ -436,8 +486,8 @@ export async function runImportJob(
     // the queue brings the message back. Past its retries it reaches the
     // dead-letter queue, which marks the job failed.
     console.error("import: a run failed and will be retried", error);
-    if (calls.length > made) {
-      await keepImportWork(db, jobId, withCalls(loaded.work));
+    if (asked()) {
+      await keepImportWork(db, jobId, withRecords(loaded.work));
     }
     return { ack: false, delaySeconds: retryDelay(job.attempts) };
   }
