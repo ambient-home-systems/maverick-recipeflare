@@ -16,10 +16,12 @@ import {
   validateMockRecipeSearch,
   validateMockReportSearch,
   validateMockReviewSearch,
+  validateMockSharedSearch,
 } from "./mock/scenes";
 import { AddPage } from "./pages/AddPage";
 import { AiLogPage } from "./pages/AiLogPage";
 import { AiModelsPage } from "./pages/AiModelsPage";
+import { sharedFrom } from "./pages/add/sharedLink";
 import { CapturePage } from "./pages/CapturePage";
 import { CookPage } from "./pages/CookPage";
 import { EditRecipePage, NewRecipePage, ReviewImportPage } from "./pages/EditorPage";
@@ -29,6 +31,7 @@ import { RecipePage } from "./pages/RecipePage";
 import { RecipesPage } from "./pages/RecipesPage";
 import { parseScale } from "./pages/recipe/recipeFacts";
 import { type ListSearch, parseListSearch, toListSearch } from "./pages/recipes/listState";
+import { SharedPage } from "./pages/SharedPage";
 import { AppShell } from "./shell/AppShell";
 import { EmptyState } from "./ui/Notice";
 import { Page } from "./ui/Page";
@@ -67,6 +70,12 @@ const mockAddRoute = createRoute({
   path: "/mock/add",
   validateSearch: validateMockAddSearch,
   component: lazyRouteComponent(() => import("./mock/MockAdd"), "MockAdd"),
+});
+const mockSharedRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/mock/shared",
+  validateSearch: validateMockSharedSearch,
+  component: lazyRouteComponent(() => import("./mock/MockShared"), "MockShared"),
 });
 const mockCaptureRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -145,6 +154,14 @@ const recipeRoute = createRoute({
   component: RecipePage,
 });
 
+// The share sheet's way in. What was shared is in the address: a title, a text and a link.
+const sharedRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/add/shared",
+  validateSearch: sharedFrom,
+  component: SharedPage,
+});
+
 const cookRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/recipes/$slug/cook",
@@ -165,6 +182,7 @@ const routeTree = rootRoute.addChildren([
   cookRoute,
   at("/add", AddPage),
   at("/add/photos", CapturePage),
+  sharedRoute,
   at("/imports/$id/review", ReviewImportPage),
   at("/manage", ManagePage),
   // Not one of the lists. A fixed address is matched before `$list`.
@@ -178,6 +196,7 @@ const routeTree = rootRoute.addChildren([
   at("/mock/fixtures", MockFixtures),
   mockListRoute,
   mockAddRoute,
+  mockSharedRoute,
   mockCaptureRoute,
   mockReportRoute,
   mockAiLogRoute,

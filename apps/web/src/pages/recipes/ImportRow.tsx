@@ -31,12 +31,15 @@ const FAILURES: Record<string, string> = {
 };
 
 /** Each platform a video can be on, by its own name. */
-const PLATFORMS: Record<VideoPlatform, string> = {
+export const PLATFORMS: Record<VideoPlatform, string> = {
   tiktok: "TikTok",
   instagram: "Instagram",
   youtube: "YouTube",
   facebook: "Facebook",
 };
+
+/** "a" or "an", for the word that follows: "an Instagram video". */
+export const articleFor = (word: string) => (/^[aeiou]/i.test(word) ? "an" : "a");
 
 /** Where an import came from, in a word or two: the site a link points at, without the "www", or "pasted text". */
 export function importHost(
@@ -46,7 +49,9 @@ export function importHost(
     return "pasted text";
   }
   if (job.kind === "video") {
-    return job.platform ? `a ${PLATFORMS[job.platform]} video` : "a video";
+    return job.platform
+      ? `${articleFor(PLATFORMS[job.platform])} ${PLATFORMS[job.platform]} video`
+      : "a video";
   }
   if (job.kind === "photo") {
     return job.card ? `a photo of card ${job.card}` : "a photo of a card";

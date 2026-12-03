@@ -248,3 +248,24 @@ export function validateMockCaptureSearch(raw: Record<string, unknown>): {
     : "sitting";
   return scene === "sitting" ? {} : { scene };
 }
+
+/** The shared page as its states: what a share can bring, and what the household may have of it. */
+export const SHARED_SCENES = ["video", "page", "recipe", "waiting", "nothing", "offline"] as const;
+export type SharedScene = (typeof SHARED_SCENES)[number];
+export const SHARED_SCENE_LABELS: Record<SharedScene, string> = {
+  video: "A video",
+  page: "A recipe page",
+  recipe: "Already a recipe",
+  waiting: "Already in the list",
+  nothing: "No link",
+  offline: "Offline",
+};
+
+export function validateMockSharedSearch(raw: Record<string, unknown>): {
+  scene?: Exclude<SharedScene, "video">;
+} {
+  const scene = (SHARED_SCENES as readonly unknown[]).includes(raw.scene)
+    ? (raw.scene as SharedScene)
+    : "video";
+  return scene === "video" ? {} : { scene };
+}

@@ -156,6 +156,23 @@ export const ImportDetail = ImportJob.extend({
 });
 export type ImportDetail = z.infer<typeof ImportDetail>;
 
+/** Query of `GET /api/v1/imports/link`: a link someone means to import. */
+export const LinkCheckQuery = z.object({ url: z.url({ protocol: /^https?$/ }).max(2000) });
+export type LinkCheckQuery = z.infer<typeof LinkCheckQuery>;
+
+/**
+ * Body of `GET /api/v1/imports/link`: what the household already has of a
+ * link, said before it is imported (docs/phase-3-plan.md §4.1). `url` is the
+ * link as it would be imported: a short link to a video followed to the video.
+ * `recipe` is a recipe saved from it; `waiting` an import of it still in the list.
+ */
+export const LinkCheck = z.object({
+  url: z.string(),
+  recipe: z.object({ slug: Slug, title: z.string() }).nullable(),
+  waiting: z.object({ id: Id, status: ImportJob.shape.status }).nullable(),
+});
+export type LinkCheck = z.infer<typeof LinkCheck>;
+
 /**
  * One run of an import under one profile, as the report shows it: the cook's
  * own, or a comparison. `review` is how far the saved recipe is from the draft

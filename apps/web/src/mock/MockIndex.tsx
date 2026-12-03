@@ -29,6 +29,12 @@ const READY = [
     detail: "The ways a recipe starts: typed in, from photos, from a link, or from pasted text.",
   },
   {
+    to: "/mock/shared",
+    name: "A shared link",
+    detail:
+      "What the share sheet opens: a video or a page shared from another app, imported only when pressed.",
+  },
+  {
     to: "/mock/capture",
     name: "Photographing cards",
     detail:

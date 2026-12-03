@@ -82,6 +82,29 @@ const screens: { name: string; open: (page: Page) => Promise<void> }[] = [
     },
   },
   {
+    name: "a link shared from another app",
+    open: async (page) => {
+      await page.goto(
+        `/add/shared?text=${encodeURIComponent("Look! https://kitchen.example.com/soup")}`,
+      );
+      await expect(page.getByRole("button", { name: "Import" })).toBeVisible();
+    },
+  },
+  {
+    name: "a shared link the household already has",
+    open: async (page) => {
+      await page.goto("/mock/shared?scene=recipe");
+      await expect(page.getByText(/You already have a recipe/)).toBeVisible();
+    },
+  },
+  {
+    name: "a share with no link",
+    open: async (page) => {
+      await page.goto("/mock/shared?scene=nothing");
+      await expect(page.getByText("There is no link in what was shared")).toBeVisible();
+    },
+  },
+  {
     name: "photographing cards, before the first card",
     open: async (page) => {
       await page.goto("/add/photos");
