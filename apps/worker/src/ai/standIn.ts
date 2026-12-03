@@ -1,3 +1,4 @@
+import { videoSourceParts } from "@recipeflare/schema";
 import type { AiBinding } from "./runner";
 
 /**
@@ -71,6 +72,48 @@ export function readByRule(text: string) {
     steps,
     notes: [],
   };
+}
+
+/** "You need 2 slices bread and 1 tbsp butter." names the ingredients, as a cook says them. */
+const YOU_NEED = /^(?:you(?:'ll| will)? need)\s+(.+?)\.?$/i;
+
+/**
+ * A recipe read by rule from a video's words, labelled by part: the title is
+ * the first words on screen, or the post's first line; what is said is cut
+ * into sentences, of which "You need …" names the ingredients and the rest,
+ * but for one that only repeats the title, are the steps.
+ */
+export function readVideoByRule(parts: { part: string; text: string }[]) {
+  const said = parts
+    .filter((part) => part.part === "heard" || part.part === "captions")
+    .map((part) => part.text)
+    .join(" ");
+  const shown =
+    parts
+      .find((part) => part.part === "screen")
+      ?.text.split("\n")[0]
+      ?.trim() ?? "";
+  const posted =
+    parts
+      .find((part) => part.part === "post")
+      ?.text.split("\n")[0]
+      ?.trim() ?? "";
+  const title = shown || posted;
+  const ingredients: { section: string | null; line: string; doubt: string | null }[] = [];
+  const steps: { section: string | null; text: string; doubt: string | null }[] = [];
+  for (const sentence of said.match(/[^.!?]+[.!?]?/g) ?? []) {
+    const text = sentence.trim();
+    const needed = YOU_NEED.exec(text)?.[1];
+    if (needed) {
+      for (const line of needed.split(/,\s*|\s+and\s+/)) {
+        ingredients.push({ section: null, line: line.trim(), doubt: null });
+      }
+    } else if (text !== "" && text.replace(/[.!?]$/, "") !== title) {
+      steps.push({ section: null, text, doubt: null });
+    }
+  }
+  const recipe = ingredients.length > 0 || steps.length > 0;
+  return { ...readByRule(""), recipe, title: recipe ? title : "", ingredients, steps };
 }
 
 /** What the stand-in "reads" from any card: it cannot see, so every card says this. Invented. */
@@ -184,8 +227,14 @@ export const standInBinding: AiBinding = {
             text: `${text} (in English)`,
           })),
         });
-      case "recipe_reading":
-        return answer(readByRule(asked(inputs).replace(/^The text:\s*/, "")));
+      case "recipe_reading": {
+        const text = asked(inputs).replace(/^The text:\s*/, "");
+        // A video's words come labelled by part; a post's text alone, or pasted text, does not.
+        const parts = videoSourceParts(text);
+        return answer(
+          parts.some((part) => part.part !== "post") ? readVideoByRule(parts) : readByRule(text),
+        );
+      }
       default:
         throw new Error("7003: The stand-in has no answer for this kind of question");
     }

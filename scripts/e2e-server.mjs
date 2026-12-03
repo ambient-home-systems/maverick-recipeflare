@@ -64,6 +64,9 @@ const server = spawn(
     // can be driven from end to end without a Cloudflare account.
     "--var",
     "AI_MODE:stand-in",
+    // A scripted stand-in for the video fetcher, so that a video import can be driven too.
+    "--var",
+    "FETCHER_MODE:stand-in",
     // The owner may run saved imports again under another profile, so the report's buttons can be driven.
     "--var",
     "AI_COMPARE:on",

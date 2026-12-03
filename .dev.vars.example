@@ -12,6 +12,12 @@ DEV_MEMBER_EMAIL=cook@example.com
 # `pnpm exec wrangler dev`, signed in, to use real models, which are billed.
 AI_MODE=stand-in
 
+# Importing videos, without the fetcher's Container: a scripted stand-in
+# answers from the link alone. A video link's post text holds a recipe; one
+# with "said" in it has its recipe only spoken; one with "refused" in it is
+# turned away. Works on localhost only.
+FETCHER_MODE=stand-in
+
 # Lets the owner run saved imports again under another AI profile, from the
 # import report (Manage, Import report). With the stand-in every profile
 # reads alike, so here it only shows that the runs are made.

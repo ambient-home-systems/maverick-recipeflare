@@ -5,7 +5,9 @@ import {
   FetcherProbe,
   type FetcherWant,
 } from "@recipeflare/schema";
+import { isLoopback } from "../auth/dev";
 import { STARTED_IN_HEADER } from "./container";
+import { standInFetcher } from "./standIn";
 
 /**
  * How the rest of the Worker asks the video fetcher. Import stages get it as
@@ -141,7 +143,20 @@ export function fetcherFrom(namespace: DurableObjectNamespace): FetcherTool {
   };
 }
 
-/** The fetcher for this install, or null when the deploy declared none. */
-export function fetcherFor(env: { FETCHER?: DurableObjectNamespace }): FetcherTool | null {
+/**
+ * The fetcher for this install, or null when the deploy declared none.
+ *
+ * With `FETCHER_MODE=stand-in` it is a scripted one (`standIn.ts`), for a
+ * computer with no Container. `url` is the request being answered, when there
+ * is one: off localhost the stand-in is refused, as the dev sign-in is, and
+ * the install is taken to have no fetcher.
+ */
+export function fetcherFor(
+  env: { FETCHER?: DurableObjectNamespace; FETCHER_MODE?: string },
+  url?: string,
+): FetcherTool | null {
+  if (env.FETCHER_MODE?.trim() === "stand-in") {
+    return url === undefined || isLoopback(new URL(url).hostname) ? standInFetcher : null;
+  }
   return env.FETCHER === undefined ? null : fetcherFrom(env.FETCHER);
 }

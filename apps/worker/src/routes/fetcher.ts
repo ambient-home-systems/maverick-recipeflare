@@ -32,7 +32,7 @@ export const fetcherRoutes = (tool?: FetcherTool | null, oembedFetch: typeof fet
       return c.json(errorBody("forbidden", "Only the owner can check the video fetcher"), 403);
     }
     const { url } = c.req.valid("json");
-    const fetcher = tool === undefined ? fetcherFor(c.env) : tool;
+    const fetcher = tool === undefined ? fetcherFor(c.env, c.req.url) : tool;
     const [answer, oembed] = await Promise.all([
       fetcher === null ? NONE : fetcher.probe(url),
       askOembed(url, oembedFetch),
