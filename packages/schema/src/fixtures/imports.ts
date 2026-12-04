@@ -337,7 +337,8 @@ const compared = (number: number, profile: string, run: Partial<ImportRun> = {})
  * The import report, with one import in each state the page has to show: a
  * video and its fetcher's time, an amount corrected without a warning, a card
  * still being run again, a run that failed, a link no model read, and an
- * import saved before the record was kept. The numbers are invented; the titles are the invented fixture recipes'.
+ * import saved before the record was kept; and two videos not saved, one
+ * failed and one kept as a bookmark. The numbers are invented; the titles are the invented fixture recipes'.
  */
 export const fixtureImportReport: ImportReport = {
   compareWith: ["standard", "gemma", "qwen"],
@@ -361,6 +362,7 @@ export const fixtureImportReport: ImportReport = {
       uncosted: 0,
       containerMs: 165_000,
       containerDollars: 0.00068,
+      video: { platform: "tiktok", from: ["post", "heard", "screen"], bookmark: false },
       comparisons: [],
     },
     {
@@ -524,6 +526,25 @@ export const fixtureImportReport: ImportReport = {
       containerMs: 0,
       containerDollars: 0,
       comparisons: [],
+    },
+  ],
+  // A YouTube video that failed, and a Reel with no recipe, kept as a bookmark and waiting in review.
+  unsavedVideos: [
+    {
+      id: fixtureId(IMPORT_JOB_GROUP, 49),
+      platform: "instagram",
+      status: "needs_review",
+      video: { platform: "instagram", from: [], bookmark: true },
+      error: null,
+      at: "2026-11-25T19:05:00.000Z",
+    },
+    {
+      id: fixtureId(IMPORT_JOB_GROUP, 50),
+      platform: "youtube",
+      status: "failed",
+      video: null,
+      error: { code: "retries_exhausted", message: "The site could not be reached." },
+      at: "2026-11-25T19:00:00.000Z",
     },
   ],
 };

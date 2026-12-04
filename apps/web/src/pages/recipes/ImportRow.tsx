@@ -64,7 +64,7 @@ export function importHost(
 }
 
 /** Why a failed import failed, and what to try. */
-export function importFailure(job: ImportJob): string {
+export function importFailure(job: Pick<ImportJob, "error">): string {
   return FAILURES[job.error?.code ?? ""] ?? job.error?.message ?? "The import did not work.";
 }
 

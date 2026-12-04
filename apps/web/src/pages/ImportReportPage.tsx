@@ -51,6 +51,8 @@ export function ImportReportPage() {
   return (
     <ImportReportScreen
       cards={report.data?.cards ?? null}
+      unsavedVideos={report.data?.unsavedVideos ?? []}
+      onCopyVideos={(table) => navigator.clipboard.writeText(table)}
       compareWith={report.data?.compareWith ?? []}
       titleOf={titleOf}
       onCompare={start}

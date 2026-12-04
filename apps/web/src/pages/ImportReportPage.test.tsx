@@ -45,9 +45,10 @@ function fakeApi(
 }
 
 const plain: ImportReport = { ...fixtureImportReport, compareWith: [] };
-/** An import's row, once the report has arrived. */
+/** An import's row under "Each import", once the report has arrived. */
 const row = async (title: string) => {
-  const item = (await screen.findByText(title)).closest("li");
+  const list = within(await screen.findByRole("list", { name: "Each import" }));
+  const item = (await list.findByText(title)).closest("li");
   if (!item) {
     throw new Error(`no row for ${title}`);
   }
@@ -118,6 +119,47 @@ describe("the import report", () => {
     expect(toast.queryByRole("link")).toBeNull();
     expect(toast.getByText("This recipe has since been deleted.")).toBeTruthy();
     expect(toast.getByText("Saved before changes were recorded.")).toBeTruthy();
+  });
+
+  it("lists every video, saved or not, by platform, and copies them as a table with no links", async () => {
+    fakeApi(plain);
+    const written: string[] = [];
+    vi.stubGlobal("navigator", {
+      ...navigator,
+      clipboard: { writeText: (text: string) => Promise.resolve(void written.push(text)) },
+    });
+    await renderAt("/manage/import-report");
+
+    const byPlatform = within(await screen.findByRole("list", { name: "By platform" }));
+    expect(
+      byPlatform.getByText("1 video. 1 draft. 1 of 1 draft saved within minor fixes."),
+    ).toBeTruthy();
+    expect(byPlatform.getByText("1 video. 1 bookmark.")).toBeTruthy();
+    expect(byPlatform.getByText("1 video. 1 failed.")).toBeTruthy();
+
+    const each = within(screen.getByRole("list", { name: "Each video" }));
+    expect(each.getByText("TikTok · From post text, said and on screen")).toBeTruthy();
+    expect(each.getByText("Draft, saved. 1 change, minor fixes.")).toBeTruthy();
+    expect(each.getByText("Bookmark, waiting in review.")).toBeTruthy();
+    // Its own words end the sentence: no second full stop.
+    expect(each.getByText(/^Failed: The site could not be reached.*later\.$/)).toBeTruthy();
+    // A bookmark is not said to be read from anything.
+    expect(each.queryByText(/From nothing/)).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Copy as a table" }));
+
+    expect(
+      await screen.findByText(
+        "Copied as a table, with a column left for workarounds. It holds no links.",
+      ),
+    ).toBeTruthy();
+    expect(written[0]?.split("\n")[0]).toBe(
+      "| # | Platform | Recipe | Read from | Reached review as | Changes in review | Workaround |",
+    );
+    expect(written[0]).toContain(
+      "| 3 | TikTok | Meat Loaf | post text, said and on screen | Draft, saved | 1 change, minor fixes |  |",
+    );
+    expect(written[0]).not.toMatch(/https?:/);
   });
 
   it("shows each run with another profile under its import: done, under way, or failed", async () => {
@@ -228,7 +270,7 @@ describe("the import report", () => {
   });
 
   it("says there is nothing yet when no import has been saved", async () => {
-    fakeApi({ cards: [], compareWith: ["standard"] });
+    fakeApi({ cards: [], unsavedVideos: [], compareWith: ["standard"] });
     await renderAt("/manage/import-report");
 
     expect(await screen.findByRole("heading", { name: "No imports saved yet" })).toBeTruthy();

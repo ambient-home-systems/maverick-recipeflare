@@ -11,7 +11,11 @@ import {
   type ReadBy,
   RecipeDraft,
   type ReportCard,
+  type ReportVideo,
+  type UnsavedVideo,
   type VideoPlatform,
+  videoLink,
+  videoSourceParts,
 } from "@recipeflare/schema";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
@@ -560,6 +564,8 @@ type ReportRow = {
   draft_title: string | null;
   draft_profile: string | null;
   read_by: string | null;
+  /** The words the draft was written from, labelled by part for a video. */
+  source_text: string | null;
   ms: number;
   /** The job's record of its model calls, as JSON. */
   calls: string | null;
@@ -582,22 +588,54 @@ function toRun(row: ReportRow, input: JobInput): ImportRun {
   };
 }
 
+/** A video's platform, from its input, or from its link when the input does not say. */
+function platformOf(input: JobInput): VideoPlatform | null {
+  return input.platform ?? videoLink(input.url ?? "")?.platform ?? null;
+}
+
+/**
+ * What the report says of a video: its platform and the parts its draft was
+ * written from. A bookmark was read from nothing. Null until it has a result.
+ */
+function videoOf(row: ReportRow, input: JobInput): ReportVideo | null {
+  if (row.read_by === null) {
+    return null;
+  }
+  const bookmark = row.read_by === "link";
+  return {
+    platform: platformOf(input),
+    from: bookmark
+      ? []
+      : videoSourceParts(row.source_text ?? "")
+          .filter(({ text }) => text.trim() !== "")
+          .map(({ part }) => part),
+    bookmark,
+  };
+}
+
+/** Videos imported and not saved, newest first: what the gate run counts beside the saved ones. */
+const UNSAVED = ["queued", "running", "needs_review", "failed"] as const;
+
 /**
  * The report: saved imports, newest first, each with how it was changed in
- * review and with every comparison run of it. Counts, times and costs only; nothing
- * of a recipe's words but its title.
+ * review and with every comparison run of it, and the videos imported and not
+ * saved. Counts, times and costs only; nothing of a recipe's words but its
+ * title, and never a link.
  */
-export async function importReport(db: D1Database): Promise<ReportCard[]> {
+export async function importReport(
+  db: D1Database,
+): Promise<{ cards: ReportCard[]; unsavedVideos: UnsavedVideo[] }> {
   const columns = `j.id, j.kind, j.status, j.input, j.review, j.error_code, j.error_message, j.updated_at,
        r.slug AS recipe_slug, r.title AS recipe_title,
        json_extract(j.result, '$.draft.title') AS draft_title,
        json_extract(j.work, '$.calls[0].profile') AS draft_profile,
        json_extract(j.result, '$.readBy') AS read_by,
+       json_extract(j.result, '$.sourceText') AS source_text,
        (SELECT COALESCE(SUM(json_extract(value, '$.milliseconds')), 0)
           FROM json_each(j.work, '$.calls')) AS ms,
        json_extract(j.work, '$.calls') AS calls,
        json_extract(j.work, '$.fetches') AS fetches`;
-  const [saved, compared] = await db.batch<ReportRow>([
+  const [saved, compared, unsaved] = await db.batch<ReportRow>([
     db
       .prepare(
         `SELECT ${columns} FROM import_jobs j LEFT JOIN recipes r ON r.id = j.recipe_id
@@ -608,6 +646,14 @@ export async function importReport(db: D1Database): Promise<ReportCard[]> {
       `SELECT ${columns} FROM import_jobs j LEFT JOIN recipes r ON r.id = j.recipe_id
        WHERE json_extract(j.input, '$.compare.of') IS NOT NULL ORDER BY j.created_at`,
     ),
+    db
+      .prepare(
+        `SELECT ${columns} FROM import_jobs j LEFT JOIN recipes r ON r.id = j.recipe_id
+         WHERE j.kind = 'video' AND j.status IN (SELECT value FROM json_each(?1))
+           AND json_extract(j.input, '$.compare.of') IS NULL
+         ORDER BY j.updated_at DESC LIMIT ?2`,
+      )
+      .bind(JSON.stringify(UNSAVED), REPORTED),
   ]);
 
   const runs = new Map<string, ImportRun[]>();
@@ -616,12 +662,14 @@ export async function importReport(db: D1Database): Promise<ReportCard[]> {
     const of = input.compare?.of ?? "";
     runs.set(of, [...(runs.get(of) ?? []), toRun(row, input)]);
   }
-  return (saved?.results ?? []).map((row) => {
+  const cards = (saved?.results ?? []).map((row): ReportCard => {
     const input = JSON.parse(row.input) as JobInput;
+    const video = row.kind === "video" ? videoOf(row, input) : null;
     return {
       ...toRun(row, input),
       kind: row.kind as ImportJobKind,
       ...(row.kind === "photo" && typeof input.card === "number" ? { card: input.card } : {}),
+      ...(video ? { video } : {}),
       title: row.recipe_title ?? row.draft_title ?? "",
       slug: row.recipe_slug,
       byHand: row.read_by === "hand",
@@ -629,6 +677,19 @@ export async function importReport(db: D1Database): Promise<ReportCard[]> {
       comparisons: runs.get(row.id) ?? [],
     };
   });
+  const unsavedVideos = (unsaved?.results ?? []).map((row): UnsavedVideo => {
+    const input = JSON.parse(row.input) as JobInput;
+    return {
+      id: row.id,
+      platform: platformOf(input),
+      status: ImportJobStatus.parse(row.status),
+      video: row.status === "needs_review" ? videoOf(row, input) : null,
+      error:
+        row.error_code === null ? null : { code: row.error_code, message: row.error_message ?? "" },
+      at: row.updated_at,
+    };
+  });
+  return { cards, unsavedVideos };
 }
 
 /** Marks a job failed, with a code the app can explain. A job a person already has is left alone. */
