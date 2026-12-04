@@ -18,6 +18,8 @@ export function MockReport() {
     <>
       <ImportReportScreen
         cards={scene === "empty" ? [] : shown}
+        unsavedVideos={scene === "empty" ? [] : fixtureImportReport.unsavedVideos}
+        onCopyVideos={() => Promise.resolve()}
         compareWith={scene === "owner" ? fixtureImportReport.compareWith : []}
         titleOf={titleOf}
         onCompare={(profile) =>

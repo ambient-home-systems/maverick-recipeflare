@@ -367,7 +367,7 @@ The gate of Phase 3 is that TikTok, Instagram Reels and YouTube links each produ
    In each five, at least two must have a recipe that is not in the post text: it is only said, or only written on screen. Facebook is not part of the gate (decision 13). A post with no recipe at all may be among them: it should arrive as a bookmark.
 2. Import them: paste each on Add.
 3. For each, wait for it in the list, open its review, and fix it as you would fix a card. Then save it. A bookmark is saved as a link.
-4. Note each one on the sheet below. Anything you had to work around becomes an issue, as at Phase 2's gate.
+4. Leave the rest to the import report (below): it fills in the sheet. Note only what you had to work around; each workaround becomes an issue, as at Phase 2's gate.
 
 **It passes** when each link reaches review as either:
 - a draft you could save with the fixes you would make to a card;
@@ -379,18 +379,18 @@ The gate of Phase 3 is that TikTok, Instagram Reels and YouTube links each produ
 
 ### The sheet
 
-One row for each link. Keep the links themselves out of anything sent to the repository, which is public: the sheet needs only the platform and what happened.
+The import report fills it in. **Manage, Import report** has a **Videos** section once a video has been imported: every video, saved or not, newest first, with its platform, what it was read from (post text, captions, said, on screen, or nothing for a bookmark), how it reached review (a draft or a bookmark, saved or waiting in review, still importing, or failed and why) and what review changed, with "minor fixes" when it was within them. Above the list each platform is counted: how many videos, drafts, bookmarks and failures, and how many of the saved drafts were within minor fixes.
 
-| # | Platform | Where the recipe is: post text, said, on screen, or none | Reached review as: draft, bookmark, or failed and why | Changes in review | Workaround, if any |
-| --- | --- | --- | --- | --- | --- |
-| 1 | | | | | |
+**Copy as a table**, at the end of the section, copies all of it as a table to paste into a message, with an empty column for workarounds. It holds no links, only the platform, the recipe's title and what happened, because what is sent may end up in the repository, which is public. Fill in the workarounds, if any, and send it.
+
+A video discarded in review leaves no trace, so do not discard one during the run: save it, or leave it waiting.
 
 ### Reading it
 
-- **Manage, Import report** lists each saved video as "Video", with what review changed in it, so the "Changes in review" column can be copied from it. It also warns of an amount corrected that review had not flagged. Its "Added up" line, which counts how many were within minor fixes, counts every kind of import, cards included, not only the videos.
-- **The same report gives T3.11's figures**, without a separate run. Take the line of one video whose recipe was in its post text and the line of one that needed everything (download, listening and the screen). Each says what the AI took and cost, and how long the fetcher was up and the most that cost. Note each video's length beside it.
+- **The Added up line** counts every kind of import, cards included; the Videos section counts videos alone.
+- **The same report gives T3.11's figures.** A saved video's line under "Each import" says what the AI took and cost, and how long the fetcher was up and the most that cost; the Added up line averages the fetcher's time over the videos.
 
-Send the sheet, the issues and those two lines. The plan then records the gate, and T3.11's figures replace its estimate.
+Send the table, the issues and the Added up line. The plan then records the gate.
 
 ## The database
 

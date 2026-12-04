@@ -1,4 +1,10 @@
-import type { ImportReview, ImportRun, ReportCard, ReviewCount } from "@recipeflare/schema";
+import type {
+  ImportReview,
+  ImportRun,
+  ReportCard,
+  ReviewCount,
+  UnsavedVideo,
+} from "@recipeflare/schema";
 import { describe, expect, it } from "vitest";
 import {
   amountWarning,
@@ -8,10 +14,15 @@ import {
   dollarWords,
   effortWords,
   fetcherWords,
+  platformSums,
+  platformWordsOf,
+  readFromWords,
   runStatus,
   summarise,
   sumWords,
   tookWords,
+  videoLines,
+  videoTable,
 } from "./reportWords";
 
 const count = (changes: Partial<ReviewCount> = {}): ReviewCount => ({
@@ -270,5 +281,114 @@ describe("the report added up", () => {
       "2 imports. 5 changes, 2.5 each. 0 of 2 within minor fixes. 1 amount corrected without a warning.",
     );
     expect(gemma && sumWords(gemma)).toBe("1 import. 2 changes. 1 of 1 within minor fixes.");
+  });
+});
+
+describe("the videos, as the gate run's sheet has them", () => {
+  const video = (changes: Partial<ReportCard> = {}): ReportCard =>
+    card({
+      kind: "video",
+      title: "Garlic Noodles",
+      video: { platform: "tiktok", from: ["post", "heard", "screen"], bookmark: false },
+      ...changes,
+    });
+  const unsaved = (changes: Partial<UnsavedVideo>): UnsavedVideo => ({
+    id: crypto.randomUUID(),
+    platform: "youtube",
+    status: "queued",
+    video: null,
+    error: null,
+    at: "2026-11-24T10:00:00.000Z",
+    ...changes,
+  });
+
+  it("says what a video was read from, and nothing for a bookmark", () => {
+    expect(readFromWords({ platform: "tiktok", from: ["heard"], bookmark: false })).toBe("said");
+    expect(
+      readFromWords({ platform: "tiktok", from: ["post", "captions", "screen"], bookmark: false }),
+    ).toBe("post text, captions and on screen");
+    expect(readFromWords({ platform: "instagram", from: [], bookmark: true })).toBe("nothing");
+    expect(readFromWords(null)).toBe("");
+  });
+
+  it("lists saved and unsaved videos together, newest first, and leaves out every other import", () => {
+    const lines = videoLines(
+      [
+        card({ title: "A Card" }),
+        video({ savedAt: "2026-11-24T09:00:00.000Z" }),
+        video({
+          title: "Just a Link",
+          savedAt: "2026-11-24T11:00:00.000Z",
+          review: null,
+          video: { platform: "instagram", from: [], bookmark: true },
+        }),
+      ],
+      [
+        unsaved({ status: "running", at: "2026-11-24T12:00:00.000Z" }),
+        unsaved({
+          status: "failed",
+          error: { code: "ai_limit", message: "Limit" },
+          at: "2026-11-24T10:00:00.000Z",
+        }),
+        unsaved({
+          platform: "facebook",
+          status: "needs_review",
+          video: { platform: "facebook", from: ["captions"], bookmark: false },
+          at: "2026-11-24T08:00:00.000Z",
+        }),
+      ],
+    );
+
+    expect(lines.map((line) => [line.platform, line.reached, line.changes])).toEqual([
+      ["YouTube", "Still importing", ""],
+      ["Instagram", "Bookmark, saved", ""],
+      [
+        "YouTube",
+        "Failed: Today's allowance for importing with AI is used up. Try again tomorrow.",
+        "",
+      ],
+      ["TikTok", "Draft, saved", "No changes, minor fixes"],
+      ["Facebook", "Draft, waiting in review", ""],
+    ]);
+    expect(lines[4]?.from).toBe("captions");
+  });
+
+  it("counts each platform's videos, and the drafts saved within minor fixes", () => {
+    const heavy = review({ steps: count({ changed: 4 }) });
+    const lines = videoLines(
+      [
+        video(),
+        video({ review: heavy }),
+        video({ review: null, video: { platform: "tiktok", from: [], bookmark: true } }),
+      ],
+      [unsaved({ status: "failed", error: { code: "x", message: "Broke" } })],
+    );
+
+    const sums = platformSums(lines);
+
+    // In the order of each platform's newest video: the failed one is the newest here.
+    expect(sums.map((sum) => [sum.platform, platformWordsOf(sum)])).toEqual([
+      ["YouTube", "1 video. 1 failed."],
+      ["TikTok", "3 videos. 2 drafts, 1 bookmark. 1 of 2 drafts saved within minor fixes."],
+    ]);
+  });
+
+  it("makes a table with a column left for workarounds, whose cells cannot break it", () => {
+    const lines = videoLines(
+      [
+        video({
+          title: "Noodles | quick\nversion",
+          review: review({ amounts: { changed: 1, unflagged: 1 } }),
+        }),
+      ],
+      [],
+    );
+
+    expect(videoTable(lines).split("\n")).toEqual([
+      "| # | Platform | Recipe | Read from | Reached review as | Changes in review | Workaround |",
+      "| --- | --- | --- | --- | --- | --- | --- |",
+      // An amount corrected without a warning is not minor fixes, however few the changes.
+      "| 1 | TikTok | Noodles / quick version | post text, said and on screen | Draft, saved | No changes. 1 amount was corrected that the import had not doubted. |  |",
+    ]);
   });
 });

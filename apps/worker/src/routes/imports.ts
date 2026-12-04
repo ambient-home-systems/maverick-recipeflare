@@ -97,7 +97,7 @@ export const importRoutes = new Hono<AppEnv>()
   .get("/report", async (c) => {
     const mayCompare = comparingIsOn(c) && c.get("member").role === "owner";
     const body: ImportReport = {
-      cards: await importReport(c.env.DB),
+      ...(await importReport(c.env.DB)),
       compareWith: mayCompare ? Object.keys(AI_PROFILES) : [],
     };
     return c.json(body);

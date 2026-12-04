@@ -4,6 +4,7 @@ import { Asset, Food, Label, Member, Organizer, Unit } from "./lists";
 import { Id, Slug, Timestamp } from "./primitives";
 import { Recipe, RecipeSummary } from "./recipe";
 import { ImportReview } from "./review";
+import { VIDEO_PLATFORMS } from "./url";
 
 /** Body of `GET /api/v1/health`. */
 export const HealthResponse = z.object({
@@ -202,6 +203,33 @@ export const ImportRun = z.object({
 });
 export type ImportRun = z.infer<typeof ImportRun>;
 
+/**
+ * What the report says of a video: its platform, and what its draft was
+ * written from, in the order `videoSource()` gives the parts. Nothing is read
+ * from a bookmark, so its list is empty. Never its link.
+ */
+export const ReportVideo = z.object({
+  platform: z.enum(VIDEO_PLATFORMS).nullable(),
+  from: z.array(z.enum(["post", "captions", "heard", "screen"])),
+  bookmark: z.boolean(),
+});
+export type ReportVideo = z.infer<typeof ReportVideo>;
+
+/**
+ * A video imported and not saved: still on its way, waiting in review, or
+ * failed. The gate run counts these too, so the report lists them. Never its link.
+ */
+export const UnsavedVideo = z.object({
+  id: Id,
+  platform: z.enum(VIDEO_PLATFORMS).nullable(),
+  status: ImportJobStatus,
+  /** Set while it waits in review, as a saved one's is. */
+  video: ReportVideo.nullable(),
+  error: z.object({ code: z.string(), message: z.string() }).nullable(),
+  at: Timestamp,
+});
+export type UnsavedVideo = z.infer<typeof UnsavedVideo>;
+
 /** One saved import in the report, with every comparison run of it, oldest first. */
 export const ReportCard = ImportRun.extend({
   kind: ImportJobKind,
@@ -212,6 +240,8 @@ export const ReportCard = ImportRun.extend({
   slug: Slug.nullable(),
   /** True when the import could not be read and the cook typed the recipe in. It has no review. */
   byHand: z.boolean().default(false),
+  /** For a video: its platform and what it was read from. */
+  video: ReportVideo.optional(),
   savedAt: Timestamp,
   comparisons: z.array(ImportRun),
 });
@@ -220,6 +250,8 @@ export type ReportCard = z.infer<typeof ReportCard>;
 /** Body of `GET /api/v1/imports/report`: saved imports, newest first, and how each was changed in review. */
 export const ImportReport = z.object({
   cards: z.array(ReportCard),
+  /** Videos imported and not saved, newest first: on their way, waiting in review, or failed. */
+  unsavedVideos: z.array(UnsavedVideo).default([]),
   /**
    * The profiles the cards can be run again with. Empty where comparing is
    * not switched on, and for a member who is not the owner.

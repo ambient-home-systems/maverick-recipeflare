@@ -286,6 +286,75 @@ describe("GET /api/v1/imports/report", () => {
     expect(card?.containerDollars).toBeGreaterThan(0);
   });
 
+  it("says of each video its platform and what it was read from, and lists those not saved", async () => {
+    await startAgain();
+    const { id, input } = await inReview();
+    await save(id, input, "Report Said Biscuits");
+    // Made a video by hand, as one written up from its post, what was said and the screen.
+    await db
+      .prepare(
+        "UPDATE import_jobs SET kind = 'video', input = ?1, result = json_set(result, '$.sourceText', ?2) WHERE id = ?3",
+      )
+      .bind(
+        JSON.stringify({ url: "https://www.tiktok.com/@a_cook/video/7400000000000000001" }),
+        "Post text:\nBiscuits!\n\nSaid in the video:\nYou need oats.\n\nWords on screen:\nOat biscuits",
+        id,
+      )
+      .run();
+    // Two not saved: a YouTube video that failed, and a Reel kept as a bookmark, waiting in review.
+    const posted = async (url: string) =>
+      ImportJob.parse(await (await owner.post("/imports", { kind: "url", url })).json());
+    const failed = await posted("https://www.youtube.com/watch?v=abcdefghijk");
+    const waiting = await posted("https://www.instagram.com/reel/AbCdEfGhIjK/");
+    await db
+      .prepare(
+        "UPDATE import_jobs SET status = 'failed', error_code = 'retries_exhausted', error_message = 'The site could not be reached.', updated_at = '2026-12-04T10:00:00.000Z' WHERE id = ?1",
+      )
+      .bind(failed.id)
+      .run();
+    await db
+      .prepare(
+        `UPDATE import_jobs SET status = 'needs_review', result = json_object('readBy', 'link'),
+         updated_at = '2026-12-04T11:00:00.000Z' WHERE id = ?1`,
+      )
+      .bind(waiting.id)
+      .run();
+
+    const { cards, unsavedVideos } = await report();
+
+    // The platform from the link, when the input does not name it.
+    expect(cards[0]?.video).toEqual({
+      platform: "tiktok",
+      from: ["post", "heard", "screen"],
+      bookmark: false,
+    });
+    expect(unsavedVideos).toEqual([
+      {
+        id: waiting.id,
+        platform: "instagram",
+        status: "needs_review",
+        video: { platform: "instagram", from: [], bookmark: true },
+        error: null,
+        at: "2026-12-04T11:00:00.000Z",
+      },
+      {
+        id: failed.id,
+        platform: "youtube",
+        status: "failed",
+        video: null,
+        error: { code: "retries_exhausted", message: "The site could not be reached." },
+        at: "2026-12-04T10:00:00.000Z",
+      },
+    ]);
+    // No link is in it, nor anything else of the post.
+    expect(JSON.stringify(unsavedVideos)).not.toMatch(/https?:/);
+    // A card that is not a video says nothing of one.
+    await startAgain();
+    const text = await inReview();
+    await save(text.id, text.input, "Report Plain Biscuits");
+    expect((await report()).cards[0]?.video).toBeUndefined();
+  });
+
   it("offers nothing to compare with where it is not switched on, or to a member who is not the owner", async () => {
     expect((await report(elsewhere)).compareWith).toEqual([]);
     expect((await report(helper)).compareWith).toEqual([]);

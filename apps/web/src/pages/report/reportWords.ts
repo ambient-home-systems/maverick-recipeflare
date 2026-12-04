@@ -4,9 +4,12 @@ import {
   type ImportRun,
   isMinorFixes,
   type ReportCard,
+  type ReportVideo,
   type ReviewCount,
   reviewChanges,
+  type UnsavedVideo,
 } from "@recipeflare/schema";
+import { importFailure, PLATFORMS } from "../recipes/ImportRow";
 
 /**
  * The report's words and sums, as plain functions. The screen only lays them
@@ -241,4 +244,201 @@ export function sumWords(sum: ReportSum): string {
   ]
     .filter((part) => part !== "")
     .join(" ");
+}
+
+/** Each part of a video's words, as the report says it was read from it. */
+const PART_WORDS: Record<ReportVideo["from"][number], string> = {
+  post: "post text",
+  captions: "captions",
+  heard: "said",
+  screen: "on screen",
+};
+
+/** "post text, said and on screen"; "nothing" for a bookmark, which was read from nothing. */
+export function readFromWords(video: ReportVideo | null | undefined): string {
+  const parts = (video?.from ?? []).map((part) => PART_WORDS[part]);
+  if (parts.length === 0) {
+    return video ? "nothing" : "";
+  }
+  return parts.length === 1
+    ? (parts[0] ?? "")
+    : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
+}
+
+/** How far a video got, in a word or two, for the tally. */
+export type VideoOutcome = "draft" | "bookmark" | "failed" | "importing";
+
+/**
+ * One video, as the gate run's sheet has it: its platform, what it was read
+ * from, how it reached review, and what review changed. Never its link.
+ */
+export type VideoLine = {
+  id: string;
+  platform: string;
+  title: string;
+  from: string;
+  outcome: VideoOutcome;
+  /** "Draft, saved", "Failed: The site could not be reached…" */
+  reached: string;
+  /** "2 changes, minor fixes"; empty when nothing was saved, or a bookmark, which keeps no record. */
+  changes: string;
+  /** Whether review's changes were minor fixes; null when there was nothing to measure. */
+  minor: boolean | null;
+  /** Set when an amount was corrected that the import had not doubted. */
+  warning: string | null;
+};
+
+const platformWords = (platform: ReportVideo["platform"]) =>
+  platform ? PLATFORMS[platform] : "Video";
+
+/** Every video in the report, saved or not, newest first. */
+export function videoLines(
+  cards: readonly ReportCard[],
+  unsaved: readonly UnsavedVideo[],
+): VideoLine[] {
+  const saved = cards
+    .filter((card) => card.kind === "video")
+    .map((card): VideoLine & { at: string } => {
+      const bookmark = card.video?.bookmark ?? false;
+      const review = card.review;
+      return {
+        id: card.id,
+        at: card.savedAt,
+        platform: platformWords(card.video?.platform ?? null),
+        title: card.title || "Untitled",
+        from: readFromWords(card.video),
+        outcome: bookmark ? "bookmark" : "draft",
+        reached: bookmark ? "Bookmark, saved" : "Draft, saved",
+        changes: review
+          ? `${changesHeadline(review)}${isMinorFixes(review) ? ", minor fixes" : ""}`
+          : "",
+        minor: review ? isMinorFixes(review) : null,
+        warning: review ? amountWarning(review) : null,
+      };
+    });
+  const open = unsaved.map((video): VideoLine & { at: string } => {
+    const outcome: VideoOutcome =
+      video.status === "failed"
+        ? "failed"
+        : video.status === "needs_review"
+          ? video.video?.bookmark
+            ? "bookmark"
+            : "draft"
+          : "importing";
+    const reached =
+      outcome === "failed"
+        ? `Failed: ${importFailure(video)}`
+        : outcome === "importing"
+          ? "Still importing"
+          : `${outcome === "bookmark" ? "Bookmark" : "Draft"}, waiting in review`;
+    return {
+      id: video.id,
+      at: video.at,
+      platform: platformWords(video.platform),
+      title: "Not saved yet",
+      from: readFromWords(video.video),
+      outcome,
+      reached,
+      changes: "",
+      minor: null,
+      warning: null,
+    };
+  });
+  return [...saved, ...open]
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .map(({ at: _at, ...line }) => line);
+}
+
+/** One platform's videos, counted. */
+export type PlatformSum = {
+  platform: string;
+  videos: number;
+  drafts: number;
+  bookmarks: number;
+  failed: number;
+  importing: number;
+  /** Drafts saved with a record of what review changed, and how many of those were minor fixes. */
+  measured: number;
+  minor: number;
+};
+
+/** The videos counted by platform, in the order of each platform's newest video. */
+export function platformSums(lines: readonly VideoLine[]): PlatformSum[] {
+  const sums = new Map<string, PlatformSum>();
+  for (const line of lines) {
+    const sum = sums.get(line.platform) ?? {
+      platform: line.platform,
+      videos: 0,
+      drafts: 0,
+      bookmarks: 0,
+      failed: 0,
+      importing: 0,
+      measured: 0,
+      minor: 0,
+    };
+    sum.videos += 1;
+    if (line.outcome === "draft") sum.drafts += 1;
+    if (line.outcome === "bookmark") sum.bookmarks += 1;
+    if (line.outcome === "failed") sum.failed += 1;
+    if (line.outcome === "importing") sum.importing += 1;
+    if (line.outcome === "draft" && line.minor !== null) {
+      sum.measured += 1;
+      if (line.minor) sum.minor += 1;
+    }
+    sums.set(line.platform, sum);
+  }
+  return [...sums.values()];
+}
+
+/** "5 videos. 3 drafts, 1 bookmark, 1 failed. 2 of 3 drafts saved within minor fixes." */
+export function platformWordsOf(sum: PlatformSum): string {
+  const reached = [
+    sum.drafts > 0 ? plural(sum.drafts, "draft") : "",
+    sum.bookmarks > 0 ? plural(sum.bookmarks, "bookmark") : "",
+    sum.failed > 0 ? `${sum.failed} failed` : "",
+    sum.importing > 0 ? `${sum.importing} still importing` : "",
+  ]
+    .filter((part) => part !== "")
+    .join(", ");
+  return [
+    `${plural(sum.videos, "video")}.`,
+    reached ? `${reached}.` : "",
+    sum.measured > 0
+      ? `${sum.minor} of ${plural(sum.measured, "draft")} saved within minor fixes.`
+      : "",
+  ]
+    .filter((part) => part !== "")
+    .join(" ");
+}
+
+/** A table cell: one line, and no bar to break the table. */
+const cell = (text: string) => text.replace(/\s+/g, " ").replace(/\|/g, "/").trim();
+
+/**
+ * The videos as the gate run's sheet, in plain text to paste: a Markdown table
+ * with a column left empty for workarounds, which only the cook knows. No
+ * links: what is pasted may end up somewhere public.
+ */
+export function videoTable(lines: readonly VideoLine[]): string {
+  const rows = lines.map((line, index) =>
+    [
+      String(index + 1),
+      line.platform,
+      line.title,
+      line.from || "—",
+      line.reached,
+      [line.changes, line.warning ?? ""].filter((part) => part !== "").join(". ") || "—",
+      "",
+    ].map(cell),
+  );
+  const head = [
+    "#",
+    "Platform",
+    "Recipe",
+    "Read from",
+    "Reached review as",
+    "Changes in review",
+    "Workaround",
+  ];
+  return [head, head.map(() => "---"), ...rows].map((row) => `| ${row.join(" | ")} |`).join("\n");
 }
