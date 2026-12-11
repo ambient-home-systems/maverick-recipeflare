@@ -185,3 +185,21 @@ export function canonicalVideo(text: string): string | null {
     ? `https://www.tiktok.com/${who.toLowerCase()}/${kind}/${id}`
     : `https://www.tiktok.com/v/${id}.html`;
 }
+
+/**
+ * A web address, written out or bare: `https://…`, `www.…`, or a name with a
+ * dot before two letters or more (`example.com/recipe`). A figure such as
+ * "9.2K" is not one: the part after its dot starts with a digit. Nor is an
+ * account's handle, "@a.cook".
+ */
+const LINK =
+  /\bhttps?:\/\/\S*|\bwww\.\S+|(?<![@\w.-])(?:[a-z0-9][a-z0-9-]*\.)+[a-z]{2,}\b(?:\/\S*)?/gi;
+
+/**
+ * Text with every web address in it written as "[link]": for words that leave
+ * the app, such as the gate run's table, which may end up somewhere public. A
+ * post's text, kept as a bookmark's title, can name its recipe's site.
+ */
+export function withoutLinks(text: string): string {
+  return text.replace(LINK, "[link]");
+}

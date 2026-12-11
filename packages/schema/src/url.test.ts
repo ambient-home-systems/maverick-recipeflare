@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canonicalUrl, canonicalVideo, videoLink } from "./url";
+import { canonicalUrl, canonicalVideo, videoLink, withoutLinks } from "./url";
 
 describe("canonicalUrl", () => {
   it("lowercases the host and leaves the path as written", () => {
@@ -145,6 +145,24 @@ describe("canonicalVideo", () => {
     );
     expect(canonicalUrl("https://Example.com/recipe?utm_source=x#top")).toBe(
       "https://example.com/recipe",
+    );
+  });
+});
+
+describe("withoutLinks", () => {
+  it("writes an address out, a www address and a bare site as [link]", () => {
+    expect(withoutLinks("Recipe at: https://example.com/creamy-chicken")).toBe("Recipe at: [link]");
+    expect(withoutLinks("Recipe at: https://exam")).toBe("Recipe at: [link]");
+    expect(withoutLinks("see www.example.org/pie for more")).toBe("see [link] for more");
+    expect(withoutLinks("Recipe on AtHomeCooking.com")).toBe("Recipe on [link]");
+    expect(withoutLinks("full recipe: cooks.example.co.uk/pie.")).toBe("full recipe: [link]");
+  });
+
+  it("leaves figures, abbreviations and ordinary sentences alone", () => {
+    const words = "9.2K views · 230 reactions. Bake 1.5 hours at 180°C, e.g. until golden. Done.";
+    expect(withoutLinks(words)).toBe(words);
+    expect(withoutLinks("Chocolate chip cookies 🤎 Recipe by @a.cook #baking")).toBe(
+      "Chocolate chip cookies 🤎 Recipe by @a.cook #baking",
     );
   });
 });

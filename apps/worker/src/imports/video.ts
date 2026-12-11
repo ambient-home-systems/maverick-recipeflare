@@ -106,6 +106,7 @@ const NOTES = {
   noRecipe: "No recipe could be read from the post's text, which is beside it.",
 };
 
+/** How every bookmark's note ends, after why it is one. The import report takes it off (`importJobs.ts`). */
 const AS_LINK = " It is kept as a link.";
 
 const text = (value: unknown): string | null =>

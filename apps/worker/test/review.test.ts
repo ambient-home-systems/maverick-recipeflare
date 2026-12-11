@@ -314,7 +314,8 @@ describe("GET /api/v1/imports/report", () => {
       .run();
     await db
       .prepare(
-        `UPDATE import_jobs SET status = 'needs_review', result = json_object('readBy', 'link'),
+        `UPDATE import_jobs SET status = 'needs_review',
+         result = json_object('readBy', 'link', 'note', 'The post is private. It is kept as a link.'),
          updated_at = '2026-12-04T11:00:00.000Z' WHERE id = ?1`,
       )
       .bind(waiting.id)
@@ -327,13 +328,14 @@ describe("GET /api/v1/imports/report", () => {
       platform: "tiktok",
       from: ["post", "heard", "screen"],
       bookmark: false,
+      why: null,
     });
     expect(unsavedVideos).toEqual([
       {
         id: waiting.id,
         platform: "instagram",
         status: "needs_review",
-        video: { platform: "instagram", from: [], bookmark: true },
+        video: { platform: "instagram", from: [], bookmark: true, why: "The post is private." },
         error: null,
         at: "2026-12-04T11:00:00.000Z",
       },
@@ -353,6 +355,34 @@ describe("GET /api/v1/imports/report", () => {
     const text = await inReview();
     await save(text.id, text.input, "Report Plain Biscuits");
     expect((await report()).cards[0]?.video).toBeUndefined();
+  });
+
+  it("says why a saved bookmark is one, and gives no link its title holds", async () => {
+    await startAgain();
+    const { id, input } = await inReview();
+    // A Facebook post's title is its text, which can name the recipe's site.
+    await save(id, input, "Creamy chicken. Recipe at: https://example.com/creamy-chi");
+    await db
+      .prepare(
+        `UPDATE import_jobs SET kind = 'video', input = ?1,
+         result = json_set(result, '$.readBy', 'link', '$.note', ?2) WHERE id = ?3`,
+      )
+      .bind(
+        JSON.stringify({ url: "https://www.facebook.com/reel/1234567890123456" }),
+        "No recipe could be read from the post's text, which is beside it. It is kept as a link.",
+        id,
+      )
+      .run();
+
+    const [card] = (await report()).cards;
+
+    expect(card?.title).toBe("Creamy chicken. Recipe at: [link]");
+    expect(card?.video).toEqual({
+      platform: "facebook",
+      from: [],
+      bookmark: true,
+      why: "No recipe could be read from the post's text, which is beside it.",
+    });
   });
 
   it("offers nothing to compare with where it is not switched on, or to a member who is not the owner", async () => {

@@ -126,8 +126,9 @@ function CardRow({ card, titleOf }: { card: ReportCard; titleOf: (profile: strin
           />
         ) : card.video?.bookmark ? (
           <p className="text-sm">
-            <span className="font-semibold">Kept as a bookmark.</span> It had no recipe to read, so
-            review changed nothing that could be counted.
+            <span className="font-semibold">Kept as a bookmark.</span>{" "}
+            {card.video.why ?? "It had no recipe to read."} Review changed nothing that could be
+            counted.
           </p>
         ) : card.byHand ? (
           <p className="text-sm">

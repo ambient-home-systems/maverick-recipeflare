@@ -289,7 +289,7 @@ describe("the videos, as the gate run's sheet has them", () => {
     card({
       kind: "video",
       title: "Garlic Noodles",
-      video: { platform: "tiktok", from: ["post", "heard", "screen"], bookmark: false },
+      video: { platform: "tiktok", from: ["post", "heard", "screen"], bookmark: false, why: null },
       ...changes,
     });
   const unsaved = (changes: Partial<UnsavedVideo>): UnsavedVideo => ({
@@ -303,11 +303,20 @@ describe("the videos, as the gate run's sheet has them", () => {
   });
 
   it("says what a video was read from, and nothing for a bookmark", () => {
-    expect(readFromWords({ platform: "tiktok", from: ["heard"], bookmark: false })).toBe("said");
+    expect(readFromWords({ platform: "tiktok", from: ["heard"], bookmark: false, why: null })).toBe(
+      "said",
+    );
     expect(
-      readFromWords({ platform: "tiktok", from: ["post", "captions", "screen"], bookmark: false }),
+      readFromWords({
+        platform: "tiktok",
+        from: ["post", "captions", "screen"],
+        bookmark: false,
+        why: null,
+      }),
     ).toBe("post text, captions and on screen");
-    expect(readFromWords({ platform: "instagram", from: [], bookmark: true })).toBe("nothing");
+    expect(readFromWords({ platform: "instagram", from: [], bookmark: true, why: null })).toBe(
+      "nothing",
+    );
     expect(readFromWords(null)).toBe("");
   });
 
@@ -320,7 +329,7 @@ describe("the videos, as the gate run's sheet has them", () => {
           title: "Just a Link",
           savedAt: "2026-11-24T11:00:00.000Z",
           review: null,
-          video: { platform: "instagram", from: [], bookmark: true },
+          video: { platform: "instagram", from: [], bookmark: true, why: "The post is private." },
         }),
       ],
       [
@@ -333,7 +342,7 @@ describe("the videos, as the gate run's sheet has them", () => {
         unsaved({
           platform: "facebook",
           status: "needs_review",
-          video: { platform: "facebook", from: ["captions"], bookmark: false },
+          video: { platform: "facebook", from: ["captions"], bookmark: false, why: null },
           at: "2026-11-24T08:00:00.000Z",
         }),
       ],
@@ -341,13 +350,14 @@ describe("the videos, as the gate run's sheet has them", () => {
 
     expect(lines.map((line) => [line.platform, line.reached, line.changes])).toEqual([
       ["YouTube", "Still importing", ""],
-      ["Instagram", "Bookmark, saved", ""],
+      ["Instagram", "Bookmark, saved: The post is private.", ""],
       [
         "YouTube",
         "Failed: Today's allowance for importing with AI is used up. Try again tomorrow.",
         "",
       ],
-      ["TikTok", "Draft, saved", "No changes, minor fixes"],
+      // None is within anything: "minor fixes" is said only of changes.
+      ["TikTok", "Draft, saved", "No changes"],
       ["Facebook", "Draft, waiting in review", ""],
     ]);
     expect(lines[4]?.from).toBe("captions");
@@ -359,7 +369,7 @@ describe("the videos, as the gate run's sheet has them", () => {
       [
         video(),
         video({ review: heavy }),
-        video({ review: null, video: { platform: "tiktok", from: [], bookmark: true } }),
+        video({ review: null, video: { platform: "tiktok", from: [], bookmark: true, why: null } }),
       ],
       [unsaved({ status: "failed", error: { code: "x", message: "Broke" } })],
     );
@@ -371,6 +381,49 @@ describe("the videos, as the gate run's sheet has them", () => {
       ["YouTube", "1 video. 1 failed."],
       ["TikTok", "3 videos. 2 drafts, 1 bookmark. 1 of 2 drafts saved within minor fixes."],
     ]);
+  });
+
+  it("says a waiting bookmark's why, and minor fixes only of changes", () => {
+    const lines = videoLines(
+      [video({ review: review({ steps: count({ changed: 1 }) }) })],
+      [
+        unsaved({
+          status: "needs_review",
+          video: { platform: "youtube", from: [], bookmark: true, why: "The post is gone." },
+        }),
+      ],
+    );
+
+    expect(lines.map((line) => [line.reached, line.changes])).toEqual([
+      ["Bookmark, waiting in review: The post is gone.", ""],
+      ["Draft, saved", "1 change, minor fixes"],
+    ]);
+  });
+
+  it("keeps links out of the table, and a post's whole text out of a title", () => {
+    const post =
+      "9.2K views · 230 reactions / This easy, creamy chicken is my go-to dinner party recipe, and the sauce is lovely. Recipe at: https://exam";
+    const lines = videoLines(
+      [
+        video({
+          title: post,
+          review: null,
+          video: {
+            platform: "facebook",
+            from: [],
+            bookmark: true,
+            why: "No recipe could be read from www.example.com.",
+          },
+        }),
+      ],
+      [],
+    );
+
+    const row = videoTable(lines).split("\n")[2] ?? "";
+    expect(row).toBe(
+      "| 1 | Facebook | 9.2K views · 230 reactions / This easy, creamy chicken is my go-to dinner… | nothing | Bookmark, saved: No recipe could be read from [link] | — |  |",
+    );
+    expect(row).not.toMatch(/https?:|www\./);
   });
 
   it("makes a table with a column left for workarounds, whose cells cannot break it", () => {
