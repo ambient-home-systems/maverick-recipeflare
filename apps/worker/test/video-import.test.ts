@@ -677,18 +677,57 @@ describe("a video import", () => {
     expect(after.result?.note).toMatch(/after several tries/);
   });
 
-  it("keeps a bookmark when the model finds no recipe in a post the rule thought held one", async () => {
+  it("fetches the video when the model finds no recipe in a post the rule thought held one", async () => {
     const created = await queued();
-    const { tools } = toolsWith(fetcherSaying(seen(POST_WITH_RECIPE)), [
+    const said = {
+      "subs.en-orig.vtt": "WEBVTT\n\nMix the butter and garlic, spread it on the bread.",
+    };
+    const fetcher = fetcherSaying(seen(POST_WITH_RECIPE), fetchedFiles(said), said);
+    const { tools, binding } = toolsWith(fetcher, [
+      chatAnswer({ ...READING, recipe: false, ingredients: [], steps: [] }),
+      chatAnswer(READING),
+    ]);
+
+    await runImportJob(created.id, IMPORT_HANDLERS, tools, null);
+    expect(await job(created.id)).toMatchObject({ status: "running", stage: "build" });
+    await runImportJob(created.id, IMPORT_HANDLERS, tools, "build");
+
+    // Not a bookmark: the video has not been fetched yet, so it is now.
+    expect(await job(created.id)).toMatchObject({ status: "running", stage: "download" });
+    await runImportJob(created.id, IMPORT_HANDLERS, tools, "download");
+    await runImportJob(created.id, IMPORT_HANDLERS, tools, "build");
+
+    const after = await job(created.id);
+    expect(after.status).toBe("needs_review");
+    expect(after.result?.readBy).toBe("ai");
+    expect(after.result?.sourceText).toContain(
+      "Mix the butter and garlic, spread it on the bread.",
+    );
+    expect(fetcher.asked).toEqual([url, `download ${url}`]);
+    // The write-up twice: the post alone, then the post and the captions.
+    expect(binding.calls).toHaveLength(2);
+  });
+
+  it("keeps a bookmark when the video is then refused, saying why", async () => {
+    const created = await queued();
+    const fetcher = fetcherSaying(seen(POST_WITH_RECIPE), {
+      ok: false,
+      ytDlp: "2026.11.23",
+      reason: "sign_in",
+      detail: "Sign in to confirm you are not a bot",
+      milliseconds: 900,
+    });
+    const { tools } = toolsWith(fetcher, [
       chatAnswer({ ...READING, recipe: false, ingredients: [], steps: [] }),
     ]);
 
     await runImportJob(created.id, IMPORT_HANDLERS, tools, null);
     await runImportJob(created.id, IMPORT_HANDLERS, tools, "build");
+    await runImportJob(created.id, IMPORT_HANDLERS, tools, "download");
 
     const after = await job(created.id);
-    expect(after).toMatchObject({ status: "needs_review", result: { readBy: "link" } });
-    expect(after.result?.note).toMatch(/No recipe could be read/);
+    expect(after.result).toMatchObject({ readBy: "link", sourceText: POST_WITH_RECIPE });
+    expect(after.result?.note).toMatch(/only be seen signed in/);
   });
 
   it("saves a bookmark as a recipe with a title and a link, and keeps no review record", async () => {
