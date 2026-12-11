@@ -148,6 +148,14 @@ describe("the import report", () => {
     ).toBeTruthy();
     // Its own words end the sentence: no second full stop.
     expect(each.getByText(/^Failed: The site could not be reached.*later\.$/)).toBeTruthy();
+    // Numbered as the table numbers them; a saved one opens its recipe, a waiting one its review.
+    expect(
+      each.getAllByRole("listitem").map((item) => item.textContent?.match(/^\d+\./)?.[0]),
+    ).toEqual(["1.", "2.", "3."]);
+    const links = each.getAllByRole("link").map((link) => link.getAttribute("href"));
+    expect(links).toHaveLength(2);
+    expect(links.some((href) => /^\/recipes\//.test(href ?? ""))).toBe(true);
+    expect(links.some((href) => /^\/imports\/.+\/review$/.test(href ?? ""))).toBe(true);
     // A bookmark is not said to be read from anything.
     expect(each.queryByText(/From nothing/)).toBeNull();
 

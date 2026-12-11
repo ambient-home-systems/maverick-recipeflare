@@ -392,7 +392,15 @@ A video discarded in review leaves no trace, so do not discard one during the ru
 
 Send the table, the issues and the Added up line. The plan then records the gate.
 
-**A bookmark passes only for a video with no recipe** (decision 8). Its why says whether that is so: "No recipe could be read from the post's text" or "Nothing in the post, its sound or its pictures could be read as a recipe" is a video read and found empty; "The site turned the app away for this video", "The post can only be seen signed in" and the like are a video that was never read, which decision 2 counts for its platform. A report deployed before 11 Dec 2026 did not give the why; deploy and copy the table again, and the bookmarks already saved say it.
+**A bookmark passes only for a video with no recipe** (decision 8). Its why says whether that is so:
+- "No recipe could be read from what was said and seen in the video, which is beside it": the video was read. Open it from the report, and check the words beside it against the video.
+- "Nothing was said in the video, and no words were seen on screen": the video gave no words. Watch it: a recipe shown only in pictures, or in words on screen between the six frames that are read, is missed.
+- "No recipe could be read from the post's text": only the post was read; there was nothing more to fetch.
+- "The site turned the app away for this video", "The post can only be seen signed in" and the like: the video was never read, which decision 2 counts for its platform.
+
+A bookmark saved before 11 Dec 2026 may say "Nothing in the post, its sound or its pictures could be read as a recipe", which covered the first two. Import it again to see which.
+
+**The list is numbered as the table is**, newest first. A saved video opens its recipe, whose link opens the video; one waiting in review opens its review.
 
 ## The database
 

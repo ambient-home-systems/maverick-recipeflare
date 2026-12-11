@@ -383,6 +383,41 @@ describe("the videos, as the gate run's sheet has them", () => {
     ]);
   });
 
+  it("numbers the videos newest first, and says where each opens", () => {
+    const lines = videoLines(
+      [video({ slug: "garlic-noodles", savedAt: "2026-11-24T09:00:00.000Z" })],
+      [
+        unsaved({ id: "waiting", status: "needs_review", at: "2026-11-24T12:00:00.000Z" }),
+        unsaved({ status: "running", at: "2026-11-24T10:00:00.000Z" }),
+      ],
+    );
+
+    expect(lines.map((line) => [line.number, line.open])).toEqual([
+      [1, { review: "waiting" }],
+      [2, null],
+      [3, { recipe: "garlic-noodles" }],
+    ]);
+    expect(videoTable(lines).split("\n")[4]).toMatch(/^\| 3 \| TikTok \| Garlic Noodles /);
+  });
+
+  it("says what a bookmark was read and found empty from", () => {
+    const [line] = videoLines(
+      [
+        video({
+          review: null,
+          video: {
+            platform: "tiktok",
+            from: ["post", "heard"],
+            bookmark: true,
+            why: "No recipe could be read from what was said and seen in the video, which is beside it.",
+          },
+        }),
+      ],
+      [],
+    );
+    expect(line?.from).toBe("post text and said");
+  });
+
   it("says a waiting bookmark's why, and minor fixes only of changes", () => {
     const lines = videoLines(
       [video({ review: review({ steps: count({ changed: 1 }) }) })],

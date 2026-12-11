@@ -6,6 +6,7 @@ import {
   ImportDetail,
   ImportJob,
   LinkCheck,
+  videoSourceParts,
 } from "@recipeflare/schema";
 import { fixtureMember } from "@recipeflare/schema/fixtures";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -578,6 +579,60 @@ describe("a video import", () => {
     expect(after.result?.draft.ingredientSections).toEqual([]);
     // One model was asked, to write up the post text, and found nothing.
     expect(binding.calls).toHaveLength(1);
+  });
+
+  it("keeps what was heard and seen beside a bookmark whose video holds no recipe, and says so", async () => {
+    const created = await queued();
+    const said = { "subs.en-orig.vtt": "WEBVTT\n\nSo crispy. Look at that crunch." };
+    const { tools } = toolsWith(fetcherSaying(seen(POST_ELSEWHERE), fetchedFiles(said), said), [
+      chatAnswer({ ...READING, recipe: false, ingredients: [], steps: [] }),
+    ]);
+
+    await runImportJob(created.id, IMPORT_HANDLERS, tools, null);
+    await runImportJob(created.id, IMPORT_HANDLERS, tools, "download");
+    await runImportJob(created.id, IMPORT_HANDLERS, tools, "build");
+
+    const after = await job(created.id);
+    expect(after.result?.readBy).toBe("link");
+    expect(after.result?.note).toBe(
+      "No recipe could be read from what was said and seen in the video, which is beside it. It is kept as a link.",
+    );
+    // Review shows each part as it shows a draft's.
+    expect(videoSourceParts(after.result?.sourceText ?? "")).toEqual([
+      { part: "post", label: "Post text", text: POST_ELSEWHERE },
+      { part: "captions", label: "Captions on the video", text: "So crispy. Look at that crunch." },
+    ]);
+    expect(after.result?.namedSites).toEqual(["https://atholmescooking.com"]);
+  });
+
+  it("says when a fetched video gave no words at all, and keeps only the post's text", async () => {
+    const created = await queued();
+    const silent = { "subs.en-orig.vtt": "WEBVTT\n\n" };
+    const { tools, binding } = toolsWith(
+      fetcherSaying(seen(POST_ELSEWHERE), fetchedFiles(silent), silent),
+      [chatAnswer({ ...READING, recipe: false, ingredients: [], steps: [] })],
+    );
+
+    await runImportJob(created.id, IMPORT_HANDLERS, tools, null);
+    await runImportJob(created.id, IMPORT_HANDLERS, tools, "download");
+    await runImportJob(created.id, IMPORT_HANDLERS, tools, "build");
+
+    const after = await job(created.id);
+    expect(after.result).toMatchObject({ readBy: "link", sourceText: POST_ELSEWHERE });
+    expect(after.result?.note).toMatch(/^Nothing was said in the video, and no words were seen/);
+    // The post's text was written up, and held no recipe.
+    expect(binding.calls).toHaveLength(1);
+
+    // With no post text either, there is nothing to ask a model about.
+    const bare = await queued();
+    const none = toolsWith(fetcherSaying(seen(null), fetchedFiles(silent), silent));
+    await runImportJob(bare.id, IMPORT_HANDLERS, none.tools, null);
+    await runImportJob(bare.id, IMPORT_HANDLERS, none.tools, "download");
+    await runImportJob(bare.id, IMPORT_HANDLERS, none.tools, "build");
+    const empty = await job(bare.id);
+    expect(empty.result).toMatchObject({ readBy: "link", sourceText: null });
+    expect(empty.result?.note).toMatch(/^Nothing was said in the video/);
+    expect(none.binding.calls).toHaveLength(0);
   });
 
   it("keeps a video as a bookmark on an install with no fetcher", async () => {

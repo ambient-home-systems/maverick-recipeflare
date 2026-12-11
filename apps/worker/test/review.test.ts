@@ -377,9 +377,10 @@ describe("GET /api/v1/imports/report", () => {
     const [card] = (await report()).cards;
 
     expect(card?.title).toBe("Creamy chicken. Recipe at: [link]");
+    // What it was read from: here the text, which reads back as a post's.
     expect(card?.video).toEqual({
       platform: "facebook",
-      from: [],
+      from: ["post"],
       bookmark: true,
       why: "No recipe could be read from the post's text, which is beside it.",
     });

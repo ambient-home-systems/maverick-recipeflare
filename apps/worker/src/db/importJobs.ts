@@ -601,8 +601,8 @@ const AS_LINK = /\s*It is kept as a link\.\s*$/;
 
 /**
  * What the report says of a video: its platform and the parts its draft was
- * written from. A bookmark was read from nothing, and says why it is one.
- * Null until it has a result.
+ * written from, or for a bookmark read and found to hold none, and why a
+ * bookmark is one. Null until it has a result.
  */
 function videoOf(row: ReportRow, input: JobInput): ReportVideo | null {
   if (row.read_by === null) {
@@ -611,11 +611,9 @@ function videoOf(row: ReportRow, input: JobInput): ReportVideo | null {
   const bookmark = row.read_by === "link";
   return {
     platform: platformOf(input),
-    from: bookmark
-      ? []
-      : videoSourceParts(row.source_text ?? "")
-          .filter(({ text }) => text.trim() !== "")
-          .map(({ part }) => part),
+    from: videoSourceParts(row.source_text ?? "")
+      .filter(({ text }) => text.trim() !== "")
+      .map(({ part }) => part),
     bookmark,
     why: bookmark && row.note ? withoutLinks(row.note.replace(AS_LINK, "")) || null : null,
   };

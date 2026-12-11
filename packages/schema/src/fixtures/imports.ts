@@ -1,6 +1,7 @@
 import type { ImportReport, ImportRun } from "../api";
 import { checkDraft, RecipeDraft } from "../draft";
 import type { ImportJob } from "../import-job";
+import { videoSource } from "../post-text";
 import type { ImportReview, ReviewCount } from "../review";
 import { fixtureId, IMPORT_JOB_GROUP } from "./lists";
 
@@ -726,13 +727,13 @@ export const importVideoHeard: ImportJob = {
   finishedAt: "2026-12-02T18:22:40.000Z",
 };
 
-/** A bookmark: a video's title and link, with the post's text beside it and why. */
+/** A bookmark: a video's title and link, with the words it was read from beside it, and why. */
 function videoBookmark(
   id: number,
   platform: "tiktok" | "instagram" | "youtube" | "facebook",
   sourceUrl: string,
   title: string,
-  postText: string,
+  words: string,
   note: string,
   namedSites: string[] = [],
 ): ImportJob {
@@ -744,7 +745,7 @@ function videoBookmark(
     status: "needs_review",
     stage: null,
     sourceUrl,
-    result: { draft, issues: [], sourceText: postText, readBy: "link", namedSites, note },
+    result: { draft, issues: [], sourceText: words, readBy: "link", namedSites, note },
     createdAt: "2026-12-02T18:30:00.000Z",
     updatedAt: "2026-12-02T18:30:20.000Z",
     finishedAt: "2026-12-02T18:30:20.000Z",
@@ -761,14 +762,23 @@ export const importVideoRefused = videoBookmark(
   "The site turned the app away for this video. It is kept as a link.",
 );
 
-/** A video with no recipe in it anywhere: a bookmark. */
+/**
+ * A video with no recipe in it anywhere: a bookmark, with what was heard
+ * beside it, so the cook can see there was none.
+ */
 export const importVideoBookmark = videoBookmark(
   43,
   "tiktok",
   "https://www.tiktok.com/@a_home_cook/video/7400000000000000102",
   "Taste test: five supermarket pestos",
-  "Which one wins? 👀 #tastetest #pesto",
-  "Nothing in the post, its sound or its pictures could be read as a recipe. It is kept as a link.",
+  videoSource({
+    post: "Which one wins? 👀 #tastetest #pesto",
+    captions: "",
+    heard:
+      "Okay, five pestos from the supermarket. Number one, way too salty. Number three is fine. Number four, that is the winner for me.",
+    screen: "",
+  }),
+  "No recipe could be read from what was said and seen in the video, which is beside it. It is kept as a link.",
 );
 
 /** A post that names the cook's own site, where the recipe is: offered in review, first. */
