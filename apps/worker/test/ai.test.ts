@@ -6,7 +6,7 @@ import { costOf, neuronsOf } from "../src/ai/cost";
 import { AiFailure, classifyFailure } from "../src/ai/failure";
 import { loggedRunner } from "../src/ai/log";
 import { AI_PROFILES, profileNamed, toldNotToReason } from "../src/ai/profiles";
-import { createAiRunner, describeCut, jsonIn } from "../src/ai/runner";
+import { createAiRunner, describeCut, jsonIn, speechLanguage } from "../src/ai/runner";
 import { aiLog } from "../src/db/aiCalls";
 import { chatAnswer, signedIn, standInBinding } from "./helpers";
 
@@ -615,6 +615,22 @@ describe("transcribing", () => {
     await createAiRunner(binding, {}).transcribe({ audio: AUDIO });
 
     expect(binding.calls[0]?.inputs).not.toHaveProperty("language");
+  });
+
+  it("tells the model a language as the bare code it takes, or not at all", async () => {
+    // YouTube said "en-US" on 11 Dec 2026, and the model refused it (3030), failing the import.
+    const binding = standInBinding([heard("two eggs"), heard("zwei Eier"), heard("two eggs")]);
+    const runner = createAiRunner(binding, {});
+
+    await runner.transcribe({ audio: AUDIO, language: "en-US" });
+    await runner.transcribe({ audio: AUDIO, language: "DE_de" });
+    await runner.transcribe({ audio: AUDIO, language: "xx-unknown" });
+
+    expect(binding.calls.map((call) => call.inputs.language)).toEqual(["en", "de", undefined]);
+    expect(speechLanguage("en-orig")).toBe("en");
+    expect(speechLanguage("yue")).toBe("yue");
+    expect(speechLanguage("")).toBeNull();
+    expect(speechLanguage(null)).toBeNull();
   });
 
   it("fails when the answer is not what a speech model says", async () => {

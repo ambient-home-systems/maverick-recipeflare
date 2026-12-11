@@ -328,6 +328,30 @@ function inputFor<T>(request: AiRequest<T>, model: AiModel): Record<string, unkn
   };
 }
 
+/**
+ * The languages the speech model takes, as its own error lists them (11 Dec
+ * 2026). It takes a bare code only: YouTube says `en-US`, and the model
+ * refused that with 3030, which failed a whole video import.
+ */
+const SPEECH_LANGUAGES = new Set(
+  (
+    "af am ar as az ba be bg bn bo br bs ca cs cy da de el en es et eu fa fi fo fr gl gu ha " +
+    "haw he hi hr ht hu hy id is it ja jw ka kk km kn ko la lb ln lo lt lv mg mi mk ml mn mr " +
+    "ms mt my ne nl nn no oc pa pl ps pt ro ru sa sd si sk sl sn so sq sr su sv sw ta te tg th " +
+    "tk tl tr tt uk ur uz vi yi yo yue zh"
+  ).split(" "),
+);
+
+/**
+ * The language to tell the speech model, from what a platform said: `en-US`,
+ * `en_GB` and `en-orig` are `en`. One it does not take is left out, and the
+ * model hears which it is, as when the platform said nothing.
+ */
+export function speechLanguage(said: string | null | undefined): string | null {
+  const code = said?.trim().toLowerCase().split(/[-_]/)[0] ?? "";
+  return SPEECH_LANGUAGES.has(code) ? code : null;
+}
+
 /** What a speech model answers with. Its timed pieces and word timings are not needed. */
 const Heard = z.object({
   text: z.string(),
@@ -369,6 +393,7 @@ export function createAiRunner(
       const chosen = request.profile ? profileNamed(request.profile) : profile();
       const model = chosen.models.listen;
       const started = now();
+      const language = speechLanguage(request.language);
       let raw: unknown;
       try {
         raw = await binding.run(
@@ -378,7 +403,7 @@ export function createAiRunner(
             task: "transcribe",
             // Silence is left out, so music under a cook's hands is not written down as words.
             vad_filter: true,
-            ...(request.language ? { language: request.language } : {}),
+            ...(language ? { language } : {}),
           },
           via("listen", chosen.name, request.timeoutMs ?? options.timeoutMs ?? TIMEOUT_MS),
         );
