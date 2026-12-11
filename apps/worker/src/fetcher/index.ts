@@ -29,8 +29,14 @@ export type FetcherTool = {
   ): Promise<FetcherDownload>;
 };
 
-/** How long a download may take: well inside the queue consumer's fifteen minutes. */
-export const DOWNLOAD_MS = 5 * 60_000;
+/**
+ * How long a download may take: inside the queue consumer's fifteen minutes,
+ * and a minute more than the fetcher gives itself (`DEADLINE_MS` in
+ * `services/fetcher/src/download.ts`), so that it answers before this gives up.
+ * It was five minutes until 11 Dec 2026, less than the fetcher's own steps
+ * could take, and a full-length video's fetch was given up on every try.
+ */
+export const DOWNLOAD_MS = 11 * 60_000;
 /** The largest file taken from the fetcher: an hour of the audio it makes is about 22 MB. */
 export const LARGEST_FILE = 64 * 1024 * 1024;
 
