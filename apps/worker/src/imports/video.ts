@@ -486,6 +486,12 @@ export const importFromVideo: ImportHandler = async (job, input, tools, work) =>
     } catch (error) {
       // A model found no recipe in what the video gave: its link is still worth keeping.
       if (error instanceof PermanentImportError && error.code === "too_thin") {
+        // The rule took the post's text for a recipe and the model found none in
+        // it: the video has not been fetched yet, so it is now (plan §4.2). A
+        // wrong "yes" costs one model call, never the video.
+        if (!Array.isArray(work.files)) {
+          return new NextStage("download", { post });
+        }
         // Which of three it was: the video gave words that hold no recipe, the
         // video gave no words, or nothing was fetched past the post's text.
         if (fromTheVideo(source)) {
