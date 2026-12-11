@@ -174,7 +174,14 @@ describe("fetcherFor", () => {
 });
 
 describe("fetcherFrom's download", () => {
-  const WANT = { subtitles: ["en"], audio: false, frames: 1, pictures: false, seconds: 60 };
+  const WANT = {
+    subtitles: ["en"],
+    audio: false,
+    audioIfNoCaptions: true,
+    frames: 1,
+    pictures: false,
+    seconds: 60,
+  };
   const FETCHED = {
     ok: true,
     ytDlp: "2026.11.23",

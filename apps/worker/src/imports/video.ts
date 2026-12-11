@@ -106,7 +106,8 @@ const NOTES = {
     "No recipe could be read from what was said and seen in the video, which is beside it.",
   noFetcher:
     "Videos cannot be read on this install. If the post's text holds the recipe, paste it on the Add page.",
-  noRecipe: "No recipe could be read from the post's text, which is beside it.",
+  nothingFetched:
+    "Nothing could be fetched from the video itself, neither its captions, its sound nor its pictures, and no recipe could be read from the post's text, which is beside it.",
 };
 
 /** How every bookmark's note ends, after why it is one. The import report takes it off (`importJobs.ts`). */
@@ -189,13 +190,22 @@ export function captionsFor(post: Post): string[] {
 /** What `download` asks the fetcher for. */
 export function wantFor(post: Post): FetcherWant {
   if (!post.hasVideo) {
-    return { subtitles: [], audio: false, frames: 0, pictures: true, seconds: null };
+    return {
+      subtitles: [],
+      audio: false,
+      audioIfNoCaptions: false,
+      frames: 0,
+      pictures: true,
+      seconds: null,
+    };
   }
   const subtitles = captionsFor(post);
   return {
     subtitles,
     // The captions are what was said; without them the audio is listened to.
     audio: subtitles.length === 0 && post.hasAudio,
+    // A platform that lists captions does not always hand them over: then the audio.
+    audioIfNoCaptions: subtitles.length > 0 && post.hasAudio,
     frames: FRAMES,
     pictures: false,
     seconds: post.seconds,
@@ -493,7 +503,7 @@ export const importFromVideo: ImportHandler = async (job, input, tools, work) =>
           return new NextStage("download", { post });
         }
         // Which of three it was: the video gave words that hold no recipe, the
-        // video gave no words, or nothing was fetched past the post's text.
+        // video gave no words, or the fetch brought back nothing at all.
         if (fromTheVideo(source)) {
           return bookmark(link, platform, post, NOTES.noRecipeInVideo, source);
         }
@@ -501,7 +511,7 @@ export const importFromVideo: ImportHandler = async (job, input, tools, work) =>
           link,
           platform,
           post,
-          gathered.files.length > 0 ? NOTES.nothingFromVideo : NOTES.noRecipe,
+          gathered.files.length > 0 ? NOTES.nothingFromVideo : NOTES.nothingFetched,
         );
       }
       throw error;
