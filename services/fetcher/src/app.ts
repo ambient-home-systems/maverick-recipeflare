@@ -70,6 +70,7 @@ export function wantFrom(body: unknown): Want | null {
     url,
     subtitles: subtitles.slice(0, 5),
     audio: asked.audio === true,
+    audioIfNoCaptions: asked.audioIfNoCaptions === true,
     frames: Math.max(0, Math.min(frames, 12)),
     pictures: asked.pictures === true,
     seconds,

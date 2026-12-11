@@ -95,6 +95,7 @@ const WANT: Want = {
   url: "https://www.tiktok.com/@a_cook/video/7400000000000000001",
   subtitles: ["en-orig", "en"],
   audio: true,
+  audioIfNoCaptions: false,
   frames: 3,
   pictures: false,
   seconds: 60,
@@ -151,6 +152,37 @@ describe("download", () => {
       ok: false,
       reason: "refused",
     });
+  });
+
+  it("fetches the audio when the captions it was asked for cannot be had, and not when they can", async () => {
+    const want = { ...WANT, audio: false, audioIfNoCaptions: true, frames: 0 };
+    // YouTube, 11 Dec 2026: captions listed, none handed over.
+    const refusing = programs({ what: "subtitles", stderr: "ERROR: HTTP Error 429" });
+    const without = await download(tools(refusing.run), "v", "fetch-0009", want);
+    expect(without.ok && without.files.map((file) => file.kind)).toEqual(["audio", "audio"]);
+
+    const giving = programs();
+    const captioned = await download(tools(giving.run), "v", "fetch-0010", want);
+    expect(captioned.ok && captioned.files.map((file) => file.kind)).toEqual(["subtitles"]);
+    expect(giving.calls.some((call) => call.args.includes("--extract-audio"))).toBe(false);
+  });
+
+  it("fails with the platform's reason when the audio it fell back on is refused too", async () => {
+    let asked = 0;
+    const run: Run = async (_program, args) => {
+      asked++;
+      return args.includes("--extract-audio")
+        ? { code: 1, stdout: "", stderr: "ERROR: HTTP Error 403: Forbidden", timedOut: false }
+        : ok;
+    };
+    const answer = await download(tools(run), "v", "fetch-0011", {
+      ...WANT,
+      audio: false,
+      audioIfNoCaptions: true,
+      frames: 0,
+    });
+    expect(asked).toBe(2);
+    expect(answer).toMatchObject({ ok: false, reason: "refused" });
   });
 
   it("keeps the audio whole, as one piece, when it cannot be split", async () => {
@@ -235,6 +267,7 @@ describe("the rules beside it", () => {
         url: "https://youtu.be/abc",
         subtitles: ["en", "../../etc", 7],
         audio: true,
+        audioIfNoCaptions: "yes",
         frames: 99,
         pictures: "yes",
         seconds: -1,
@@ -243,6 +276,7 @@ describe("the rules beside it", () => {
       url: "https://youtu.be/abc",
       subtitles: ["en"],
       audio: true,
+      audioIfNoCaptions: false,
       frames: 12,
       pictures: false,
       seconds: null,

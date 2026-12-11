@@ -15,6 +15,12 @@ export type Want = {
   /** Languages of captions to fetch, the video's own first. Empty for none. */
   subtitles: string[];
   audio: boolean;
+  /**
+   * The audio, when none of the captions asked for could be had. A platform
+   * that lists captions does not always hand them over (YouTube, 11 Dec 2026),
+   * and without them the audio is the only way to what was said.
+   */
+  audioIfNoCaptions: boolean;
   /** How many frames, spread through the video. Nought for none. */
   frames: number;
   /** A post of pictures: fetch its pictures with gallery-dl. */
@@ -134,7 +140,8 @@ export async function download(
   const cookies = cookieArgs(tools, want.url);
 
   // Captions first: when there are some, they may be all the import needs. A
-  // caption that cannot be had is not a failure; the audio is there for it.
+  // caption that cannot be had is not a failure: the audio is fetched instead,
+  // when the Worker said there is some (`audioIfNoCaptions`).
   if (want.subtitles.length > 0) {
     await tools.run(
       tools.ytDlp,
@@ -167,7 +174,8 @@ export async function download(
   }
 
   let cut = false;
-  if (want.audio) {
+  const captioned = files.some((file) => file.kind === "subtitles");
+  if (want.audio || (want.audioIfNoCaptions && !captioned)) {
     cut = want.seconds !== null && want.seconds > AUDIO_SECONDS;
     const audio = await tools.run(
       tools.ytDlp,

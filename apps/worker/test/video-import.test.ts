@@ -446,7 +446,14 @@ describe("a video import", () => {
 
     // No captions on this video: its audio is listened to instead, with six frames for the screen.
     expect(fetcher.wanted).toEqual([
-      { subtitles: [], audio: true, frames: 6, pictures: false, seconds: 68 },
+      {
+        subtitles: [],
+        audio: true,
+        audioIfNoCaptions: false,
+        frames: 6,
+        pictures: false,
+        seconds: 68,
+      },
     ]);
     expect(await mediaOf(created.id)).toEqual(["frame-1.jpg", "subs.en-orig.vtt"]);
     const kept = await env.MEDIA.get(`import-media/${created.id}/subs.en-orig.vtt`);
@@ -468,7 +475,13 @@ describe("a video import", () => {
     await runImportJob(created.id, IMPORT_HANDLERS, tools, null);
     await runImportJob(created.id, IMPORT_HANDLERS, tools, "download");
 
-    expect(fetcher.wanted[0]).toMatchObject({ subtitles: ["en"], audio: false, frames: 6 });
+    // Its audio only if the captions cannot be had: YouTube lists captions it does not always hand over.
+    expect(fetcher.wanted[0]).toMatchObject({
+      subtitles: ["en"],
+      audio: false,
+      audioIfNoCaptions: true,
+      frames: 6,
+    });
   });
 
   it("fetches a picture post's pictures", async () => {
@@ -480,7 +493,14 @@ describe("a video import", () => {
     await runImportJob(created.id, IMPORT_HANDLERS, tools, "download");
 
     expect(fetcher.wanted).toEqual([
-      { subtitles: [], audio: false, frames: 0, pictures: true, seconds: null },
+      {
+        subtitles: [],
+        audio: false,
+        audioIfNoCaptions: false,
+        frames: 0,
+        pictures: true,
+        seconds: null,
+      },
     ]);
   });
 
@@ -570,7 +590,10 @@ describe("a video import", () => {
       namedSites: ["https://atholmescooking.com"],
       issues: [],
     });
-    expect(after.result?.note).toMatch(/No recipe could be read.*kept as a link/s);
+    // It says the video gave nothing, not only that the post's text holds no recipe.
+    expect(after.result?.note).toMatch(
+      /^Nothing could be fetched from the video itself.*no recipe could be read from the post's text.*kept as a link\.$/s,
+    );
     expect(after.result?.draft).toMatchObject({
       title: "Garlic bread for soup night",
       sourceUrl: url,

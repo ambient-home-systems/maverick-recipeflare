@@ -125,6 +125,8 @@ export type FetcherWant = {
   /** Languages of captions to fetch, the video's own first. Empty for none. */
   subtitles: string[];
   audio: boolean;
+  /** The audio, when none of the captions asked for could be had. */
+  audioIfNoCaptions: boolean;
   /** How many frames, spread through the video. Nought for none. */
   frames: number;
   /** A post of pictures: fetch its pictures. */
