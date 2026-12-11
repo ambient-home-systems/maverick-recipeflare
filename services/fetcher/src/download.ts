@@ -51,11 +51,23 @@ export const AUDIO_SECONDS = 3600;
 export const PIECE_SECONDS = 600;
 /** Frames are taken from at most the first ten minutes: the video is downloaded for them. */
 export const FRAME_SECONDS = 600;
+/**
+ * A video up to this long is copied whole for its frames. Longer, only its
+ * first ten minutes are asked for, which yt-dlp hands to ffmpeg, and YouTube
+ * lets ffmpeg have a video at about the speed it plays (11 Dec 2026).
+ */
+export const WHOLE_COPY_SECONDS = 3600;
+/**
+ * The most one fetch may take, inside the Worker's wait for it (`DOWNLOAD_MS`
+ * in `apps/worker/src/fetcher/index.ts`, eleven minutes). The frames are an
+ * extra, so they are what is left out when the time runs short.
+ */
+export const DEADLINE_MS = 10 * 60_000;
 /** The most pictures taken from one post. */
 export const MOST_PICTURES = 10;
 
 const SUBTITLES_MS = 60_000;
-const AUDIO_MS = 240_000;
+const AUDIO_MS = 360_000;
 const VIDEO_MS = 240_000;
 const FRAME_MS = 30_000;
 const PICTURES_MS = 120_000;
@@ -76,6 +88,8 @@ export type Tools = {
   /** The cookies file to sign in to Instagram with, when there is one. */
   cookies: string | null;
   root: string;
+  /** The time, for the fetch's deadline. Tests stand in for it. */
+  now?: () => number;
 };
 
 /** Whether a link is on a site the cookies are for: Instagram only (decision 4). */
@@ -113,11 +127,16 @@ async function filesIn(dir: string): Promise<string[]> {
 }
 
 /** A failure of one program, as an answer. */
-function failure(version: string, started: number, stderr: string, timedOut: boolean): Download {
+function failure(
+  version: string,
+  milliseconds: number,
+  stderr: string,
+  timedOut: boolean,
+): Download {
   return {
     ok: false,
     ytDlp: version,
-    milliseconds: Date.now() - started,
+    milliseconds,
     reason: timedOut ? "timeout" : reasonFor(stderr),
     detail: timedOut ? "It took too long" : detailOf(stderr),
   };
@@ -130,7 +149,10 @@ export async function download(
   id: string,
   want: Want,
 ): Promise<Download> {
-  const started = Date.now();
+  const now = tools.now ?? Date.now;
+  const started = now();
+  /** What is left of the fetch's time. */
+  const left = () => started + DEADLINE_MS - now();
   const dir = join(tools.root, id);
   await mkdir(dir, { recursive: true });
   const files: Fetched[] = [];
@@ -177,6 +199,10 @@ export async function download(
   const captioned = files.some((file) => file.kind === "subtitles");
   if (want.audio || (want.audioIfNoCaptions && !captioned)) {
     cut = want.seconds !== null && want.seconds > AUDIO_SECONDS;
+    // Fetched whole by yt-dlp itself, and cut at the hour as it is made into
+    // MP3 (`-t`). Asked for a section, yt-dlp hands the download to ffmpeg,
+    // and YouTube lets ffmpeg have it at about the speed it plays: on 11 Dec
+    // 2026 a full-length video's audio ran out of time on every try.
     const audio = await tools.run(
       tools.ytDlp,
       [
@@ -188,9 +214,7 @@ export async function download(
         "--audio-quality",
         "48K",
         "--postprocessor-args",
-        "ExtractAudio:-ac 1 -ar 16000",
-        "--download-sections",
-        `*0-${AUDIO_SECONDS}`,
+        `ExtractAudio:-ac 1 -ar 16000 -t ${AUDIO_SECONDS}`,
         "--no-playlist",
         "--no-warnings",
         "--no-progress",
@@ -200,10 +224,10 @@ export async function download(
         "--",
         want.url,
       ],
-      AUDIO_MS,
+      Math.max(1_000, Math.min(AUDIO_MS, left())),
     );
     if (audio.code !== 0 || !(await filesIn(dir)).includes("audio.mp3")) {
-      return failure(version, started, audio.stderr, audio.timedOut);
+      return failure(version, now() - started, audio.stderr, audio.timedOut);
     }
     // In ten-minute pieces, without converting it again: one transcription each.
     const split = await tools.run(
@@ -237,15 +261,16 @@ export async function download(
 
   // Frames need the picture, so a small copy of the video is fetched, its
   // frames taken, and the copy deleted. Frames are an extra: without them the
-  // import goes on from what it has.
-  if (want.frames > 0) {
+  // import goes on from what it has, and they are left out when the fetch's
+  // time is too short for them.
+  if (want.frames > 0 && left() > want.frames * FRAME_MS) {
+    const whole = want.seconds !== null && want.seconds <= WHOLE_COPY_SECONDS;
     const video = await tools.run(
       tools.ytDlp,
       [
         "--format",
         "bv*[height<=480]/b[height<=480]/wv*/w",
-        "--download-sections",
-        `*0-${FRAME_SECONDS}`,
+        ...(whole ? [] : ["--download-sections", `*0-${FRAME_SECONDS}`]),
         "--no-playlist",
         "--no-warnings",
         "--no-progress",
@@ -255,12 +280,15 @@ export async function download(
         "--",
         want.url,
       ],
-      VIDEO_MS,
+      Math.min(VIDEO_MS, left() - want.frames * FRAME_MS),
     );
     const copy = (await filesIn(dir)).find((name) => name.startsWith("video."));
     if (video.code === 0 && copy !== undefined) {
       const times = frameTimes(want.frames, want.seconds);
       for (const [index, at] of times.entries()) {
+        if (left() <= 0) {
+          break;
+        }
         const name = `frame-${index + 1}.jpg`;
         const frame = await tools.run(
           tools.ffmpeg,
@@ -278,7 +306,7 @@ export async function download(
             "-y",
             join(dir, name),
           ],
-          FRAME_MS,
+          Math.min(FRAME_MS, left()),
         );
         if (frame.code === 0 && (await filesIn(dir)).includes(name)) {
           await add(name, "frame");
@@ -309,7 +337,7 @@ export async function download(
     );
     const found = (await filesIn(pictures)).filter((name) => /\.(jpe?g|png|webp)$/i.test(name));
     if (gallery.code !== 0 && found.length === 0) {
-      return failure(version, started, gallery.stderr, gallery.timedOut);
+      return failure(version, now() - started, gallery.stderr, gallery.timedOut);
     }
     for (const name of found.slice(0, MOST_PICTURES)) {
       // Kept beside the other files, so that every file is one name in one directory.
@@ -321,7 +349,7 @@ export async function download(
     await rm(pictures, { recursive: true, force: true });
   }
 
-  return { ok: true, ytDlp: version, milliseconds: Date.now() - started, id, files, cut };
+  return { ok: true, ytDlp: version, milliseconds: now() - started, id, files, cut };
 }
 
 /** Deletes a fetch's files. Called once the Worker has them, and by the sweep. */

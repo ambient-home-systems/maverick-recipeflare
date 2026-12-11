@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createHandler, wantFrom } from "../src/app.ts";
 import {
+  DEADLINE_MS,
   download,
   frameTimes,
   KEEP_MS,
@@ -127,9 +128,44 @@ describe("download", () => {
     for (const call of calls.filter((c) => c.program === "yt-dlp")) {
       expect(call.args.slice(-2)).toEqual(["--", WANT.url]);
     }
+    // The audio whole, by yt-dlp itself, cut at the hour as it is made into MP3:
+    // asked for a section, yt-dlp hands it to ffmpeg, which YouTube slows to playing speed.
     const audio = calls.find((call) => call.args.includes("--extract-audio"))?.args ?? [];
-    expect(audio).toContain("ExtractAudio:-ac 1 -ar 16000");
-    expect(audio).toContain("*0-3600");
+    expect(audio).toContain("ExtractAudio:-ac 1 -ar 16000 -t 3600");
+    expect(audio).not.toContain("--download-sections");
+    // A video under the hour is copied whole for its frames, for the same reason.
+    const copy = calls.find((call) => call.args.includes("bv*[height<=480]/b[height<=480]/wv*/w"));
+    expect(copy?.args).not.toContain("--download-sections");
+  });
+
+  it("copies only the first ten minutes of a video past the hour for its frames", async () => {
+    const { run, calls } = programs();
+    await download(tools(run), "v", "fetch-0012", { ...WANT, seconds: 5400 });
+    const copy = calls.find((call) => call.args.includes("bv*[height<=480]/b[height<=480]/wv*/w"));
+    expect(copy?.args).toContain("*0-600");
+  });
+
+  it("keeps inside its deadline, leaving out the frames when the audio took the time", async () => {
+    let clock = 0;
+    const { run: write, calls } = programs();
+    const slow: Run = async (program, args, timeoutMs) => {
+      if (args.includes("--extract-audio")) {
+        // The audio is given the time it may have, and takes nine and a half minutes of it.
+        expect(timeoutMs).toBe(360_000);
+        clock += DEADLINE_MS - 30_000;
+      }
+      return write(program, args, timeoutMs);
+    };
+
+    const answer = await download({ ...tools(slow), now: () => clock }, "v", "fetch-0013", {
+      ...WANT,
+      subtitles: [],
+    });
+
+    expect(answer.ok && answer.files.map((file) => file.kind)).toEqual(["audio", "audio"]);
+    expect(calls.some((call) => call.args.includes("bv*[height<=480]/b[height<=480]/wv*/w"))).toBe(
+      false,
+    );
   });
 
   it("says the audio was cut when the video runs past the hour", async () => {
