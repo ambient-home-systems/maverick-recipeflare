@@ -362,7 +362,7 @@ export const fixtureImportReport: ImportReport = {
       uncosted: 0,
       containerMs: 165_000,
       containerDollars: 0.00068,
-      video: { platform: "tiktok", from: ["post", "heard", "screen"], bookmark: false },
+      video: { platform: "tiktok", from: ["post", "heard", "screen"], bookmark: false, why: null },
       comparisons: [],
     },
     {
@@ -534,7 +534,12 @@ export const fixtureImportReport: ImportReport = {
       id: fixtureId(IMPORT_JOB_GROUP, 49),
       platform: "instagram",
       status: "needs_review",
-      video: { platform: "instagram", from: [], bookmark: true },
+      video: {
+        platform: "instagram",
+        from: [],
+        bookmark: true,
+        why: "No recipe could be read from the post's text, which is beside it.",
+      },
       error: null,
       at: "2026-11-25T19:05:00.000Z",
     },

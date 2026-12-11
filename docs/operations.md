@@ -379,9 +379,9 @@ The gate of Phase 3 is that TikTok, Instagram Reels and YouTube links each produ
 
 ### The sheet
 
-The import report fills it in. **Manage, Import report** has a **Videos** section once a video has been imported: every video, saved or not, newest first, with its platform, what it was read from (post text, captions, said, on screen, or nothing for a bookmark), how it reached review (a draft or a bookmark, saved or waiting in review, still importing, or failed and why) and what review changed, with "minor fixes" when it was within them. Above the list each platform is counted: how many videos, drafts, bookmarks and failures, and how many of the saved drafts were within minor fixes.
+The import report fills it in. **Manage, Import report** has a **Videos** section once a video has been imported: every video, saved or not, newest first, with its platform, what it was read from (post text, captions, said, on screen, or nothing for a bookmark), how it reached review (a draft or a bookmark, saved or waiting in review, still importing, or failed and why; a bookmark says why it is one, in the words review gave) and what review changed, with "minor fixes" when there were changes and they were within them. Above the list each platform is counted: how many videos, drafts, bookmarks and failures, and how many of the saved drafts were within minor fixes.
 
-**Copy as a table**, at the end of the section, copies all of it as a table to paste into a message, with an empty column for workarounds. It holds no links, only the platform, the recipe's title and what happened, because what is sent may end up in the repository, which is public. Fill in the workarounds, if any, and send it.
+**Copy as a table**, at the end of the section, copies all of it as a table to paste into a message, with an empty column for workarounds. It holds no links, only the platform, the recipe's title and what happened, because what is sent may end up in the repository, which is public. A link inside a title or a reason is written "[link]", and a title longer than 80 characters (a bookmark's title can be a whole post's text) is cut short. Fill in the workarounds, if any, and send it.
 
 A video discarded in review leaves no trace, so do not discard one during the run: save it, or leave it waiting.
 
@@ -391,6 +391,8 @@ A video discarded in review leaves no trace, so do not discard one during the ru
 - **The same report gives T3.11's figures.** A saved video's line under "Each import" says what the AI took and cost, and how long the fetcher was up and the most that cost; the Added up line averages the fetcher's time over the videos.
 
 Send the table, the issues and the Added up line. The plan then records the gate.
+
+**A bookmark passes only for a video with no recipe** (decision 8). Its why says whether that is so: "No recipe could be read from the post's text" or "Nothing in the post, its sound or its pictures could be read as a recipe" is a video read and found empty; "The site turned the app away for this video", "The post can only be seen signed in" and the like are a video that was never read, which decision 2 counts for its platform. A report deployed before 11 Dec 2026 did not give the why; deploy and copy the table again, and the bookmarks already saved say it.
 
 ## The database
 

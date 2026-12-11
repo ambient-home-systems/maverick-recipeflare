@@ -16,6 +16,7 @@ import {
   type VideoPlatform,
   videoLink,
   videoSourceParts,
+  withoutLinks,
 } from "@recipeflare/schema";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
@@ -566,6 +567,8 @@ type ReportRow = {
   read_by: string | null;
   /** The words the draft was written from, labelled by part for a video. */
   source_text: string | null;
+  /** What review is told beside the draft: for a bookmark, why it is one. */
+  note: string | null;
   ms: number;
   /** The job's record of its model calls, as JSON. */
   calls: string | null;
@@ -593,9 +596,13 @@ function platformOf(input: JobInput): VideoPlatform | null {
   return input.platform ?? videoLink(input.url ?? "")?.platform ?? null;
 }
 
+/** How a video's bookmark note ends (`AS_LINK` in `imports/video.ts`); the report gives only why. */
+const AS_LINK = /\s*It is kept as a link\.\s*$/;
+
 /**
  * What the report says of a video: its platform and the parts its draft was
- * written from. A bookmark was read from nothing. Null until it has a result.
+ * written from. A bookmark was read from nothing, and says why it is one.
+ * Null until it has a result.
  */
 function videoOf(row: ReportRow, input: JobInput): ReportVideo | null {
   if (row.read_by === null) {
@@ -610,6 +617,7 @@ function videoOf(row: ReportRow, input: JobInput): ReportVideo | null {
           .filter(({ text }) => text.trim() !== "")
           .map(({ part }) => part),
     bookmark,
+    why: bookmark && row.note ? withoutLinks(row.note.replace(AS_LINK, "")) || null : null,
   };
 }
 
@@ -631,6 +639,7 @@ export async function importReport(
        json_extract(j.work, '$.calls[0].profile') AS draft_profile,
        json_extract(j.result, '$.readBy') AS read_by,
        json_extract(j.result, '$.sourceText') AS source_text,
+       json_extract(j.result, '$.note') AS note,
        (SELECT COALESCE(SUM(json_extract(value, '$.milliseconds')), 0)
           FROM json_each(j.work, '$.calls')) AS ms,
        json_extract(j.work, '$.calls') AS calls,
@@ -670,7 +679,7 @@ export async function importReport(
       kind: row.kind as ImportJobKind,
       ...(row.kind === "photo" && typeof input.card === "number" ? { card: input.card } : {}),
       ...(video ? { video } : {}),
-      title: row.recipe_title ?? row.draft_title ?? "",
+      title: withoutLinks(row.recipe_title ?? row.draft_title ?? ""),
       slug: row.recipe_slug,
       byHand: row.read_by === "hand",
       savedAt: row.updated_at,

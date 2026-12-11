@@ -8,6 +8,7 @@ import {
   type ReviewCount,
   reviewChanges,
   type UnsavedVideo,
+  withoutLinks,
 } from "@recipeflare/schema";
 import { importFailure, PLATFORMS } from "../recipes/ImportRow";
 
@@ -291,6 +292,17 @@ export type VideoLine = {
 const platformWords = (platform: ReportVideo["platform"]) =>
   platform ? PLATFORMS[platform] : "Video";
 
+/** "Bookmark, saved: The post is private." A draft has no why. */
+function withWhy(reached: string, video: ReportVideo | null | undefined): string {
+  return video?.bookmark && video.why ? `${reached}: ${video.why}` : reached;
+}
+
+/** "2 changes, minor fixes"; "No changes" alone, since none is within anything. */
+function changesWords(review: ImportReview): string {
+  const minor = reviewChanges(review) > 0 && isMinorFixes(review);
+  return `${changesHeadline(review)}${minor ? ", minor fixes" : ""}`;
+}
+
 /** Every video in the report, saved or not, newest first. */
 export function videoLines(
   cards: readonly ReportCard[],
@@ -308,10 +320,8 @@ export function videoLines(
         title: card.title || "Untitled",
         from: readFromWords(card.video),
         outcome: bookmark ? "bookmark" : "draft",
-        reached: bookmark ? "Bookmark, saved" : "Draft, saved",
-        changes: review
-          ? `${changesHeadline(review)}${isMinorFixes(review) ? ", minor fixes" : ""}`
-          : "",
+        reached: withWhy(bookmark ? "Bookmark, saved" : "Draft, saved", card.video),
+        changes: review ? changesWords(review) : "",
         minor: review ? isMinorFixes(review) : null,
         warning: review ? amountWarning(review) : null,
       };
@@ -330,7 +340,10 @@ export function videoLines(
         ? `Failed: ${importFailure(video)}`
         : outcome === "importing"
           ? "Still importing"
-          : `${outcome === "bookmark" ? "Bookmark" : "Draft"}, waiting in review`;
+          : withWhy(
+              `${outcome === "bookmark" ? "Bookmark" : "Draft"}, waiting in review`,
+              video.video,
+            );
     return {
       id: video.id,
       at: video.at,
@@ -411,25 +424,40 @@ export function platformWordsOf(sum: PlatformSum): string {
     .join(" ");
 }
 
-/** A table cell: one line, and no bar to break the table. */
-const cell = (text: string) => text.replace(/\s+/g, " ").replace(/\|/g, "/").trim();
+/** A title cell's length: a bookmark's title can be a whole post's text. */
+const TITLE_CELL = 80;
+
+/** A table cell: one line, no bar to break the table, and no link. */
+const cell = (text: string) => withoutLinks(text).replace(/\s+/g, " ").replace(/\|/g, "/").trim();
+
+/** A title cut to a cell's length, at a word, with "…". */
+function titleCell(title: string): string {
+  const one = cell(title);
+  if (one.length <= TITLE_CELL) {
+    return one;
+  }
+  const cut = one.slice(0, TITLE_CELL - 1);
+  const atWord = cut.lastIndexOf(" ");
+  return `${(atWord > TITLE_CELL / 2 ? cut.slice(0, atWord) : cut).trimEnd()}…`;
+}
 
 /**
  * The videos as the gate run's sheet, in plain text to paste: a Markdown table
  * with a column left empty for workarounds, which only the cook knows. No
- * links: what is pasted may end up somewhere public.
+ * links, not even one a title names, and no title longer than a cell: what is
+ * pasted may end up somewhere public.
  */
 export function videoTable(lines: readonly VideoLine[]): string {
   const rows = lines.map((line, index) =>
     [
       String(index + 1),
       line.platform,
-      line.title,
+      titleCell(line.title),
       line.from || "—",
       line.reached,
       [line.changes, line.warning ?? ""].filter((part) => part !== "").join(". ") || "—",
       "",
-    ].map(cell),
+    ].map((text, column) => (column === 2 ? text : cell(text))),
   );
   const head = [
     "#",

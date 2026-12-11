@@ -212,6 +212,8 @@ export const ReportVideo = z.object({
   platform: z.enum(VIDEO_PLATFORMS).nullable(),
   from: z.array(z.enum(["post", "captions", "heard", "screen"])),
   bookmark: z.boolean(),
+  /** Why a bookmark is only a link, in the sentence review gave the cook; null for a draft. */
+  why: z.string().nullable().default(null),
 });
 export type ReportVideo = z.infer<typeof ReportVideo>;
 

@@ -140,7 +140,12 @@ describe("the import report", () => {
     const each = within(screen.getByRole("list", { name: "Each video" }));
     expect(each.getByText("TikTok · From post text, said and on screen")).toBeTruthy();
     expect(each.getByText("Draft, saved. 1 change, minor fixes.")).toBeTruthy();
-    expect(each.getByText("Bookmark, waiting in review.")).toBeTruthy();
+    // A bookmark says why it is one.
+    expect(
+      each.getByText(
+        "Bookmark, waiting in review: No recipe could be read from the post's text, which is beside it.",
+      ),
+    ).toBeTruthy();
     // Its own words end the sentence: no second full stop.
     expect(each.getByText(/^Failed: The site could not be reached.*later\.$/)).toBeTruthy();
     // A bookmark is not said to be read from anything.
