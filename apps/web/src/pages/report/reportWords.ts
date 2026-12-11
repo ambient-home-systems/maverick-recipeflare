@@ -255,7 +255,7 @@ const PART_WORDS: Record<ReportVideo["from"][number], string> = {
   screen: "on screen",
 };
 
-/** "post text, said and on screen"; "nothing" for a bookmark, which was read from nothing. */
+/** "post text, said and on screen"; "nothing" for a bookmark that had nothing to read. */
 export function readFromWords(video: ReportVideo | null | undefined): string {
   const parts = (video?.from ?? []).map((part) => PART_WORDS[part]);
   if (parts.length === 0) {
@@ -275,6 +275,10 @@ export type VideoOutcome = "draft" | "bookmark" | "failed" | "importing";
  */
 export type VideoLine = {
   id: string;
+  /** Its place in the list, newest first: the same number on the screen and in the table. */
+  number: number;
+  /** Where it can be opened: the recipe it was saved as, or its review while it waits there. */
+  open: { recipe: string } | { review: string } | null;
   platform: string;
   title: string;
   from: string;
@@ -310,11 +314,12 @@ export function videoLines(
 ): VideoLine[] {
   const saved = cards
     .filter((card) => card.kind === "video")
-    .map((card): VideoLine & { at: string } => {
+    .map((card): Unnumbered => {
       const bookmark = card.video?.bookmark ?? false;
       const review = card.review;
       return {
         id: card.id,
+        open: card.slug ? { recipe: card.slug } : null,
         at: card.savedAt,
         platform: platformWords(card.video?.platform ?? null),
         title: card.title || "Untitled",
@@ -326,7 +331,7 @@ export function videoLines(
         warning: review ? amountWarning(review) : null,
       };
     });
-  const open = unsaved.map((video): VideoLine & { at: string } => {
+  const open = unsaved.map((video): Unnumbered => {
     const outcome: VideoOutcome =
       video.status === "failed"
         ? "failed"
@@ -346,6 +351,7 @@ export function videoLines(
             );
     return {
       id: video.id,
+      open: video.status === "needs_review" ? { review: video.id } : null,
       at: video.at,
       platform: platformWords(video.platform),
       title: "Not saved yet",
@@ -359,8 +365,11 @@ export function videoLines(
   });
   return [...saved, ...open]
     .sort((a, b) => b.at.localeCompare(a.at))
-    .map(({ at: _at, ...line }) => line);
+    .map(({ at: _at, ...line }, index) => ({ ...line, number: index + 1 }));
 }
+
+/** A line before it has its place in the list, with when it was saved or last moved. */
+type Unnumbered = Omit<VideoLine, "number"> & { at: string };
 
 /** One platform's videos, counted. */
 export type PlatformSum = {
@@ -448,9 +457,9 @@ function titleCell(title: string): string {
  * pasted may end up somewhere public.
  */
 export function videoTable(lines: readonly VideoLine[]): string {
-  const rows = lines.map((line, index) =>
+  const rows = lines.map((line) =>
     [
-      String(index + 1),
+      String(line.number),
       line.platform,
       titleCell(line.title),
       line.from || "—",

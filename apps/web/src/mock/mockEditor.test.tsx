@@ -796,12 +796,26 @@ describe("reviewing a video", () => {
 
   it.each([
     ["video-refused", "The site turned the app away for this video."],
-    ["video-bookmark", "Nothing in the post, its sound or its pictures could be read as a recipe."],
+    [
+      "video-bookmark",
+      "No recipe could be read from what was said and seen in the video, which is beside it.",
+    ],
   ])("draws %s as a bookmark that says why, with nothing to check", async (scene, why) => {
     await renderAt(`/mock/review?scene=${scene}`);
     expect(screen.getByText(/No recipe could be read from/).textContent).toContain(why);
     expect(screen.queryByText(/things? to check/)).toBeNull();
     expect(screen.queryByText("From the video.txt")).toBeNull();
+  });
+
+  it("shows beside a bookmark what was heard in the video, part by part", async () => {
+    await renderAt("/mock/review?scene=video-bookmark");
+    expect(
+      screen
+        .getAllByRole("heading", { level: 3 })
+        .map((heading) => heading.textContent)
+        .slice(0, 2),
+    ).toEqual(["Post text", "Said in the video"]);
+    expect(screen.getAllByText(/Number four, that is the winner/).length).toBeGreaterThan(0);
   });
 
   it("offers the website a post names, first", async () => {

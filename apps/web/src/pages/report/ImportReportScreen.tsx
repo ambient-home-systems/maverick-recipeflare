@@ -25,6 +25,58 @@ import {
   videoTable,
 } from "./reportWords";
 
+/**
+ * One video in the list: its number, the same as in the copied table, and
+ * what came of it. A saved one opens its recipe, whose link opens the video;
+ * one waiting in review opens its review.
+ */
+function VideoRow({ line }: { line: VideoLine }) {
+  const body = (
+    <span className="flex min-w-0 flex-1 gap-3">
+      <span className="w-[2.5ch] flex-none text-right font-semibold">{line.number}.</span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">{line.title}</span>
+        <span className="block text-sm">
+          {[line.platform, line.from && line.from !== "nothing" ? `From ${line.from}` : ""]
+            .filter((part) => part !== "")
+            .join(" · ")}
+        </span>
+        <span className="block text-sm">
+          {[line.reached, line.changes]
+            .filter((part) => part !== "")
+            .map((part) => (/[.!?]$/.test(part) ? part : `${part}.`))
+            .join(" ")}
+        </span>
+        {line.warning ? (
+          <span className="mt-1 flex items-start gap-2 text-sm font-semibold">
+            <TriangleAlert aria-hidden="true" size="1.125rem" className="mt-px flex-none" />
+            <span>{line.warning}</span>
+          </span>
+        ) : null}
+      </span>
+    </span>
+  );
+  const linkClass =
+    "transition-rf flex min-h-touch items-center gap-3 px-4 py-2.5 text-ink no-underline hover:bg-surface-sunk";
+  if (line.open && "recipe" in line.open) {
+    return (
+      <Link to="/recipes/$slug" params={{ slug: line.open.recipe }} className={linkClass}>
+        {body}
+        <ChevronRight aria-hidden="true" size="1.25rem" className="flex-none" />
+      </Link>
+    );
+  }
+  if (line.open) {
+    return (
+      <Link to="/imports/$id/review" params={{ id: line.open.review }} className={linkClass}>
+        {body}
+        <ChevronRight aria-hidden="true" size="1.25rem" className="flex-none" />
+      </Link>
+    );
+  }
+  return <div className="flex px-4 py-2.5">{body}</div>;
+}
+
 /** What came of pressing a compare button, said above the buttons. */
 export type CompareSaid = { problem: boolean; words: string };
 
@@ -88,7 +140,9 @@ function CardRow({ card, titleOf }: { card: ReportCard; titleOf: (profile: strin
     card.kind === "photo" && card.card !== undefined
       ? `${KIND_WORDS.photo} ${card.card}`
       : KIND_WORDS[card.kind],
-    card.video && !card.video.bookmark ? `From ${readFromWords(card.video)}` : "",
+    card.video && readFromWords(card.video) !== "nothing"
+      ? `From ${readFromWords(card.video)}`
+      : "",
     `Saved ${savedOn(card.savedAt)}`,
   ]
     .filter((part) => part !== "")
@@ -173,8 +227,9 @@ function VideosSection({
     <section aria-labelledby="report-videos">
       <SectionHead id="report-videos" title="Videos" />
       <p className="max-w-[60ch] px-4 py-3">
-        Every video imported, saved or not, newest first: what it was read from, how it reached
-        review and what review changed.
+        Every video imported, saved or not, newest first and numbered as in the table: what it was
+        read from, how it reached review and what review changed. Open one to see its recipe, and
+        from there the video.
       </p>
       <h3 id="report-video-platforms" className="px-4 pt-1 pb-1 text-base font-bold">
         By platform
@@ -193,30 +248,13 @@ function VideosSection({
       >
         Each video
       </h3>
-      <ul aria-labelledby="report-video-each">
+      <ol aria-labelledby="report-video-each">
         {lines.map((line) => (
-          <li key={line.id} className="border-b border-rule px-4 py-2.5 last:border-b-0">
-            <span className="block font-semibold">{line.title}</span>
-            <span className="block text-sm">
-              {[line.platform, line.from && line.outcome !== "bookmark" ? `From ${line.from}` : ""]
-                .filter((part) => part !== "")
-                .join(" · ")}
-            </span>
-            <span className="block text-sm">
-              {[line.reached, line.changes]
-                .filter((part) => part !== "")
-                .map((part) => (/[.!?]$/.test(part) ? part : `${part}.`))
-                .join(" ")}
-            </span>
-            {line.warning ? (
-              <span className="mt-1 flex items-start gap-2 text-sm font-semibold">
-                <TriangleAlert aria-hidden="true" size="1.125rem" className="mt-px flex-none" />
-                <span>{line.warning}</span>
-              </span>
-            ) : null}
+          <li key={line.id} className="border-b border-rule last:border-b-0">
+            <VideoRow line={line} />
           </li>
         ))}
-      </ul>
+      </ol>
       {onCopy ? (
         <div className="grid gap-3 px-4 py-4">
           {copied ? (

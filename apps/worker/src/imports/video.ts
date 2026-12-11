@@ -100,7 +100,10 @@ const NOT_HAD: Record<FetcherReason, string> = {
 };
 
 const NOTES = {
-  nothingSaid: "Nothing in the post, its sound or its pictures could be read as a recipe.",
+  nothingFromVideo:
+    "Nothing was said in the video, and no words were seen on screen, so there was nothing in the video to read a recipe from.",
+  noRecipeInVideo:
+    "No recipe could be read from what was said and seen in the video, which is beside it.",
   noFetcher:
     "Videos cannot be read on this install. If the post's text holds the recipe, paste it on the Add page.",
   noRecipe: "No recipe could be read from the post's text, which is beside it.",
@@ -211,8 +214,19 @@ function pictureOf(address: string | null): string | null {
   }
 }
 
-/** The bookmark of a video: its title, link and picture, and why it is no more. */
-function bookmark(link: string, platform: VideoPlatform | null, post: Post | null, note: string) {
+/**
+ * The bookmark of a video: its title, link and picture, and why it is no more.
+ * Beside it in review go the words it was read from: the post's text, or, once
+ * the video was fetched, every part of it, labelled, so that the cook can see
+ * what was heard and seen and found to hold no recipe.
+ */
+function bookmark(
+  link: string,
+  platform: VideoPlatform | null,
+  post: Post | null,
+  note: string,
+  words: string | null = post?.text ?? null,
+) {
   const name = platform ? PLATFORM_NAMES[platform] : null;
   const title = post?.title ?? (name ? `${name} video` : "Video");
   const draft = RecipeDraft.parse({
@@ -221,7 +235,7 @@ function bookmark(link: string, platform: VideoPlatform | null, post: Post | nul
     sourceName: post?.uploader?.slice(0, LIMITS.sourceNameLength) ?? name,
     imageUrl: pictureOf(post?.picture ?? null),
   });
-  return new LinkOnly(draft, `${note}${AS_LINK}`, post?.text ?? null, post?.sites ?? []);
+  return new LinkOnly(draft, `${note}${AS_LINK}`, words, post?.sites ?? []);
 }
 
 /**
@@ -447,7 +461,7 @@ export const importFromVideo: ImportHandler = async (job, input, tools, work) =>
     const screen = gathered.screen?.text ?? "";
     const source = videoSource({ post: post.text, captions, heard, screen });
     if (source.trim() === "") {
-      return bookmark(link, platform, post, NOTES.nothingSaid);
+      return bookmark(link, platform, post, NOTES.nothingFromVideo);
     }
     try {
       const draft = await draftWithOrganizers(source, tools, await stepsFrom(source, tools));
@@ -472,11 +486,16 @@ export const importFromVideo: ImportHandler = async (job, input, tools, work) =>
     } catch (error) {
       // A model found no recipe in what the video gave: its link is still worth keeping.
       if (error instanceof PermanentImportError && error.code === "too_thin") {
+        // Which of three it was: the video gave words that hold no recipe, the
+        // video gave no words, or nothing was fetched past the post's text.
+        if (fromTheVideo(source)) {
+          return bookmark(link, platform, post, NOTES.noRecipeInVideo, source);
+        }
         return bookmark(
           link,
           platform,
           post,
-          gathered.files.length > 0 ? NOTES.nothingSaid : NOTES.noRecipe,
+          gathered.files.length > 0 ? NOTES.nothingFromVideo : NOTES.noRecipe,
         );
       }
       throw error;
