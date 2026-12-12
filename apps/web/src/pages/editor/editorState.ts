@@ -246,9 +246,11 @@ export function fromInput(input: RecipeFormValue, assets: Asset[] = []): EditorV
 
 /** The editor's value for a saved recipe. */
 export function fromRecipe(recipe: Recipe): EditorValue {
+  // The recipe's assets are handed over beside its fields, not as a save's placements.
+  const { assets, ...fields } = recipe;
   return fromInput(
     {
-      ...recipe,
+      ...fields,
       ingredientSections: recipe.ingredientSections.map((section) => ({
         title: section.title,
         items: section.items.map((item) => ({
@@ -264,7 +266,7 @@ export function fromRecipe(recipe: Recipe): EditorValue {
       tagIds: recipe.tags.map((organizer) => organizer.id),
       toolIds: recipe.tools.map((organizer) => organizer.id),
     },
-    recipe.assets,
+    assets,
   );
 }
 

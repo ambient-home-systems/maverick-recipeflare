@@ -1,4 +1,4 @@
-import type { RecipeSummary } from "@recipeflare/schema";
+import { type RecipeSummary, unmarked } from "@recipeflare/schema";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderAt } from "../test-utils";
@@ -56,6 +56,7 @@ function summary(n: number, title: string, extra: Partial<RecipeSummary> = {}): 
     tags: [],
     createdAt: TIME,
     updatedAt: TIME,
+    ...unmarked(),
     ...extra,
   };
 }

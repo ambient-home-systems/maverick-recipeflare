@@ -101,7 +101,7 @@ describe("saving a recipe and loading it again", () => {
 
     expect(content(recipe)).toEqual(unordered(given));
     expect(recipe).toMatchObject({ slug: "toast", version: 1, createdBy: MEMBER, assets: [] });
-    expect(await loadRecipe(db, recipe.id)).toEqual(recipe);
+    expect(await loadRecipe(db, recipe.id, MEMBER)).toEqual(recipe);
   });
 
   it("returns an equal recipe for every fixture, sections and notes and all", async () => {
@@ -248,10 +248,10 @@ describe("saving a recipe and loading it again", () => {
   it("loads by slug as well as by ID, and finds nothing for neither", async () => {
     const recipe = await created({ title: "By Either Name" });
 
-    expect((await loadRecipe(db, "by-either-name"))?.id).toBe(recipe.id);
-    expect((await loadRecipe(db, recipe.id))?.slug).toBe("by-either-name");
-    expect(await loadRecipe(db, "no-such-recipe")).toBeNull();
-    expect(await loadRecipe(db, newId())).toBeNull();
+    expect((await loadRecipe(db, "by-either-name", MEMBER))?.id).toBe(recipe.id);
+    expect((await loadRecipe(db, recipe.id, MEMBER))?.slug).toBe("by-either-name");
+    expect(await loadRecipe(db, "no-such-recipe", MEMBER)).toBeNull();
+    expect(await loadRecipe(db, newId(), MEMBER)).toBeNull();
   });
 });
 
@@ -284,7 +284,7 @@ describe("a save's cost", () => {
     const recipe = await created({ title: "Read Once" });
     const counted = countingDatabase(db);
 
-    await loadRecipe(counted.db, recipe.slug);
+    await loadRecipe(counted.db, recipe.slug, MEMBER);
 
     expect(counted.counts()).toEqual({ batches: 1, statementsOutsideABatch: 0 });
   });
@@ -336,7 +336,10 @@ describe("two people editing one recipe", () => {
       expect(mine.current).toMatchObject({ description: "Theirs", version: 2 });
       expect(mine.current.ingredientSections[0]?.items).toHaveLength(1);
     }
-    expect(await loadRecipe(db, recipe.id)).toMatchObject({ description: "Theirs", version: 2 });
+    expect(await loadRecipe(db, recipe.id, MEMBER)).toMatchObject({
+      description: "Theirs",
+      version: 2,
+    });
   });
 
   it("is stopped by the database itself when both saves read before either wrote", async () => {
@@ -350,7 +353,7 @@ describe("two people editing one recipe", () => {
 
     expect(results.map((result) => result.ok).sort()).toEqual([false, true]);
     expect(results.find((result) => !result.ok)).toMatchObject({ reason: "conflict" });
-    expect((await loadRecipe(db, recipe.id))?.version).toBe(2);
+    expect((await loadRecipe(db, recipe.id, MEMBER))?.version).toBe(2);
   });
 
   it("says so when the recipe is gone", async () => {
@@ -395,7 +398,7 @@ describe("a save that fails part-way", () => {
       ),
     ).rejects.toThrow();
 
-    expect(await loadRecipe(db, "half-written")).toBeNull();
+    expect(await loadRecipe(db, "half-written", MEMBER)).toBeNull();
     expect(await search("juniper")).toEqual([]);
   });
 
@@ -420,7 +423,7 @@ describe("a save that fails part-way", () => {
     });
     await expect(updateRecipe(db, recipe.id, edit, MEMBER)).rejects.toThrow();
 
-    expect(await loadRecipe(db, recipe.id)).toEqual(recipe);
+    expect(await loadRecipe(db, recipe.id, MEMBER)).toEqual(recipe);
     expect(await search("leek")).toEqual([recipe.id]);
   });
 });
@@ -455,7 +458,7 @@ describe("a recipe that names something the household does not have", () => {
       ["categoryIds", 0],
       ["toolIds", 0],
     ]);
-    expect(await loadRecipe(db, "dangling")).toBeNull();
+    expect(await loadRecipe(db, "dangling", MEMBER)).toBeNull();
   });
 });
 
@@ -502,7 +505,7 @@ describe("slugs", () => {
       MEMBER,
     );
     expect(renamed.ok && renamed.recipe.slug).toBe("fried-rice-2");
-    expect(await loadRecipe(db, "plain-rice")).toBeNull();
+    expect(await loadRecipe(db, "plain-rice", MEMBER)).toBeNull();
   });
 
   it("gives each recipe its own slug when two with one title are saved at the same moment", async () => {
@@ -601,7 +604,7 @@ describe("deleting a recipe", () => {
 
     expect(await deleteRecipe(db, recipe.id)).toBe(true);
 
-    expect(await loadRecipe(db, recipe.id)).toBeNull();
+    expect(await loadRecipe(db, recipe.id, MEMBER)).toBeNull();
     expect(await search('"ephemeral"')).toEqual([]);
     for (const table of [
       "recipe_ingredients",

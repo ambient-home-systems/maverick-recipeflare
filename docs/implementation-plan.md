@@ -241,7 +241,7 @@ Organizers: the same function, unique per kind. A collision means the organizer 
 
 ### 4.3 Tables
 
-All fifteen Phase 1 objects. "FK" columns reference the named table's `id`.
+All fifteen Phase 1 objects, and the four Phase 5 tables after them. "FK" columns reference the named table's `id`.
 
 **`household`** — one row, created at first sign-in. Supplies Mealie's group and household IDs in Phase 4.
 
@@ -406,7 +406,8 @@ A migration inserts 25 common units with fixed IDs. Teaspoon gets the alias `t`,
 | `id` | TEXT | no | Primary key; also the R2 key prefix |
 | `recipe_id` | TEXT | yes | FK `recipes`, cascade |
 | `import_job_id` | TEXT | yes | FK `import_jobs`, set null |
-| `role` | TEXT | no | `cover`, `photo`, `original` (the paper card) or `attachment` |
+| `made_it_id` | TEXT | yes | FK `made_it`, cascade (added in Phase 5, T5.1). Set only for a photo of the dish (role `made`), which then also has its entry's `recipe_id`, so that it goes with either |
+| `role` | TEXT | no | `cover`, `photo`, `original` (the paper card), `attachment`, or `made` (a made-it photo, Phase 5) |
 | `position` | INTEGER | no | Default 0 |
 | `content_type` | TEXT | no | |
 | `size_bytes` | INTEGER | no | |
@@ -416,7 +417,7 @@ A migration inserts 25 common units with fixed IDs. Teaspoon gets the alias `t`,
 | `created_by` | TEXT | no | FK `members` |
 | `created_at` | TEXT | no | |
 
-Indexes: `(recipe_id, role, position)`, `(import_job_id)`, and a partial unique index on `(recipe_id) WHERE role = 'cover'`.
+Indexes: `(recipe_id, role, position)`, `(import_job_id)`, a partial unique index on `(recipe_id) WHERE role = 'cover'`, and a unique index on `(made_it_id)`: an entry of the timeline has at most one photo.
 
 R2 keys are derived, not stored: `assets/{id}/original`, `assets/{id}/thumb.webp` (480 px) and `assets/{id}/full.webp` (1600 px). The upload request streams the original to R2 and then makes both variants with the Images binding. If that fails the original is still kept and served. An asset never changes after upload, so responses are cached as immutable, which is what lets the service worker keep them for offline cook mode.
 
@@ -452,6 +453,65 @@ An asset uploaded during an import belongs to the job until the cook confirms, w
 | `finished_at` | TEXT | yes | |
 
 Indexes: `(status, created_at)`, `(created_at)`, `(source_url)`.
+
+**Phase 5's tables** (T5.1, `20261212112401_collections`; Phase 5 plan, §4). None of them is part of a recipe: a recipe's save never reads or writes them, and none raises a recipe's version. Each goes with its recipe.
+
+**`member_recipes`** — one member's marks on one recipe, made the first time either is set.
+
+| Column | Type | Null | Notes |
+| --- | --- | --- | --- |
+| `member_id` | TEXT | no | FK `members`, cascade |
+| `recipe_id` | TEXT | no | FK `recipes`, cascade |
+| `favourite` | INTEGER | no | Default 0 |
+| `rating` | INTEGER | yes | 1 to 5, checked by the shared schema |
+| `updated_at` | TEXT | no | |
+
+Primary key `(member_id, recipe_id)`; index `(recipe_id)`.
+
+**`cookbooks`** — a name for a saved list search, household-wide.
+
+| Column | Type | Null | Notes |
+| --- | --- | --- | --- |
+| `id` | TEXT | no | Primary key |
+| `name` | TEXT | no | |
+| `slug` | TEXT | no | `UNIQUE`; from the name, as an organizer's is |
+| `search` | TEXT | no | JSON: the words searched, the category, tags, tools and foods each by ID and by the name it had when saved, favourites, the least rating and the sort. Named `search` rather than the plan's `query`: it is not a `RecipeListQuery`, since it keeps names beside IDs to say what a deleted one was |
+| `position` | INTEGER | no | Default 0; the household's order, from nought |
+| `created_by` | TEXT | no | FK `members` |
+| `created_at`, `updated_at` | TEXT | no | |
+
+**`recipe_comments`**
+
+| Column | Type | Null | Notes |
+| --- | --- | --- | --- |
+| `id` | TEXT | no | Primary key |
+| `recipe_id` | TEXT | no | FK `recipes`, cascade |
+| `member_id` | TEXT | no | FK `members`, restrict |
+| `text` | TEXT | no | Up to 2,000 characters (`LIMITS.commentLength`) |
+| `created_at`, `updated_at` | TEXT | no | |
+
+Index `(recipe_id, created_at)`.
+
+**`made_it`** — one time a recipe was made.
+
+| Column | Type | Null | Notes |
+| --- | --- | --- | --- |
+| `id` | TEXT | no | Primary key |
+| `recipe_id` | TEXT | no | FK `recipes`, cascade |
+| `member_id` | TEXT | no | FK `members`, restrict |
+| `made_on` | TEXT | no | The cook's own day, `YYYY-MM-DD` |
+| `note` | TEXT | no | Default `''`; up to 2,000 characters |
+| `created_at`, `updated_at` | TEXT | no | |
+
+Index `(recipe_id, made_on)`. A photo of the dish is an `assets` row with `made_it_id`.
+
+**As built in T5.1** (`apps/worker/src/db/collections.ts`, `apps/worker/src/db/marks.ts`).
+
+- **Marks are read with the recipe, never saved with it.** `Recipe` and `RecipeSummary` carry `mine` (`{ favourite, rating }`, the asking member's), `ratings` (`{ average, count }`, every member's, the average to one decimal place) and `lastMade`. They are outside `RecipeInput`. `marksColumns()` reads them as subqueries in one select, so `loadRecipe()` gains a seventh statement in its one batch and no round trip, and the list reads them as columns of its page. `loadRecipe()` takes the asking member; a comparison run by the queue passes none.
+- **A recipe's save leaves a made-it photo alone.** Its read of the assets it may place, its placing `UPDATE` and its `DELETE` of assets left out all pass over role `made`, and `AssetPlacement` refuses that role, so a save can neither name such a photo nor take it away. A recipe's `assets` never hold one.
+- **Setting a mark is one batch**: an upsert of the member's row that sets only what was sent, and a read of the marks back. The recipe's row is not touched, so its version and `updated_at` stay as they were.
+- **A made-it photo** is uploaded first with the role `made` and named by `photoId`. It must be a photo of the dish that nothing has yet, or that this entry already has; otherwise the answer is 400 at `photoId`. A photo an entry lets go of, or that goes with a deleted entry, is deleted, row first and file after.
+- **A cookbook's search** is checked against the household's lists as it is saved: each ID must be of the kind its field names. As it is read, each is shown by its current name; one deleted since is left out and its name, as kept, listed in `lost`.
 
 **`recipe_search`** and **`recipes_fts`** — described next.
 
@@ -562,7 +622,7 @@ If parameter chunking ever becomes awkward, the fallback is to pass each child l
 
 **As built in T1.1** (`apps/worker/src/db/recipes.ts`):
 
-- The reads before the batch are themselves one batch: the recipe as it stands, the slugs that could collide, and the foods, units and organizers the recipe names. The write batch ends with the six selects that read a recipe, so the saved recipe comes back from the same transaction. A save is therefore two round trips, and a test counts them.
+- The reads before the batch are themselves one batch: the recipe as it stands, the slugs that could collide, and the foods, units and organizers the recipe names. The write batch ends with the selects that read a recipe (six, and since Phase 5 a seventh for the marks of [§4.3](#43-tables)), so the saved recipe comes back from the same transaction. A save is therefore two round trips, and a test counts them.
 - The read also checks the recipe's references. A food, unit or organizer that does not exist, or an organizer of the wrong kind, is answered with the path of the field before anything is written. The foreign keys still catch a deletion that lands between the read and the write.
 - A version that is already stale at the read is answered as a conflict without attempting the write. The trigger remains the guard for two saves that both read before either wrote; a test runs that race.
 - An unchanged title keeps its slug, even a numbered one. A changed title takes the lowest free slug, not counting the recipe's own.
@@ -695,11 +755,18 @@ Everything is under `/api/v1` and, except health, needs a member. Request bodies
 | `GET /health` | Open to anyone | `{ status }` |
 | `GET /me` | Who is signed in | `{ member }` |
 | `GET /auth/refresh?return=/path` | Where "Sign in again" leads. Behind sign-in like every route, which is what brings the Access sign-in page up; once through, it redirects to `return`. Only a path within the app is accepted; anything else becomes `/` | 302 |
-| `GET /recipes` | One page of the list. `q` is the search text. `category` (one slug), `tags` and `tools` (slugs, comma-separated) and `foods` (IDs, comma-separated) are filters, and every one given must match. `sort` is `match`, `changed`, `newest` or `title`; left out it is best match while searching and last changed otherwise. `page` (from 1), `perPage` (1 to 100, default 30) | `{ items, page, perPage, total, libraryTotal }`; each item is a `RecipeSummary` with its cover, categories and tags, `total` counts everything that matched, and `libraryTotal` counts every recipe the household has, so the list can tell "nothing matches" from "no recipes yet" |
+| `GET /recipes` | One page of the list. `q` is the search text. `category` (one slug), `tags` and `tools` (slugs, comma-separated) and `foods` (IDs, comma-separated) are filters, and every one given must match. `favourites` (`1` or `true`) keeps the asking member's favourites only, and `minRating` (1 to 5) the recipes the household rated at least that on average (Phase 5, T5.1). `sort` is `match`, `changed`, `newest`, `title`, `rating` (the household's average, highest first) or `lastMade` (most recent first); by rating or last made, a recipe with none comes last. Left out it is best match while searching and last changed otherwise. `page` (from 1), `perPage` (1 to 100, default 30) | `{ items, page, perPage, total, libraryTotal }`; each item is a `RecipeSummary` with its cover, categories and tags, and the marks of [§4.3](#43-tables) (`mine`, `ratings`, `lastMade`), `total` counts everything that matched, and `libraryTotal` counts every recipe the household has, so the list can tell "nothing matches" from "no recipes yet" |
 | `POST /recipes` | Create from a `RecipeCreate` body. `assets`, when given, is the recipe's photos and attachments in order, each `{ id, role }`. With an `importJobId` the same save confirms that import: its assets become the recipe's and the job is marked `completed` | 201 with the `Recipe`; 400 at `importJobId` unless that import is waiting for review |
-| `GET /recipes/{idOrSlug}` | One recipe, by ID first and then by slug | The `Recipe`, or 404 |
+| `GET /recipes/{idOrSlug}` | One recipe, by ID first and then by slug. With the asking member's marks and the household's (`mine`, `ratings`, `lastMade`) | The `Recipe`, or 404 |
 | `PUT /recipes/{id}` | Save over the copy the editor loaded; the `RecipeUpdate` body carries that copy's `version`. `assets`, when given, replaces the recipe's list: one left out is deleted | The `Recipe`; 409 `version_conflict` with `current`, the recipe as it is now; 404 |
-| `DELETE /recipes/{id}` | Delete, with its photos and their files | 204, or 404 |
+| `DELETE /recipes/{id}` | Delete, with its photos and their files, its comments, its timeline and the photos of its dishes, and every member's marks on it | 204, or 404 |
+| `PUT /recipes/{id}/mine` | Phase 5, T5.1. `{ favourite?, rating? }`, at least one; a null rating takes the member's away. The asking member's own, and nothing else: the recipe's version does not change | `{ mine, ratings }`; 404 |
+| `GET /recipes/{id}/comments`, `POST /recipes/{id}/comments` | A recipe's comments, oldest first, each with its writer's `{ id, displayName }`; add one from `{ text }`, up to 2,000 characters | `{ items }`, or 201 with the `RecipeComment`; 404 |
+| `PUT /comments/{id}`, `DELETE /comments/{id}` | Change a comment's words, by its writer only; delete one, by its writer or the owner | The `RecipeComment`, or 204; 403 `forbidden`; 404 |
+| `GET /recipes/{id}/made`, `POST /recipes/{id}/made` | The made-it timeline, newest first; add an entry from `{ madeOn, note?, photoId? }`, the photo an upload with the role `made` | `{ items }` of `MadeIt`, or 201 with the entry; 400 at `photoId` for a photo that is not of a dish or that something else has; 404 |
+| `PUT /made/{id}`, `DELETE /made/{id}` | Change an entry, by the one who made it only: the whole entry is sent, and a photo it no longer names is deleted. Delete one, by the one who made it or the owner, with its photo | The `MadeIt`, or 204; 403 `forbidden`; 404 |
+| `GET /cookbooks`, `POST /cookbooks` | The household's cookbooks in order, each with its search as it stands and `lost`, the names of what it named and has since been deleted; make one from `{ name, search }`, where the search names its category, tags, tools and foods by ID. A new one goes at the end | `{ items }`, or 201 with the `Cookbook`; 409 `duplicate` with `existingId`; 400 for an ID the household does not have, or of the wrong kind |
+| `PUT /cookbooks/{id}`, `DELETE /cookbooks/{id}` | Change one (`{ name, search, position }`); the others are numbered again around its place. Delete one; its recipes are untouched | The `Cookbook`, or 204; 409 `duplicate`; 404 |
 | `GET /organizers`, `/foods`, `/units`, `/labels` | The whole list, each entry with how much it is used: `recipeCount`, or `foodCount` for a label | `{ items }` |
 | `POST /organizers` | Create a category, tag or tool from `{ kind, name }`. A category is given the divider stock the fewest categories have | 201 with the entry; 409 `duplicate` with `existingId` |
 | `PUT /organizers/{id}` | Rename, from `{ name }`. The slug follows the name | The entry; 409 `duplicate`; 404 |
@@ -707,7 +774,7 @@ Everything is under `/api/v1` and, except health, needs a member. Request bodies
 | `POST /foods`, `PUT /foods/{id}` | Create or change, from a `FoodInput` | The entry; 409 `duplicate`; 400 for a label that does not exist |
 | `DELETE /foods/{id}`, `DELETE /units/{id}` | Delete, unless a recipe uses it | 204; 409 `in_use` with `recipeCount`; 404 |
 | `POST /units`, `PUT /units/{id}` | Create or change, from a `UnitInput` | The entry; 409 `duplicate` |
-| `POST /assets?role=…&filename=…` | Store a file; the body is the file itself. `role` is `cover`, `photo`, `original` or `attachment`. The asset belongs to no recipe until a save names it | 201 with the `Asset`; 413 `too_large` over 15 MB; 415 `not_a_picture` when a picture's role is given something else; 400 `empty_file` |
+| `POST /assets?role=…&filename=…` | Store a file; the body is the file itself. `role` is `cover`, `photo`, `original`, `attachment` or `made` (a photo of the dish, for the made-it timeline). The asset belongs to no recipe until a save names it, or a made-it entry for `made` | 201 with the `Asset`; 413 `too_large` over 15 MB; 415 `not_a_picture` when a picture's role is given something else; 400 `empty_file` |
 | `GET /assets/{id}/{size}` | The file, where `size` is `original`, `thumb` or `full`. A picture with no smaller sizes is served as its original for each | The bytes, cacheable for good; 404 |
 | `GET /imports` | The imports a person still has to wait for or deal with (queued, running, to review, failed), newest first | `{ items }` of `ImportJob` |
 | `POST /imports` | Take on an import: a queued job and a queue message that names it. From `{ kind: "url", url }`, a link: a link to a video on TikTok, Instagram, YouTube or Facebook (`videoLink()`) makes a `video` job instead, with `platform` on it and the video's own address as its `sourceUrl`, a short link first followed by its redirects for at most five seconds; with `page: { siteName, blocks }`, the page's JSON-LD as the cook's browser read it, the server does not fetch the page; `page.text` carries the page's words when it has no such JSON-LD. From `{ kind: "text", text }`, text pasted in, up to 50,000 characters, which a model writes up. From `{ kind: "photo", photos, card? }`, one photographed card: up to four pictures already stored with `POST /assets`, front first, which become the job's own, and the card's place in its sitting | 202 with the `ImportJob`. 400 at `photos` for a photo that is missing, not a picture, given twice or already in use. If the message could not be sent the job comes back `failed` with `not_queued`, so it can be tried again |

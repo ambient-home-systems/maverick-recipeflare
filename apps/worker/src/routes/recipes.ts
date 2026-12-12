@@ -38,7 +38,7 @@ const recipeBody = bodyLimit({
 /** `/api/v1/recipes`. Every handler has a member on its context. */
 export const recipeRoutes = new Hono<AppEnv>()
   .get("/", queryParams(RecipeListQuery), async (c) => {
-    return c.json(await listRecipes(c.env.DB, c.req.valid("query")));
+    return c.json(await listRecipes(c.env.DB, c.req.valid("query"), c.get("member").id));
   })
   .post("/", recipeBody, jsonBody(RecipeCreate), async (c) => {
     const { importJobId, ...input } = c.req.valid("json");
@@ -52,7 +52,7 @@ export const recipeRoutes = new Hono<AppEnv>()
   })
   // By ID or by slug, an ID first.
   .get("/:idOrSlug", async (c) => {
-    const recipe = await loadRecipe(c.env.DB, c.req.param("idOrSlug"));
+    const recipe = await loadRecipe(c.env.DB, c.req.param("idOrSlug"), c.get("member").id);
     return recipe ? c.json(recipe) : notFound(c);
   })
   .put("/:id", recipeBody, jsonBody(RecipeUpdate), async (c) => {

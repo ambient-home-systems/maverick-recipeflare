@@ -14,11 +14,13 @@ import {
   type RecipeUpdate,
   slugify,
   uniqueSlug,
+  unmarked,
 } from "@recipeflare/schema";
 import { asc, eq, type SQL, sql } from "drizzle-orm";
 import type { BatchItem, BatchResponse } from "drizzle-orm/batch";
 import { drizzle } from "drizzle-orm/d1";
 import { chunkRows } from "./chunk";
+import { type MarkRow, marksColumns, marksOf } from "./marks";
 import {
   assets,
   foods,
@@ -66,11 +68,11 @@ function recipeIdFor(key: string): SQL {
 }
 
 /**
- * The six selects that read one recipe. Columns that share a name across the
- * joined tables are given their own names, because a D1 batch returns rows
- * keyed by column name.
+ * The seven selects that read one recipe, the last its marks as `memberId`
+ * sees them. Columns that share a name across the joined tables are given
+ * their own names, because a D1 batch returns rows keyed by column name.
  */
-function loadQueries(orm: Orm, recipeId: SQL) {
+function loadQueries(orm: Orm, recipeId: SQL, memberId: string | null) {
   return [
     orm.select().from(recipes).where(eq(recipes.id, recipeId)),
     orm
@@ -139,17 +141,19 @@ function loadQueries(orm: Orm, recipeId: SQL) {
         createdAt: assets.createdAt,
       })
       .from(assets)
-      .where(eq(assets.recipeId, recipeId))
+      // A made-it photo is its entry's, not one of the recipe's.
+      .where(sql`${assets.recipeId} = ${recipeId} AND ${assets.role} <> 'made'`)
       .orderBy(asc(assets.position), asc(assets.createdAt)),
+    orm.all<MarkRow>(sql`SELECT ${marksColumns(recipeId, memberId)}`),
   ] as const;
 }
 
 type LoadRows = BatchResponse<ReturnType<typeof loadQueries>>;
-const LOAD_COUNT = 6;
+const LOAD_COUNT = 7;
 
 /** Turns the rows of `loadQueries` into the API's recipe, checked by the shared schema on the way out. */
 function assemble(rows: LoadRows): Recipe | null {
-  const [recipeRows, ingredientRows, stepRows, noteRows, organizerRows, assetRows] = rows;
+  const [recipeRows, ingredientRows, stepRows, noteRows, organizerRows, assetRows, markRows] = rows;
   const row = recipeRows[0];
   if (!row) {
     return null;
@@ -218,13 +222,21 @@ function assemble(rows: LoadRows): Recipe | null {
     createdBy: row.createdBy,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
+    ...(markRows[0] ? marksOf(markRows[0]) : unmarked()),
   });
 }
 
-/** One recipe by its ID or its slug, an ID first. One query. */
-export async function loadRecipe(db: D1Database, idOrSlug: string): Promise<Recipe | null> {
+/**
+ * One recipe by its ID or its slug, an ID first, with its marks as `memberId`
+ * sees them (none of its own for null). One query.
+ */
+export async function loadRecipe(
+  db: D1Database,
+  idOrSlug: string,
+  memberId: string | null,
+): Promise<Recipe | null> {
   const orm = drizzle(db);
-  return assemble(await orm.batch(loadQueries(orm, recipeIdFor(idOrSlug))));
+  return assemble(await orm.batch(loadQueries(orm, recipeIdFor(idOrSlug), memberId)));
 }
 
 /** Every message in an error and the errors that caused it. Drizzle wraps what D1 throws. */
@@ -300,11 +312,13 @@ async function readBeforeSave(orm: Orm, target: Target, input: RecipeInput) {
       .from(importJobs)
       .where(eq(importJobs.id, importJobId)),
     // The recipe's assets as they stand, what the import brought, and any the save names.
+    // Never a made-it photo: a save cannot name, move or remove one.
     orm
       .select({ id: assets.id, ownerId: sql<string | null>`${assets.recipeId}`.as("owner_id") })
       .from(assets)
       .where(
-        sql`${assets.recipeId} = ${target.id} OR ${assets.importJobId} = ${importJobId} OR ${assets.id} IN (SELECT value FROM json_each(${listedAssets}))`,
+        sql`(${assets.recipeId} = ${target.id} OR ${assets.importJobId} = ${importJobId} OR ${assets.id} IN (SELECT value FROM json_each(${listedAssets})))
+            AND ${assets.role} <> 'made'`,
       ),
   ]);
 
@@ -381,7 +395,7 @@ async function save(
         return { ok: false, reason: "not_found" };
       }
       if (known.current.version !== target.loadedVersion) {
-        return conflict(db, target.id);
+        return conflict(db, target.id, memberId);
       }
     }
     if (target.create && target.importJobId !== null && known.importStatus !== "needs_review") {
@@ -413,7 +427,7 @@ async function save(
       const statements = writeStatements(orm, target, input, slug, memberId, known);
       const results = await orm.batch([
         ...statements,
-        ...loadQueries(orm, sql`${target.id}`),
+        ...loadQueries(orm, sql`${target.id}`, memberId),
       ] as unknown as Statements);
       const recipe = assemble(results.slice(-LOAD_COUNT) as unknown as LoadRows);
       if (!recipe) {
@@ -429,7 +443,7 @@ async function save(
     } catch (error) {
       const message = messagesOf(error);
       if (message.includes("version_conflict")) {
-        return conflict(db, target.id);
+        return conflict(db, target.id, memberId);
       }
       if (message.includes("UNIQUE constraint failed: recipes.slug") && attempt === 0) {
         continue;
@@ -480,8 +494,8 @@ function reviewOfSave(
   }
 }
 
-async function conflict(db: D1Database, id: string): Promise<SaveResult> {
-  const current = await loadRecipe(db, id);
+async function conflict(db: D1Database, id: string, memberId: string): Promise<SaveResult> {
+  const current = await loadRecipe(db, id, memberId);
   return current ? { ok: false, reason: "conflict", current } : { ok: false, reason: "not_found" };
 }
 
@@ -631,10 +645,12 @@ function writeStatements(
           SELECT json_extract(value, '$.id') AS id, json_extract(value, '$.role') AS role, key AS position
           FROM json_each(${placed})
         ) AS placed
-        WHERE assets.id = placed.id AND (assets.recipe_id IS NULL OR assets.recipe_id = ${id})`),
+        WHERE assets.id = placed.id AND (assets.recipe_id IS NULL OR assets.recipe_id = ${id})
+          AND assets.role <> 'made'`),
+      // A made-it photo is its entry's: the recipe's list never names one, and never removes one.
       orm.run(sql`
         DELETE FROM assets
-        WHERE recipe_id = ${id}
+        WHERE recipe_id = ${id} AND role <> 'made'
           AND id NOT IN (SELECT json_extract(value, '$.id') FROM json_each(${placed}))`),
     );
   }

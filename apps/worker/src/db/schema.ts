@@ -321,7 +321,13 @@ export const assets = sqliteTable(
     id: id(),
     recipeId: text("recipe_id").references(() => recipes.id, { onDelete: "cascade" }),
     importJobId: text("import_job_id").references(() => importJobs.id, { onDelete: "set null" }),
-    /** `cover`, `photo`, `original` (the paper card) or `attachment`. */
+    /**
+     * The made-it entry a photo of the dish belongs to (role `made`). Such a
+     * photo is also its recipe's, so that it goes with the recipe, but it is
+     * not one of the recipe's photos: a recipe's save leaves it alone.
+     */
+    madeItId: text("made_it_id").references(() => madeIt.id, { onDelete: "cascade" }),
+    /** `cover`, `photo`, `original` (the paper card), `attachment`, or `made` (a made-it photo). */
     role: text("role").notNull(),
     position: integer("position").notNull().default(0),
     contentType: text("content_type").notNull(),
@@ -339,10 +345,89 @@ export const assets = sqliteTable(
   (t) => [
     index("assets_recipe_idx").on(t.recipeId, t.role, t.position),
     index("assets_import_job_idx").on(t.importJobId),
+    // A made-it entry has at most one photo.
+    uniqueIndex("assets_one_made_photo_idx").on(t.madeItId),
     // A recipe has at most one cover.
     // The column is named bare: SQLite does not take a table-qualified name in an index's WHERE.
     uniqueIndex("assets_one_cover_idx").on(t.recipeId).where(sql`role = 'cover'`),
   ],
+);
+
+/**
+ * A member's own marks on a recipe: whether it is a favourite, and their
+ * rating, one to five. Made the first time either is set.
+ */
+export const memberRecipes = sqliteTable(
+  "member_recipes",
+  {
+    memberId: text("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    recipeId: text("recipe_id")
+      .notNull()
+      .references(() => recipes.id, { onDelete: "cascade" }),
+    favourite: integer("favourite", { mode: "boolean" }).notNull().default(false),
+    /** One to five, or null for none. Checked by the shared schema. */
+    rating: integer("rating"),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.memberId, t.recipeId] }),
+    index("member_recipes_recipe_idx").on(t.recipeId),
+  ],
+);
+
+/** A cookbook: a name for a saved list search. Household-wide. */
+export const cookbooks = sqliteTable("cookbooks", {
+  id: id(),
+  name: text("name").notNull(),
+  slug: text("slug").notNull().unique(),
+  /** JSON: the search it shows (`CookbookSearch`), organizers and foods by ID and by the name they had. */
+  search: text("search").notNull(),
+  position: integer("position").notNull().default(0),
+  createdBy: text("created_by")
+    .notNull()
+    .references(() => members.id, { onDelete: "restrict" }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** A member's comment on a recipe. Not part of the recipe: never printed, shared or searched. */
+export const recipeComments = sqliteTable(
+  "recipe_comments",
+  {
+    id: id(),
+    recipeId: text("recipe_id")
+      .notNull()
+      .references(() => recipes.id, { onDelete: "cascade" }),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "restrict" }),
+    text: text("text").notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("recipe_comments_recipe_idx").on(t.recipeId, t.createdAt)],
+);
+
+/** One time a recipe was made: when, by whom, and a note. A photo of it is an asset (`made_it_id`). */
+export const madeIt = sqliteTable(
+  "made_it",
+  {
+    id: id(),
+    recipeId: text("recipe_id")
+      .notNull()
+      .references(() => recipes.id, { onDelete: "cascade" }),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "restrict" }),
+    /** The cook's own day, `YYYY-MM-DD`. */
+    madeOn: text("made_on").notNull(),
+    note: text("note").notNull().default(""),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("made_it_recipe_idx").on(t.recipeId, t.madeOn)],
 );
 
 /**

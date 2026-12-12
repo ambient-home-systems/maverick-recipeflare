@@ -63,7 +63,7 @@ beforeAll(async () => {
 });
 
 describe("the migrations", () => {
-  it("are the nine on disk, applied in order", async () => {
+  it("are the ten on disk, applied in order", async () => {
     const applied = await db
       .prepare("SELECT name FROM d1_migrations ORDER BY id")
       .all<{ name: string }>();
@@ -77,10 +77,11 @@ describe("the migrations", () => {
       "ai_calls/migration.sql",
       "household_ai_profile/migration.sql",
       "ai_call_audio_seconds/migration.sql",
+      "collections/migration.sql",
     ]);
   });
 
-  it("create every Phase 1 table", async () => {
+  it("create every table", async () => {
     const tables = await db
       .prepare(
         "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'recipes_fts%' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name <> 'd1_migrations' ORDER BY name",
@@ -89,12 +90,16 @@ describe("the migrations", () => {
     expect(tables.results.map((row) => row.name)).toEqual([
       "ai_calls",
       "assets",
+      "cookbooks",
       "foods",
       "household",
       "import_jobs",
       "labels",
+      "made_it",
+      "member_recipes",
       "members",
       "organizers",
+      "recipe_comments",
       "recipe_ingredients",
       "recipe_notes",
       "recipe_organizers",
