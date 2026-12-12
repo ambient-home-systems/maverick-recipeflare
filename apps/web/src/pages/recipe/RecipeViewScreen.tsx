@@ -29,7 +29,11 @@ import { Page } from "../../ui/Page";
 import { SectionHead } from "../../ui/SectionHead";
 import { Sheet } from "../../ui/Sheet";
 import type { Stock } from "../../ui/stock";
+import type { RecipeHousehold } from "./household";
+import { MadeItTimeline } from "./MadeItTimeline";
 import { PhotoViewer, type ViewerPhoto } from "./PhotoViewer";
+import { RecipeComments } from "./RecipeComments";
+import { FavouriteToggle, RecipeMarks, useMarkChanges } from "./RecipeMarks";
 import {
   isTitleOnly,
   linkHost,
@@ -66,6 +70,12 @@ type RecipeViewScreenProps = {
   deleting?: boolean;
   /** True when the delete was refused or never arrived. The recipe is still there. */
   deleteFailed?: boolean;
+  /**
+   * What the household keeps beside the recipe: the asking member's favourite
+   * and stars, the made-it timeline and the comments, with the handlers that
+   * change them. Left out, none of it is shown.
+   */
+  household?: RecipeHousehold;
 };
 
 const ALL: DividerLink = { key: "all", label: "All recipes", stock: "plain" };
@@ -88,7 +98,21 @@ function IngredientText({ item, scale }: { item: Ingredient; scale: number }) {
   );
 }
 
-type Viewing = { group: "photos" | "original"; index: number } | null;
+/** What goes with a recipe when it is deleted, as words after its title: " and its photos". */
+function deleteWhat(photos: boolean, household: RecipeHousehold | undefined): string {
+  const parts = [
+    photos ? "its photos" : null,
+    household?.timeline?.length ? "the times it was made" : null,
+    household?.comments?.length ? "its comments" : null,
+  ].filter((part): part is string => part !== null);
+  if (parts.length === 0) {
+    return "";
+  }
+  const last = parts.pop();
+  return parts.length > 0 ? `, ${parts.join(", ")} and ${last}` : ` and ${last}`;
+}
+
+type Viewing = { group: "photos" | "original" | "made"; index: number } | null;
 
 /**
  * One recipe, for reading: what it needs, what to do, and where it came from.
@@ -109,9 +133,11 @@ export function RecipeViewScreen({
   onDelete,
   deleting = false,
   deleteFailed = false,
+  household,
 }: RecipeViewScreenProps) {
   const [viewing, setViewing] = useState<Viewing>(null);
   const [confirming, setConfirming] = useState(false);
+  const markChanges = useMarkChanges();
 
   if (!recipe) {
     return (
@@ -210,7 +236,17 @@ export function RecipeViewScreen({
   const photoAssets = byPosition.filter((a) => a.role === "cover" || a.role === "photo");
   const originalAssets = byPosition.filter((a) => a.role === "original");
   const attachments = byPosition.filter((a) => a.role === "attachment");
+  const madeWithPhotos = (household?.timeline ?? []).filter((entry) => entry.photo !== null);
   const groups = {
+    made: {
+      title: "Made it",
+      photos: madeWithPhotos.flatMap((entry) => {
+        const url = entry.photo ? photoUrl(entry.photo, "full") : undefined;
+        return url && entry.photo
+          ? [{ id: entry.photo.id, url, alt: `Photo of the dish, made ${entry.madeOn}` }]
+          : [];
+      }),
+    },
     photos: { title: "Photos", photos: toViewer(photoAssets, `Photo of ${recipe.title}`) },
     original: {
       title: "Original card",
@@ -251,7 +287,21 @@ export function RecipeViewScreen({
   return (
     <>
       <DividerLinks label="Filed under" to={listTo} links={dividers} />
-      <Page joined title={recipe.title}>
+      <Page
+        joined
+        title={recipe.title}
+        asideBeside
+        aside={
+          household?.onFavourite ? (
+            <FavouriteToggle
+              favourite={recipe.mine.favourite}
+              onFavourite={household.onFavourite}
+              changes={markChanges}
+              offline={offline}
+            />
+          ) : undefined
+        }
+      >
         {offline ? (
           <Notice icon={<CloudOff aria-hidden="true" size="1.125rem" className="flex-none" />}>
             You are offline. This is the copy saved on this device; editing and deleting need a
@@ -261,6 +311,16 @@ export function RecipeViewScreen({
 
         {deleteFailed ? (
           <Notice problem>The recipe could not be deleted. Nothing has changed.</Notice>
+        ) : null}
+
+        {household ? (
+          <RecipeMarks
+            recipe={recipe}
+            today={household.today}
+            onRate={household.onRate}
+            changes={markChanges}
+            offline={offline}
+          />
         ) : null}
 
         {titleOnly ? (
@@ -539,6 +599,36 @@ export function RecipeViewScreen({
           </div>
         ) : null}
 
+        {household ? (
+          <>
+            <MadeItTimeline
+              entries={household.timeline}
+              me={household.me}
+              today={household.today}
+              photoUrl={photoUrl}
+              onViewPhoto={(entry) =>
+                setViewing({
+                  group: "made",
+                  index: Math.max(0, madeWithPhotos.indexOf(entry)),
+                })
+              }
+              onAdd={household.onAddMade}
+              onChange={household.onChangeMade}
+              onDelete={household.onDeleteMade}
+              offline={offline}
+            />
+            <RecipeComments
+              comments={household.comments}
+              me={household.me}
+              today={household.today}
+              onAdd={household.onAddComment}
+              onChange={household.onChangeComment}
+              onDelete={household.onDeleteComment}
+              offline={offline}
+            />
+          </>
+        ) : null}
+
         <div className="border-t border-rule px-4 py-4">
           <Button
             variant="quiet"
@@ -611,7 +701,7 @@ export function RecipeViewScreen({
       >
         <p className="px-4 py-4">
           <span className="font-semibold">{recipe.title}</span>
-          {recipe.assets.length > 0 ? " and its photos" : ""} will be deleted for everyone in the
+          {deleteWhat(recipe.assets.length > 0, household)} will be deleted for everyone in the
           household. This cannot be undone.
         </p>
       </Sheet>

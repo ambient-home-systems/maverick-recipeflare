@@ -1,5 +1,6 @@
 import { formatDuration, type RecipeSummary } from "@recipeflare/schema";
 import { Link } from "@tanstack/react-router";
+import { Heart } from "lucide-react";
 import { LetterTile } from "./LetterTile";
 import { STOCK_BG, type Stock } from "./stock";
 
@@ -87,6 +88,8 @@ type RecipeRowProps = {
   thumbnailUrl?: string;
   /** False behind a category's divider, where naming the category again adds nothing. */
   showCategory?: boolean;
+  /** True when it is the asking member's favourite: a heart at the end of the row. */
+  favourite?: boolean;
 };
 
 const ROW = "flex min-h-[4.25rem] items-center gap-3 px-4 py-2.5";
@@ -99,6 +102,7 @@ export function RecipeRow({
   link,
   thumbnailUrl,
   showCategory = true,
+  favourite = false,
 }: RecipeRowProps) {
   const meta = recipeMetaParts(recipe, { showCategory });
   // A phone holds about forty characters on the line. When a recipe has a
@@ -130,7 +134,7 @@ export function RecipeRow({
       ) : (
         <LetterTile title={recipe.title} stock={stock} />
       )}
-      <span className="min-w-0">
+      <span className="min-w-0 flex-1">
         <span className="block text-lg font-semibold leading-tight text-ink">{recipe.title}</span>
         {category ? (
           <>
@@ -144,6 +148,12 @@ export function RecipeRow({
           <MetaLine parts={meta} className="block" testId="recipe-meta" />
         ) : null}
       </span>
+      {favourite ? (
+        <span className="flex-none self-start pt-1">
+          <Heart aria-hidden="true" size="1.25rem" fill="currentColor" />
+          <span className="sr-only">Favourite</span>
+        </span>
+      ) : null}
     </>
   );
   return (

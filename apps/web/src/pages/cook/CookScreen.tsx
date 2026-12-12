@@ -1,4 +1,10 @@
-import { formatDuration, formatQuantity, isScalable, type Recipe } from "@recipeflare/schema";
+import {
+  type Asset,
+  formatDuration,
+  formatQuantity,
+  isScalable,
+  type Recipe,
+} from "@recipeflare/schema";
 import { ChevronUp, CloudOff, ListChecks, Sun, SunDim, UserRoundX } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 import { Button } from "../../ui/Button";
@@ -6,6 +12,8 @@ import { Mark } from "../../ui/Field";
 import { Notice } from "../../ui/Notice";
 import { Sheet } from "../../ui/Sheet";
 import { STOCK_BG, type Stock } from "../../ui/stock";
+import type { MadeItDraft, Outcome } from "../recipe/household";
+import { MadeItSheet } from "../recipe/MadeItSheet";
 import { notScaledLabel } from "../recipe/recipeFacts";
 import { CheckRow } from "./CheckRow";
 import type { CookSession } from "./cookSession";
@@ -34,6 +42,17 @@ type CookScreenProps = {
   onSignIn?: () => void;
   /** Shown after the last step. The mock harness puts its controls here. */
   after?: ReactNode;
+  /**
+   * Marks the recipe as made (Phase 5). With it, Done after the last step
+   * offers "I made this", with a note and a photo if the cook likes, before
+   * leaving; nothing is added unless Save is pressed.
+   */
+  madeIt?: {
+    onSave: (draft: MadeItDraft) => Promise<Outcome>;
+    /** The cook's own day, `YYYY-MM-DD`. */
+    today: string;
+    photoUrl: (asset: Asset, size: "thumb" | "full") => string | undefined;
+  };
 };
 
 // A notice with something to press: the words keep their even lines, and the
@@ -67,9 +86,11 @@ export function CookScreen({
   signedOut = false,
   onSignIn,
   after,
+  madeIt,
 }: CookScreenProps) {
   const [ingredientsOpen, setIngredientsOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [marking, setMarking] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
 
   const steps = recipe.stepSections.flatMap((section) => section.steps);
@@ -103,9 +124,12 @@ export function CookScreen({
   };
 
   // Done asks first only in the middle of a recipe, where a stray knuckle would lose the cook's place.
+  // After the last step, Done offers to mark the recipe as made, where that can be done.
   const done = () => {
     if (doneSteps > 0 && !allDone) {
       setLeaving(true);
+    } else if (allDone && madeIt) {
+      setMarking(true);
     } else {
       onDone();
     }
@@ -316,8 +340,16 @@ export function CookScreen({
             {allDone ? (
               <div data-ending className="scroll-mb-4 px-4 py-6">
                 <p className="text-cook font-bold">All {steps.length} steps done.</p>
-                <p className="mt-1">Done closes cook mode and clears the ticks.</p>
-                <Button className="mt-4" onClick={onDone}>
+                <p className="mt-1">
+                  {madeIt
+                    ? "Done offers to mark it as made, then closes cook mode and clears the ticks."
+                    : "Done closes cook mode and clears the ticks."}
+                </p>
+                <Button
+                  className="mt-4"
+                  aria-haspopup={madeIt ? "dialog" : undefined}
+                  onClick={done}
+                >
                   Done
                 </Button>
               </div>
@@ -381,7 +413,44 @@ export function CookScreen({
           {doneSteps} of {steps.length} steps are ticked. Leaving clears the ticks, so this recipe
           starts fresh next time.
         </p>
+        {madeIt ? (
+          <div className="border-t border-rule px-4 py-4">
+            <p>Made it all the same?</p>
+            <Button
+              variant="quiet"
+              className="mt-2"
+              aria-haspopup="dialog"
+              onClick={() => {
+                setLeaving(false);
+                setMarking(true);
+              }}
+            >
+              I made this
+            </Button>
+          </div>
+        ) : null}
       </Sheet>
+
+      {madeIt ? (
+        <MadeItSheet
+          open={marking}
+          onClose={() => {
+            setMarking(false);
+            onDone();
+          }}
+          today={madeIt.today}
+          onSave={madeIt.onSave}
+          photoUrl={madeIt.photoUrl}
+          fromCooking
+          offline={offline}
+          lead={
+            <p>
+              {allDone ? `All ${steps.length} steps done. ` : ""}Mark it as made for the household,
+              with a note or a photo of the dish if you like, or just close cook mode.
+            </p>
+          }
+        />
+      ) : null}
     </div>
   );
 }

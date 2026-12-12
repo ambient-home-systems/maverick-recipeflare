@@ -31,6 +31,19 @@ DECISIONS:
 
 FINISH: reviewed by the finish reviewer on 22 Nov 2026, verdict "ship after fixes", eight fixes, all made: a scaling note that is true and counts the lines left as written; an action bar that sticks only on a tall screen; times that break between hours and minutes; ingredients beside steps on a wide card; Edit as the main action on a title-only recipe; one statement of a loading failure; viewer buttons that dim without looking hovered and keep the arrow keys; a skeleton in the page's shape. The amount on each ingredient line was set heavier, from the review's ceiling note. DESIGN.md is updated for the components this screen adds (divider links, section head and facts, photo thumbnails and viewer, action bar).
 
+
+## The household's marks, timeline and comments (T5.2)
+
+Drawn at `/mock/recipe/<slug>`, with the scenes "As Alex" and "Changes refused". Extends this screen's contract; nothing above changes.
+
+DIRECTION CONTRACT (extension):
+- THESIS: what the household did with a card is written on the card's back, not on its face. The recipe reads first; the marks are small and beside it.
+- DECISIONS: the heart sits at the right of the title on the red rule, an icon-only toggle, so a long title wraps beside it. The stars and the household's line sit under the rule, in body small, before the description. Made it and Comments come after the recipe's own content, as ruled rows under section heads. Ink only: no gold stars, no red hearts, because colour is kept for categories and red for the title and adding a recipe. A refusal is the problem band; offline the marks are dimmed and shown.
+- FIRST VIEWPORT: unchanged but for one line of stars and one of household words above the description.
+- RAISES: the recipe's own content keeps its place; nothing in the first viewport asks for attention by colour.
+
+FINISH: see "Finish (T5.2)" below.
+
 ## Unresolved
 
 - Attachments such as a PDF: listed by file name per the spec, not drawn because no fixture has one.

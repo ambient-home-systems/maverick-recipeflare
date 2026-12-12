@@ -1,23 +1,36 @@
 import type { ImportJob, RecipeSummary } from "@recipeflare/schema";
 import { Link } from "@tanstack/react-router";
-import { ArrowDownUp, ChevronDown, CloudOff, Link2, ListFilter, Plus } from "lucide-react";
+import {
+  ArrowDownUp,
+  BookmarkPlus,
+  ChevronDown,
+  CloudOff,
+  Link2,
+  ListFilter,
+  Plus,
+  Unlink,
+} from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
-import { Button } from "../../ui/Button";
+import { Button, SMALL_BUTTON_CLASS } from "../../ui/Button";
 import { RemovableChip } from "../../ui/Chip";
 import { type DividerTab, DividerTabs } from "../../ui/DividerTabs";
 import { EmptyState, Notice } from "../../ui/Notice";
 import { Page } from "../../ui/Page";
 import { RecipeRow, RecipeRowSkeleton, type RowLink } from "../../ui/RecipeRow";
 import type { Stock } from "../../ui/stock";
+import { CookbookStrip, type ListCollections, lostWords, SaveCookbookSheet } from "./Cookbooks";
 import { FilterSheet, type ListOption } from "./FilterSheet";
 import { ImportRow } from "./ImportRow";
 import {
+  changedState,
   EMPTY_LIST_STATE,
   effectiveSort,
   filterCount,
   isNarrowed,
   type ListSort,
   type ListState,
+  MARK_SORTS,
+  ratingWords,
   SORT_LABELS,
 } from "./listState";
 import { SearchField } from "./SearchField";
@@ -65,6 +78,8 @@ type RecipeListScreenProps = {
   /** Opens a failed import to be typed in by hand from what was sent. */
   onTypeInImport?: (job: ImportJob) => void;
   onRemoveImport?: (job: ImportJob) => void;
+  /** The cookbooks, and the filters and sorts on the household's marks (Phase 5). */
+  collections?: ListCollections;
 };
 
 const ALL = "all";
@@ -75,12 +90,22 @@ const LINK_BUTTON =
 
 const plural = (n: number) => `${n} ${n === 1 ? "recipe" : "recipes"}`;
 
-function SortSelect({ state, onChange }: { state: ListState; onChange: (sort: ListSort) => void }) {
+function SortSelect({
+  state,
+  onChange,
+  marks,
+}: {
+  state: ListState;
+  onChange: (sort: ListSort) => void;
+  marks: boolean;
+}) {
   const id = useId();
   const searching = state.q.trim() !== "";
-  const sorts: ListSort[] = searching
-    ? ["match", "changed", "newest", "title"]
-    : ["changed", "newest", "title"];
+  const sorts: ListSort[] = [
+    ...(searching ? (["match"] as const) : []),
+    ...(["changed", "newest", "title"] as const),
+    ...(marks ? MARK_SORTS : []),
+  ];
   return (
     <div className="relative min-w-[min(11rem,100%)] flex-1 md:max-w-64">
       <label htmlFor={id} className="sr-only">
@@ -149,6 +174,9 @@ function nothingMatches(state: ListState, category: ListCategory | undefined): s
   const q = state.q.trim();
   const filters = filterCount(state);
   const where = category ? ` under ${category.name}` : "";
+  if (!q && filters === 1 && state.favourites) {
+    return `You have no favourites${where} yet. The heart beside a recipe’s title makes it one.`;
+  }
   if (q && filters > 0) {
     return `Nothing${where} matches “${q}” with ${filters === 1 ? "that filter" : "those filters"}.`;
   }
@@ -188,8 +216,11 @@ export function RecipeListScreen({
   onRetryImport,
   onTypeInImport,
   onRemoveImport,
+  collections,
 }: RecipeListScreenProps) {
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [savingBook, setSavingBook] = useState(false);
+  const change = (next: ListState) => onChange(changedState(state, next));
   const loading = recipes === null && !failed && !signedOut;
   const firstRun = libraryCount === 0;
   const matching = total ?? recipes?.length ?? 0;
@@ -198,6 +229,8 @@ export function RecipeListScreen({
   const filters = filterCount(state);
 
   const category = categories.find((c) => c.key === state.category);
+  const cookbooks = collections?.cookbooks ?? [];
+  const openBook = state.book ? cookbooks.find((book) => book.slug === state.book) : undefined;
   const stockBySlug = new Map(categories.map((c) => [c.key, c.stock]));
   const tabs: DividerTab[] = [
     { id: ALL, label: "All", stock: "plain" },
@@ -210,9 +243,35 @@ export function RecipeListScreen({
     ...state.tools.map((key) => ({ kind: "tools" as const, key, from: tools })),
     ...state.foods.map((key) => ({ kind: "foods" as const, key, from: foods })),
   ].map((chip) => ({
-    ...chip,
+    id: `${chip.kind}-${chip.key}`,
     name: chip.from.find((option) => option.key === chip.key)?.name ?? chip.key,
+    without: { ...state, [chip.kind]: state[chip.kind].filter((k) => k !== chip.key) },
   }));
+  if (collections && state.minRating !== null) {
+    chips.unshift({
+      id: "rating",
+      name: ratingWords(state.minRating),
+      without: { ...state, minRating: null },
+    });
+  }
+  if (collections && state.favourites) {
+    chips.unshift({
+      id: "favourites",
+      name: "Favourites",
+      without: { ...state, favourites: false },
+    });
+  }
+
+  // What the list shows, in words, for the cookbook it could be saved as.
+  const shows = [
+    ...(state.q.trim() ? [`recipes matching “${state.q.trim()}”`] : []),
+    ...(category ? [category.name] : []),
+    ...chips.map((chip) => chip.name),
+    ...(state.sort ? [`${SORT_LABELS[effectiveSort(state)].toLowerCase()} first`] : []),
+  ];
+  const canSaveBook =
+    collections?.onSaveCookbook !== undefined && narrowed && !openBook && !offline && !firstRun;
+  const showBooks = cookbooks.length > 0 && !firstRun && (!narrowed || openBook !== undefined);
 
   let count = "";
   if (recipes !== null && !firstRun) {
@@ -228,7 +287,7 @@ export function RecipeListScreen({
     <>
       {firstRun ? null : (
         <div className="shell-band bg-shell px-4 pb-3 md:bg-transparent md:px-6 md:pt-6 md:pb-0">
-          <SearchField value={state.q} onSearch={(q) => onChange({ ...state, q })} />
+          <SearchField value={state.q} onSearch={(q) => change({ ...state, q })} />
         </div>
       )}
 
@@ -237,7 +296,7 @@ export function RecipeListScreen({
           label="Categories"
           tabs={tabs}
           selectedId={selectedTab}
-          onSelect={(id) => onChange({ ...state, category: id === ALL ? null : id })}
+          onSelect={(id) => change({ ...state, category: id === ALL ? null : id })}
           panelId={PANEL}
         />
       )}
@@ -246,7 +305,9 @@ export function RecipeListScreen({
         id={PANEL}
         labelledBy={firstRun ? undefined : `divider-${selectedTab}`}
         joined={!firstRun}
-        title={category ? category.name : firstRun ? "Recipes" : "All recipes"}
+        title={
+          openBook ? openBook.name : category ? category.name : firstRun ? "Recipes" : "All recipes"
+        }
         aside={loading ? "Loading" : count}
       >
         <p className="sr-only" role="status">
@@ -269,6 +330,16 @@ export function RecipeListScreen({
           </Notice>
         ) : null}
 
+        {showBooks && collections ? (
+          <CookbookStrip cookbooks={cookbooks} open={openBook} link={collections.cookbookLink} />
+        ) : null}
+
+        {openBook && openBook.lost.length > 0 ? (
+          <Notice icon={<Unlink aria-hidden="true" size="1.125rem" className="flex-none" />}>
+            {lostWords(openBook)}
+          </Notice>
+        ) : null}
+
         {firstRun ? null : (
           <div className="flex flex-wrap items-center gap-2 border-b border-rule px-4 py-2.5">
             <Button
@@ -280,29 +351,37 @@ export function RecipeListScreen({
             >
               {filters > 0 ? `Filters: ${filters}` : "Filter"}
             </Button>
-            <SortSelect state={state} onChange={(sort) => onChange({ ...state, sort })} />
+            <SortSelect
+              state={state}
+              onChange={(sort) => change({ ...state, sort })}
+              marks={collections !== undefined}
+            />
           </div>
         )}
 
-        {chips.length > 0 ? (
-          <ul
-            aria-label="Filters in use"
-            className="flex flex-wrap gap-2 border-b border-rule px-4 py-2.5"
-          >
-            {chips.map((chip) => (
-              <li key={`${chip.kind}-${chip.key}`}>
-                <RemovableChip
-                  label={chip.name}
-                  onRemove={() =>
-                    onChange({
-                      ...state,
-                      [chip.kind]: state[chip.kind].filter((k) => k !== chip.key),
-                    })
-                  }
-                />
-              </li>
-            ))}
-          </ul>
+        {chips.length > 0 || canSaveBook ? (
+          <div className="flex flex-wrap items-center gap-2 border-b border-rule px-4 py-2.5">
+            {chips.length > 0 ? (
+              <ul aria-label="Filters in use" className="contents">
+                {chips.map((chip) => (
+                  <li key={chip.id}>
+                    <RemovableChip label={chip.name} onRemove={() => change(chip.without)} />
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {canSaveBook ? (
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                onClick={() => setSavingBook(true)}
+                className={SMALL_BUTTON_CLASS}
+              >
+                <BookmarkPlus aria-hidden="true" size="1.125rem" />
+                Save as a cookbook
+              </button>
+            ) : null}
+          </div>
         ) : null}
 
         {showImports ? (
@@ -402,6 +481,7 @@ export function RecipeListScreen({
                 link={recipeLink?.(recipe)}
                 thumbnailUrl={thumbnailFor?.(recipe)}
                 showCategory={!category}
+                favourite={collections !== undefined && recipe.mine.favourite}
               />
             ))}
             {hasMore ? (
@@ -421,12 +501,28 @@ export function RecipeListScreen({
         open={filtersOpen}
         onClose={() => setFiltersOpen(false)}
         state={state}
-        onChange={onChange}
+        onChange={change}
         tags={tags}
         tools={tools}
         foods={foods}
         resultCount={recipes === null ? null : matching}
+        marks={collections !== undefined}
       />
+
+      {collections?.onSaveCookbook ? (
+        <SaveCookbookSheet
+          open={savingBook}
+          onClose={() => setSavingBook(false)}
+          shows={shows}
+          suggestedName={
+            category?.name ??
+            chips.find((chip) => chip.id !== "favourites" && chip.id !== "rating")?.name ??
+            (state.q.trim() || (chips[0]?.name ?? ""))
+          }
+          favourites={state.favourites}
+          onSave={collections.onSaveCookbook}
+        />
+      ) : null}
     </>
   );
 }

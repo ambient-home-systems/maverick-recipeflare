@@ -5,7 +5,11 @@ import {
   slugify,
   toRecipeSummary,
 } from "@recipeflare/schema";
-import { fixtureOrganizers, fixtureRecipes } from "@recipeflare/schema/fixtures";
+import {
+  fixtureMarks,
+  fixtureOrganizers,
+  fixtureRecipes as plainRecipes,
+} from "@recipeflare/schema/fixtures";
 import type { ListOption } from "../pages/recipes/FilterSheet";
 import { effectiveSort, type ListState } from "../pages/recipes/listState";
 import type { ListCategory } from "../pages/recipes/RecipeListScreen";
@@ -24,6 +28,12 @@ import pancakes from "./placeholders/pancakes.svg";
  * index (T1.4); this copy follows the same rules from the feature spec so the
  * screen can be judged, and nothing else should rely on it.
  */
+
+/** The fixture recipes with what the household did with them: Sam's marks, ratings, last made. */
+const fixtureRecipes: Recipe[] = plainRecipes.map((recipe) => ({
+  ...recipe,
+  ...(fixtureMarks[recipe.slug] ?? {}),
+}));
 
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
 const ofKind = (kind: "category" | "tag" | "tool") =>
@@ -158,11 +168,15 @@ export function queryLibrary(state: ListState): RecipeSummary[] {
         (!state.category || slugs(recipe.categories).includes(state.category)) &&
         state.tags.every((tag) => slugs(recipe.tags).includes(tag)) &&
         state.tools.every((tool) => slugs(recipe.tools).includes(tool)) &&
-        state.foods.every((food) => entry.foods.includes(food))
+        state.foods.every((food) => entry.foods.includes(food)) &&
+        (!state.favourites || recipe.mine.favourite) &&
+        (state.minRating === null ||
+          (recipe.ratings.average !== null && recipe.ratings.average >= state.minRating))
       );
     });
 
   const changed = (a: Entry, b: Entry) => b.summary.updatedAt.localeCompare(a.summary.updatedAt);
+  const byTitle = (a: Entry, b: Entry) => a.summary.title.localeCompare(b.summary.title);
   const sort = effectiveSort(state);
   matches.sort((a, b) => {
     switch (sort) {
@@ -172,6 +186,17 @@ export function queryLibrary(state: ListState): RecipeSummary[] {
         return b.entry.summary.createdAt.localeCompare(a.entry.summary.createdAt);
       case "title":
         return a.entry.summary.title.localeCompare(b.entry.summary.title);
+      // Unrated and never made go last, and ties go by title, as the API puts them.
+      case "rating":
+        return (
+          (b.entry.recipe.ratings.average ?? -1) - (a.entry.recipe.ratings.average ?? -1) ||
+          byTitle(a.entry, b.entry)
+        );
+      case "lastMade":
+        return (
+          (b.entry.recipe.lastMade ?? "").localeCompare(a.entry.recipe.lastMade ?? "") ||
+          byTitle(a.entry, b.entry)
+        );
       default:
         return changed(a.entry, b.entry);
     }

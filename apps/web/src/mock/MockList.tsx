@@ -1,11 +1,15 @@
+import { type Cookbook, slugify } from "@recipeflare/schema";
 import {
   fixtureCardImports,
+  fixtureCookbooks,
   fixtureImportJobs,
   fixtureVideoImports,
   importVideoHeard,
   importVideoSite,
 } from "@recipeflare/schema/fixtures";
 import { getRouteApi, Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { cookbookSearch } from "../pages/recipes/Cookbooks";
 import {
   EMPTY_LIST_STATE,
   type ListState,
@@ -44,6 +48,8 @@ export function MockList() {
   const navigate = route.useNavigate();
   const scene = parseScene(search.scene);
   const state = parseListSearch(search);
+  // Cookbooks saved here last until the page is left, like every change in the mock.
+  const [cookbooks, setCookbooks] = useState<Cookbook[]>(fixtureCookbooks);
 
   const change = (next: ListState) =>
     navigate({
@@ -53,6 +59,48 @@ export function MockList() {
 
   const loading = scene === "loading";
   const firstRun = scene === "first-run";
+  const sceneSearch = scene === "library" ? {} : { scene };
+
+  const saveCookbook = async (name: string) => {
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    const slug = slugify(name);
+    if (cookbooks.some((book) => book.slug === slug)) {
+      return { ok: false as const, message: `There is already a cookbook called ${name}.` };
+    }
+    const asRef =
+      (kind: "category" | "tag" | "tool") => (option: { key: string; name: string }) => ({
+        id: `mock-${kind}-${option.key}`,
+        name: option.name,
+        slug: option.key,
+      });
+    const chosen = (options: { key: string; name: string }[], keys: string[]) =>
+      options.filter((option) => keys.includes(option.key));
+    const book: Cookbook = {
+      id: `mock-cookbook-${slug}`,
+      name,
+      slug,
+      position: cookbooks.length,
+      lost: [],
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      search: {
+        q: state.q,
+        category:
+          chosen(mockCategories, state.category ? [state.category] : []).map(
+            asRef("category"),
+          )[0] ?? null,
+        tags: chosen(mockTags, state.tags).map(asRef("tag")),
+        tools: chosen(mockTools, state.tools).map(asRef("tool")),
+        foods: chosen(mockFoods, state.foods).map((food) => ({ id: food.key, name: food.name })),
+        favourites: state.favourites,
+        minRating: state.minRating as Cookbook["search"]["minRating"],
+        sort: state.sort,
+      },
+    };
+    setCookbooks([...cookbooks, book]);
+    navigate({ search: { ...cookbookSearch(book), ...sceneSearch }, replace: true });
+    return { ok: true as const };
+  };
 
   return (
     <>
@@ -94,6 +142,14 @@ export function MockList() {
         onTypeInImport={() => navigate({ to: "/mock/review", search: { scene: "hand" } })}
         onRemoveImport={() => {}}
         recipeLink={(recipe) => ({ to: "/mock/recipe/$slug", params: { slug: recipe.slug } })}
+        collections={{
+          cookbooks: loading ? null : firstRun ? [] : cookbooks,
+          cookbookLink: (book) => ({
+            to: "/mock/list",
+            search: { ...(book ? cookbookSearch(book) : {}), ...sceneSearch },
+          }),
+          onSaveCookbook: saveCookbook,
+        }}
       />
 
       <aside
@@ -103,7 +159,8 @@ export function MockList() {
         <h2 className="text-base font-bold">Mock controls</h2>
         <p className="mt-1 text-sm">
           Not part of the screen. Sample data only; the four photos are placeholder drawings. Try
-          again and Remove do nothing here.
+          again and Remove do nothing here. You are Sam: the hearts and the Favourites filter are
+          Sam’s. A cookbook saved here lasts until the page is left.
         </p>
         <ul className="mt-3 flex flex-wrap gap-2">
           {LIST_SCENES.map((option) => (
@@ -133,6 +190,14 @@ export function MockList() {
             className="inline-flex min-h-touch items-center font-semibold"
           >
             A search that finds nothing
+          </Link>
+          {" · "}
+          <Link
+            to="/mock/list"
+            search={{ favourites: true, category: "breakfast" }}
+            className="inline-flex min-h-touch items-center font-semibold"
+          >
+            Favourites, with none to show
           </Link>
           {" · "}
           <Link to="/mock" className="inline-flex min-h-touch items-center font-semibold">

@@ -106,7 +106,7 @@ describe("cook mode", () => {
     );
   });
 
-  it("says so when every step is done, and then leaves without asking", async () => {
+  it("says so when every step is done, and Done offers to mark it as made before leaving", async () => {
     const { router } = await renderAt(CHICKEN);
     for (const box of screen.getAllByRole("checkbox", { name: /^Step/ })) {
       fireEvent.click(box);
@@ -115,11 +115,40 @@ describe("cook mode", () => {
     expect(screen.getByText("All 7 steps done.")).toBeTruthy();
 
     fireEvent.click(screen.getAllByRole("button", { name: "Done" })[0] as HTMLElement);
+    const sheet = within(screen.getByRole("dialog", { name: "I made this" }));
+    expect(router.state.location.pathname).toBe("/mock/cook/roast-chicken-with-lemon-and-thyme");
+
+    fireEvent.click(sheet.getByRole("button", { name: "Just close" }));
     await waitFor(() =>
       expect(router.state.location.pathname).toBe(
         "/mock/recipe/roast-chicken-with-lemon-and-thyme",
       ),
     );
+  });
+
+  it("leaves once what was made is saved", async () => {
+    const { router } = await renderAt(CHICKEN);
+    for (const box of screen.getAllByRole("checkbox", { name: /^Step/ })) {
+      fireEvent.click(box);
+    }
+    fireEvent.click(screen.getAllByRole("button", { name: "Done" })[0] as HTMLElement);
+    const sheet = within(screen.getByRole("dialog", { name: "I made this" }));
+    fireEvent.change(sheet.getByLabelText("Note"), { target: { value: "More lemon." } });
+    fireEvent.click(sheet.getByRole("button", { name: "Save and close" }));
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(
+        "/mock/recipe/roast-chicken-with-lemon-and-thyme",
+      ),
+    );
+  });
+
+  it("offers to mark it as made from the middle of a recipe too", async () => {
+    await renderAt(CHICKEN);
+    fireEvent.click(step(/^Step 1\. Heat the oven/));
+    fireEvent.click(screen.getAllByRole("button", { name: "Done" })[0] as HTMLElement);
+    const leaving = within(screen.getByRole("dialog", { name: "Finish cooking?" }));
+    fireEvent.click(leaving.getByRole("button", { name: "I made this" }));
+    expect(screen.getByRole("dialog", { name: "I made this" })).toBeTruthy();
   });
 
   it("carries the recipe's category colour along the foot of the header", async () => {

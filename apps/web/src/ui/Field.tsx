@@ -145,6 +145,7 @@ export function TextArea({ rows = 3, ...props }: FieldProps & { rows?: number })
         id={id}
         rows={rows}
         value={props.value}
+        readOnly={props.readOnly}
         aria-invalid={props.error ? true : undefined}
         aria-describedby={described(id, props.error, props.hint)}
         onChange={(event) => props.onChange(event.target.value)}

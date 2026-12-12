@@ -3,7 +3,7 @@ import { Button } from "../../ui/Button";
 import { ToggleChip } from "../../ui/Chip";
 import { FIELD } from "../../ui/field";
 import { Sheet } from "../../ui/Sheet";
-import { filterCount, type ListState } from "./listState";
+import { filterCount, type ListState, ratingWords, withoutFilters } from "./listState";
 
 /** Something a recipe can be filtered by. `key` is what goes in the page address. */
 export type ListOption = { key: string; name: string };
@@ -47,8 +47,11 @@ function Group({
   );
 }
 
+/** The household ratings offered as a filter, each "at least". */
+const RATINGS = [3, 4, 5];
+
 /**
- * Tags, tools and foods to narrow the list by. Each choice takes effect at
+ * Favourites, the household's rating, tags, tools and foods to narrow the list by. Each choice takes effect at
  * once, so the button at the bottom can say how many recipes are left.
  */
 export function FilterSheet({
@@ -60,6 +63,7 @@ export function FilterSheet({
   tools,
   foods,
   resultCount,
+  marks = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -71,6 +75,8 @@ export function FilterSheet({
   foods: ListOption[];
   /** How many recipes match as things stand. Null while that is not known. */
   resultCount: number | null;
+  /** True where the list has the collections: favourites and ratings are offered first. */
+  marks?: boolean;
 }) {
   const [find, setFind] = useState("");
   const findId = useId();
@@ -90,7 +96,7 @@ export function FilterSheet({
           <Button
             variant="quiet"
             disabled={count === 0}
-            onClick={() => onChange({ ...state, tags: [], tools: [], foods: [] })}
+            onClick={() => onChange(withoutFilters(state))}
           >
             Clear filters
           </Button>
@@ -111,6 +117,29 @@ export function FilterSheet({
           ? ""
           : `${resultCount} ${resultCount === 1 ? "recipe matches" : "recipes match"}`}
       </p>
+      {marks ? (
+        <>
+          <Group
+            legend="Yours"
+            options={[{ key: "favourites", name: "Favourites" }]}
+            selected={state.favourites ? ["favourites"] : []}
+            onToggle={() => onChange({ ...state, favourites: !state.favourites })}
+          />
+          <Group
+            legend="Household rating"
+            options={RATINGS.map((rating) => ({ key: String(rating), name: ratingWords(rating) }))}
+            selected={state.minRating === null ? [] : [String(state.minRating)]}
+            onToggle={(key) =>
+              onChange({
+                ...state,
+                minRating: state.minRating === Number(key) ? null : Number(key),
+              })
+            }
+          >
+            <p className="clear-both mb-2 text-sm">The average of everyone’s stars. Choose one.</p>
+          </Group>
+        </>
+      ) : null}
       {tags.length > 0 ? (
         <Group
           legend="Tags"

@@ -11,6 +11,7 @@ export function Page({
   id,
   labelledBy,
   joined = false,
+  asideBeside = false,
 }: {
   title: string;
   aside?: ReactNode;
@@ -20,6 +21,8 @@ export function Page({
   labelledBy?: string;
   /** True when divider tabs sit directly above: the selected tab overlaps the stack's top rule. */
   joined?: boolean;
+  /** True when the aside is a control that stays beside the title, and a long title wraps instead. */
+  asideBeside?: boolean;
 }) {
   return (
     <section
@@ -28,9 +31,19 @@ export function Page({
       aria-labelledby={labelledBy}
       className={`mx-3 mb-6 border border-rule bg-surface md:mx-6 ${joined ? "" : "mt-3 md:mt-6"}`}
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b-2 border-red-line px-4 pt-4 pb-2">
-        <h1 className="text-xl font-bold md:text-2xl">{title}</h1>
-        {aside ? <div className="whitespace-nowrap text-sm">{aside}</div> : null}
+      <div
+        className={`flex justify-between gap-x-4 gap-y-1 border-b-2 border-red-line px-4 pt-4 pb-2 ${
+          asideBeside ? "items-start" : "flex-wrap items-baseline"
+        }`}
+      >
+        <h1 className={`text-xl font-bold md:text-2xl ${asideBeside ? "min-w-0 self-center" : ""}`}>
+          {title}
+        </h1>
+        {aside ? (
+          <div className={asideBeside ? "-my-2 -mr-2 flex-none" : "whitespace-nowrap text-sm"}>
+            {aside}
+          </div>
+        ) : null}
       </div>
       {children}
     </section>

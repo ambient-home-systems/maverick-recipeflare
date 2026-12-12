@@ -1,0 +1,63 @@
+import type { Asset, MadeIt, RecipeComment } from "@recipeflare/schema";
+
+/**
+ * What the household keeps beside a recipe (Phase 5): the asking member's
+ * favourite and rating, the made-it timeline and the comments. The recipe
+ * view is handed these with the handlers that change them; an action is
+ * offered only when its handler is given.
+ */
+
+/** How a change went. A refusal says why, in words the screen shows as they are. */
+export type Outcome = { ok: true } | { ok: false; message: string };
+
+/** A photo of the dish on an entry being written: the one it has, or one chosen on the device. */
+export type DraftPhoto = { kind: "kept"; asset: Asset } | { kind: "new"; file: File; url: string };
+
+/** An entry of the timeline as the sheet hands it over. */
+export type MadeItDraft = { madeOn: string; note: string; photo: DraftPhoto | null };
+
+export type RecipeHousehold = {
+  /** Who is looking, and whether they are the owner, who may delete anyone's entry or comment. */
+  me: { id: string; owner: boolean };
+  /** The cook's own day, `YYYY-MM-DD`: what a new entry is dated, and what "Today" means. */
+  today: string;
+  /** Newest first. Null while it loads. */
+  timeline: MadeIt[] | null;
+  /** Oldest first. Null while they load. */
+  comments: RecipeComment[] | null;
+  onFavourite?: (favourite: boolean) => Promise<Outcome>;
+  onRate?: (rating: number | null) => Promise<Outcome>;
+  onAddMade?: (draft: MadeItDraft) => Promise<Outcome>;
+  onChangeMade?: (entry: MadeIt, draft: MadeItDraft) => Promise<Outcome>;
+  onDeleteMade?: (entry: MadeIt) => Promise<Outcome>;
+  onAddComment?: (text: string) => Promise<Outcome>;
+  onChangeComment?: (comment: RecipeComment, text: string) => Promise<Outcome>;
+  onDeleteComment?: (comment: RecipeComment) => Promise<Outcome>;
+};
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+const dayNumber = (day: string) =>
+  Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10));
+
+/**
+ * A day as the household reads it: "Today", "Yesterday", "7 Dec", or "7 Dec
+ * 2025" for a day in another year. `day` is `YYYY-MM-DD`, or the start of a
+ * timestamp.
+ */
+export function formatDay(day: string, today: string): string {
+  const days = Math.round((dayNumber(today) - dayNumber(day.slice(0, 10))) / 86_400_000);
+  if (days === 0) {
+    return "Today";
+  }
+  if (days === 1) {
+    return "Yesterday";
+  }
+  const date = `${+day.slice(8, 10)} ${MONTHS[+day.slice(5, 7) - 1]}`;
+  return day.slice(0, 4) === today.slice(0, 4) ? date : `${date} ${day.slice(0, 4)}`;
+}
+
+/** The household's average as words: "4.5 from 2 ratings". */
+export function averageWords(average: number, count: number): string {
+  return `${average.toFixed(1).replace(/\.0$/, "")} from ${count} ${count === 1 ? "rating" : "ratings"}`;
+}

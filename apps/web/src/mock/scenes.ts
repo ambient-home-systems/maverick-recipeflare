@@ -39,11 +39,13 @@ export function validateMockListSearch(raw: Record<string, unknown>): MockListSe
 }
 
 /** The states of the recipe view that a fixture recipe alone cannot reach. */
-export const RECIPE_SCENES = ["view", "loading", "offline", "error"] as const;
+export const RECIPE_SCENES = ["view", "member", "refused", "loading", "offline", "error"] as const;
 export type RecipeScene = (typeof RECIPE_SCENES)[number];
 
 export const RECIPE_SCENE_LABELS: Record<RecipeScene, string> = {
   view: "Recipe",
+  member: "As Alex",
+  refused: "Changes refused",
   loading: "Loading",
   offline: "Offline",
   error: "Could not load",
