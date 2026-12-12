@@ -8,7 +8,7 @@ A household recipe app that runs on Cloudflare: recipes, cook mode, AI import fr
 - [Implementation plan](docs/implementation-plan.md): Phases 0 and 1 in detail, with the data model and the task list.
 - [Phase 2 plan](docs/phase-2-plan.md): AI import from photos and pasted text. Complete.
 - [Phase 3 plan](docs/phase-3-plan.md): import from social-media videos, through the video fetcher in a Cloudflare Container. Complete.
-- [Phase 5 plan](docs/phase-5-plan.md): household extras, from favourites to export. For the owner's approval.
+- [Phase 5 plan](docs/phase-5-plan.md): household extras, from favourites to export. Approved; being built.
 - [Feature spec](docs/feature-spec.md): how the Phase 1 screens behave.
 - [Operations](docs/operations.md): how it is deployed and the one-time setup.
 
