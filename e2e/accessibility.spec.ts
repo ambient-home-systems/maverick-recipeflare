@@ -357,6 +357,90 @@ const screens: { name: string; open: (page: Page) => Promise<void> }[] = [
       await expect(page.getByRole("button", { name: "Save and close" })).toBeVisible();
     },
   },
+  // The sign-in screens (sign-in plan, T6.4), drawn as mocks until T6.5 connects them.
+  {
+    name: "sign in, after a refused passkey",
+    open: async (page) => {
+      await page.goto("/mock/sign-in?scene=refused");
+      await page.getByRole("button", { name: "Sign in with a passkey" }).click();
+      await expect(page.getByRole("alert")).toBeVisible();
+    },
+  },
+  {
+    name: "setup, with a wrong secret",
+    open: async (page) => {
+      await page.goto("/mock/setup?scene=wrong");
+      await page.getByLabel("Setup secret").fill("not it");
+      await page.getByLabel("Your name").fill("Sam");
+      await page.getByRole("button", { name: "Make a passkey" }).click();
+      await expect(page.getByText(/not the setup secret/)).toBeVisible();
+    },
+  },
+  {
+    name: "an invite",
+    open: async (page) => {
+      await page.goto("/mock/invite");
+      await expect(page.getByRole("button", { name: "Make a passkey" })).toBeVisible();
+    },
+  },
+  {
+    name: "an invite used on an iPhone",
+    open: async (page) => {
+      await page.goto("/mock/invite?scene=iphone");
+      await page.getByRole("button", { name: "Make a passkey" }).click();
+      await expect(page.getByText(/open Recipeflare from your Home Screen/)).toBeVisible();
+    },
+  },
+  {
+    name: "your sign-in",
+    open: async (page) => {
+      await page.goto("/mock/your-sign-in");
+      await expect(page.getByRole("list", { name: "Passkeys" })).toBeVisible();
+    },
+  },
+  {
+    name: "your sign-in, a token just made",
+    open: async (page) => {
+      await page.goto("/mock/your-sign-in");
+      await page.getByRole("button", { name: "Make a token" }).click();
+      await page.getByLabel("Which phone is it for?").fill("Alex's iPhone");
+      await page.getByRole("button", { name: "Make the token" }).click();
+      await expect(page.getByLabel("Authorization header")).toBeVisible();
+    },
+  },
+  {
+    name: "the band's sign-in sheet",
+    open: async (page) => {
+      await page.goto("/mock/your-sign-in?scene=signed-out");
+      await page.getByRole("button", { name: "Sign in again" }).click();
+      await expect(page.getByRole("dialog", { name: "Sign in again" })).toBeVisible();
+    },
+  },
+  {
+    name: "members",
+    open: async (page) => {
+      await page.goto("/mock/members");
+      await expect(page.getByRole("list", { name: "Members" })).toBeVisible();
+    },
+  },
+  {
+    name: "members, a refused address",
+    open: async (page) => {
+      await page.goto("/mock/members?scene=refused");
+      await page.getByRole("button", { name: /^Alex/ }).click();
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(page.getByText(/Another member has that address/)).toBeVisible();
+    },
+  },
+  {
+    name: "members, an invite's link",
+    open: async (page) => {
+      await page.goto("/mock/members");
+      await page.getByRole("button", { name: "Invite someone" }).click();
+      await page.getByRole("button", { name: "Make the invite" }).click();
+      await expect(page.getByLabel("Invite link")).toBeVisible();
+    },
+  },
 ];
 
 for (const theme of ["light", "dark"] as const) {

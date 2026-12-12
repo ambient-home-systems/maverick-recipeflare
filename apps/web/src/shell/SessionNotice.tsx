@@ -1,8 +1,8 @@
 import { useRouterState } from "@tanstack/react-router";
-import { LogIn } from "lucide-react";
 import { useEffect } from "react";
 import { fetchMe, signInAgainUrl } from "../api/client";
 import { useSignedOut, useWorkHeld } from "../api/session";
+import { SignedOutBand } from "./SignedOutBand";
 
 /**
  * Shown across the top of every page once a request has found the sign-in
@@ -41,28 +41,10 @@ export function SessionNotice() {
     return null;
   }
   return (
-    <div
-      role="status"
-      // First on the page, so on a phone it is the part that clears the notch.
-      className="session-notice flex flex-wrap print:hidden items-center gap-x-4 gap-y-1 bg-notice px-4 pt-[max(0.375rem,env(safe-area-inset-top))] pb-1.5 text-sm font-semibold text-on-notice md:pt-1.5"
-    >
-      <p className="flex min-w-0 flex-1 basis-56 items-start gap-2 py-1">
-        <LogIn aria-hidden="true" size="1.125rem" className="mt-px flex-none" />
-        <span>
-          {workHeld
-            ? "You have been signed out. What you have done here is kept while you sign in again in a new tab."
-            : "You have been signed out. What is on screen may be out of date."}
-        </span>
-      </p>
-      {/* A plain link, not the router's: it must leave the app for the sign-in page. */}
-      <a
-        // With work held it comes back to the list, in the new tab; this page stays as it is.
-        href={signInAgainUrl(workHeld ? "/" : here)}
-        {...(workHeld ? { target: "_blank", rel: "noopener" } : {})}
-        className="transition-rf inline-flex min-h-touch flex-none items-center rounded-md border border-rule-strong bg-surface px-4 font-semibold text-ink no-underline hover:bg-surface-sunk"
-      >
-        {workHeld ? "Sign in again, in a new tab" : "Sign in again"}
-      </a>
-    </div>
+    <SignedOutBand
+      workHeld={workHeld}
+      // With work held it comes back to the list, in the new tab; this page stays as it is.
+      action={{ kind: "link", href: signInAgainUrl(workHeld ? "/" : here), newTab: workHeld }}
+    />
   );
 }
