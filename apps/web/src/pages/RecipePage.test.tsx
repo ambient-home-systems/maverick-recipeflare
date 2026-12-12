@@ -27,8 +27,12 @@ type Answer = Response | Error | (() => Response);
  * The API as the page sees it. `recipe` answers a read of one recipe and
  * `remove` a delete; both can be changed between requests.
  */
-function stubApi(recipe: Answer, remove: Answer = () => new Response(null, { status: 204 })) {
-  const state = { recipe, remove };
+function stubApi(
+  recipe: Answer,
+  remove: Answer = () => new Response(null, { status: 204 }),
+  mine: Answer = refusal(500, "unexpected"),
+) {
+  const state = { recipe, remove, mine };
   const give = (answer: Answer) => {
     if (answer instanceof Error) {
       throw answer;
@@ -48,14 +52,21 @@ function stubApi(recipe: Answer, remove: Answer = () => new Response(null, { sta
     if (url.pathname.endsWith("/recipes")) {
       return Response.json({ items: [], page: 1, perPage: 30, total: 0, libraryTotal: 0 });
     }
+    if (url.pathname.endsWith("/mine")) {
+      return give(state.mine);
+    }
     return give(init?.method === "DELETE" ? state.remove : state.recipe);
   });
   vi.stubGlobal("fetch", fetchMock);
+  const bodies = (path: string) =>
+    fetchMock.mock.calls
+      .filter(([input]) => new URL(String(input), "http://localhost").pathname.endsWith(path))
+      .map(([, init]) => JSON.parse(String(init?.body)));
   const requests = (method: string) =>
     fetchMock.mock.calls
       .filter(([, init]) => (init?.method ?? "GET") === method)
       .map(([input]) => new URL(String(input), "http://localhost").pathname);
-  return { state, requests };
+  return { state, requests, bodies };
 }
 
 const ingredients = () => within(screen.getByRole("region", { name: "Ingredients" }));
@@ -297,5 +308,71 @@ describe("getting to a recipe", () => {
 
     const row = await screen.findByRole("link", { name: new RegExp(LENTIL.title) });
     expect(row.getAttribute("href")).toBe(`/recipes/${LENTIL.slug}`);
+  });
+});
+
+describe("the member's marks on the household's own data", () => {
+  const marks = (mine: { favorite: boolean; rating: number | null }, average: number | null) =>
+    Response.json({ mine, ratings: { average, count: average === null ? 0 : 1 } });
+
+  it("sends the heart and keeps what the server answers, the household's line included", async () => {
+    const api = stubApi(
+      Response.json(LENTIL),
+      undefined,
+      marks({ favorite: true, rating: null }, null),
+    );
+    await renderAt(`/recipes/${LENTIL.slug}`);
+    const heart = await screen.findByRole("button", { name: "Favorite" });
+    expect(heart.getAttribute("aria-pressed")).toBe("false");
+
+    fireEvent.click(heart);
+
+    await waitFor(() => expect(heart.getAttribute("aria-pressed")).toBe("true"));
+    expect(api.requests("PUT")).toEqual([`/api/v1/recipes/${LENTIL.id}/mine`]);
+    expect(api.bodies("/mine")).toEqual([{ favorite: true }]);
+  });
+
+  it("sends a rating, and shows the household's average the server answers", async () => {
+    const api = stubApi(Response.json(LENTIL), undefined, marks({ favorite: false, rating: 4 }, 4));
+    await renderAt(`/recipes/${LENTIL.slug}`);
+    const stars = within(await screen.findByRole("radiogroup", { name: "Your rating" }));
+
+    fireEvent.click(stars.getByRole("radio", { name: "4 stars" }));
+
+    await waitFor(() =>
+      expect(stars.getByRole("radio", { name: "4 stars" }).getAttribute("aria-checked")).toBe(
+        "true",
+      ),
+    );
+    expect(api.bodies("/mine")).toEqual([{ rating: 4 }]);
+    expect((await screen.findByTestId("household-marks")).textContent).toContain("4 from 1 rating");
+  });
+
+  it("says a refusal in a band and leaves the heart as it was", async () => {
+    stubApi(Response.json(LENTIL), undefined, () =>
+      Response.json(
+        { error: { code: "not_found", message: "There is no such recipe" } },
+        { status: 404 },
+      ),
+    );
+    await renderAt(`/recipes/${LENTIL.slug}`);
+    const heart = await screen.findByRole("button", { name: "Favorite" });
+
+    fireEvent.click(heart);
+
+    expect(await screen.findByText(/There is no such recipe/)).toBeTruthy();
+    expect(heart.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("shows the marks from the device with no connection, and offers no change", async () => {
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    stubApi(Response.json({ ...LENTIL, mine: { favorite: true, rating: 5 } }));
+    await renderAt(`/recipes/${LENTIL.slug}`);
+
+    const heart = await screen.findByRole("button", { name: "Favorite" });
+    expect(heart.getAttribute("aria-pressed")).toBe("true");
+    expect((heart as HTMLButtonElement).disabled).toBe(true);
+    const stars = within(screen.getByRole("radiogroup", { name: "Your rating" }));
+    expect(stars.getByRole("radio", { name: "5 stars" }).getAttribute("aria-checked")).toBe("true");
   });
 });

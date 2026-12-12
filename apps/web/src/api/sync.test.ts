@@ -139,6 +139,74 @@ describe("copying the recipes to the device", () => {
     expect(copyOf(client, existing)?.id).toBe(existing.id);
   });
 
+  it("takes the household's marks from the list, which a recipe's last change does not show", async () => {
+    const client = new QueryClient();
+    library(fixtureRecipes);
+    await copyRecipesToDevice(client);
+    const [first, ...rest] = fixtureRecipes;
+    if (!first) {
+      throw new Error("the fixtures are missing");
+    }
+    // Rated and made on another phone: the recipe itself has not changed.
+    const marked: Recipe = {
+      ...first,
+      mine: { favorite: true, rating: 4 },
+      ratings: { average: 4.5, count: 2 },
+      lastMade: "2026-12-10",
+    };
+    const api = library([marked, ...rest]);
+
+    const result = await copyRecipesToDevice(client);
+
+    expect(result.fetched).toBe(0);
+    expect(api.fetched()).toEqual([]);
+    const copy = copyOf(client, first);
+    expect(copy?.mine).toEqual({ favorite: true, rating: 4 });
+    expect(copy?.ratings).toEqual({ average: 4.5, count: 2 });
+    expect(copy?.lastMade).toBe("2026-12-10");
+  });
+
+  it("keeps a mark set while the recipe's copy was on its way", async () => {
+    const [recipe] = fixtureRecipes;
+    if (!recipe) {
+      throw new Error("the fixtures are missing");
+    }
+    const client = new QueryClient();
+    let answerRecipe: (response: Response) => void = () => {};
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = new URL(String(input), "http://localhost");
+        if (url.pathname === "/api/v1/recipes") {
+          return Response.json({
+            items: [toRecipeSummary(recipe)],
+            page: 1,
+            perPage: 100,
+            total: 1,
+            libraryTotal: 1,
+          });
+        }
+        return new Promise<Response>((resolve) => {
+          answerRecipe = resolve;
+        });
+      }),
+    );
+    const copying = copyRecipesToDevice(client);
+    await vi.waitFor(() => expect(answerRecipe).not.toHaveLength(0));
+    // The heart is pressed, and its answer lands before the copy's...
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    client.setQueryData(["recipes", "one", recipe.slug], {
+      ...recipe,
+      mine: { favorite: true, rating: null },
+    });
+    // ...which was asked for before it.
+    answerRecipe(Response.json(recipe));
+
+    await copying;
+
+    expect(copyOf(client, recipe)?.mine.favorite).toBe(true);
+  });
+
   it("asks for the library a hundred at a time until it has it all", async () => {
     const [template] = fixtureRecipes;
     if (!template) {

@@ -2,6 +2,9 @@ import {
   AiLogResponse,
   AiModelsResponse,
   CompareResponse,
+  Cookbook,
+  type CookbookInput,
+  CookbookListResponse,
   FoodListResponse,
   ImportDetail,
   ImportJob,
@@ -9,6 +12,8 @@ import {
   ImportReport,
   LabelListResponse,
   LinkCheck,
+  type MineInput,
+  MineResponse,
   OrganizerListResponse,
   RECIPES_PER_PAGE,
   ReadIngredientsResponse,
@@ -57,6 +62,10 @@ export type RecipeListRequest = {
   tags: string[];
   tools: string[];
   foodIds: string[];
+  /** Only the asking member's favorites. */
+  favorites: boolean;
+  /** Only recipes the household rated, on average, at least this. */
+  minRating: number | null;
   sort: RecipeSort;
 };
 
@@ -76,6 +85,12 @@ function listPath(request: RecipeListRequest, page: number): string {
   }
   if (request.foodIds.length > 0) {
     params.set("foods", request.foodIds.join(","));
+  }
+  if (request.favorites) {
+    params.set("favorites", "1");
+  }
+  if (request.minRating !== null) {
+    params.set("minRating", String(request.minRating));
   }
   params.set("sort", request.sort);
   params.set("page", String(page));
@@ -149,6 +164,53 @@ export function useDeleteRecipe() {
       queryClient.removeQueries({ queryKey: ["recipes", "one", recipe.id] });
       // The use counts on organizers and foods have changed too.
       return queryClient.invalidateQueries();
+    },
+  });
+}
+
+/**
+ * Sets the asking member's favorite or rating on a recipe. The answer is the
+ * recipe's marks as they now stand, written into every copy of the recipe
+ * the cache holds; the list is fetched again, as it filters and sorts by them.
+ */
+export function useSetMine() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ recipeId, change }: { recipeId: string; change: MineInput }) =>
+      api(`/recipes/${recipeId}/mine`, { method: "PUT", body: change, schema: MineResponse }),
+    onSuccess: (marks, { recipeId }) => {
+      queryClient.setQueriesData<Recipe>({ queryKey: ["recipes", "one"] }, (recipe) =>
+        recipe?.id === recipeId ? { ...recipe, mine: marks.mine, ratings: marks.ratings } : recipe,
+      );
+      return queryClient.invalidateQueries({ queryKey: ["recipes", "list"] });
+    },
+  });
+}
+
+/**
+ * The household's cookbooks, in their order. They are one of the lists, so
+ * the device keeps them and they show with no connection.
+ */
+export function useCookbooks() {
+  return useQuery({
+    queryKey: ["lists", "cookbooks"],
+    queryFn: ({ signal }) => api("/cookbooks", { schema: CookbookListResponse, signal }),
+    select: (data) => data.items,
+  });
+}
+
+/** Saves a cookbook for the whole household. It goes at the end of the line. */
+export function useSaveCookbook() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CookbookInput) =>
+      api("/cookbooks", { method: "POST", body: input, schema: Cookbook }),
+    onSuccess: (book) => {
+      // The list can open it at once, before the cookbooks are fetched again.
+      queryClient.setQueryData<CookbookListResponse>(["lists", "cookbooks"], (now) =>
+        now ? { items: [...now.items.filter((item) => item.id !== book.id), book] } : now,
+      );
+      return queryClient.invalidateQueries({ queryKey: ["lists", "cookbooks"] });
     },
   });
 }

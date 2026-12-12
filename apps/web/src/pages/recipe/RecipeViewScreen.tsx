@@ -602,34 +602,34 @@ export function RecipeViewScreen({
           </div>
         ) : null}
 
-        {household ? (
-          <>
-            <MadeItTimeline
-              entries={household.timeline}
-              me={household.me}
-              today={household.today}
-              photoUrl={photoUrl}
-              onViewPhoto={(entry) =>
-                setViewing({
-                  group: "made",
-                  index: Math.max(0, madeWithPhotos.indexOf(entry)),
-                })
-              }
-              onAdd={household.onAddMade}
-              onChange={household.onChangeMade}
-              onDelete={household.onDeleteMade}
-              offline={offline}
-            />
-            <RecipeComments
-              comments={household.comments}
-              me={household.me}
-              today={household.today}
-              onAdd={household.onAddComment}
-              onChange={household.onChangeComment}
-              onDelete={household.onDeleteComment}
-              offline={offline}
-            />
-          </>
+        {household?.me && household.timeline !== undefined ? (
+          <MadeItTimeline
+            entries={household.timeline}
+            me={household.me}
+            today={household.today}
+            photoUrl={photoUrl}
+            onViewPhoto={(entry) =>
+              setViewing({
+                group: "made",
+                index: Math.max(0, madeWithPhotos.indexOf(entry)),
+              })
+            }
+            onAdd={household.onAddMade}
+            onChange={household.onChangeMade}
+            onDelete={household.onDeleteMade}
+            offline={offline}
+          />
+        ) : null}
+        {household?.me && household.comments !== undefined ? (
+          <RecipeComments
+            comments={household.comments}
+            me={household.me}
+            today={household.today}
+            onAdd={household.onAddComment}
+            onChange={household.onChangeComment}
+            onDelete={household.onDeleteComment}
+            offline={offline}
+          />
         ) : null}
 
         <div className="border-t border-rule px-4 py-4">

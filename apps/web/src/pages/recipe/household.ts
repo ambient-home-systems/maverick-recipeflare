@@ -17,14 +17,17 @@ export type DraftPhoto = { kind: "kept"; asset: Asset } | { kind: "new"; file: F
 export type MadeItDraft = { madeOn: string; note: string; photo: DraftPhoto | null };
 
 export type RecipeHousehold = {
-  /** Who is looking, and whether they are the owner, who may delete anyone's entry or comment. */
-  me: { id: string; owner: boolean };
+  /**
+   * Who is looking, and whether they are the owner, who may delete anyone's
+   * entry or comment. Needed with the timeline and the comments.
+   */
+  me?: { id: string; owner: boolean };
   /** The cook's own day, `YYYY-MM-DD`: what a new entry is dated, and what "Today" means. */
   today: string;
-  /** Newest first. Null while it loads. */
-  timeline: MadeIt[] | null;
-  /** Oldest first. Null while they load. */
-  comments: RecipeComment[] | null;
+  /** Newest first. Null while it loads; left out, the timeline is not shown. */
+  timeline?: MadeIt[] | null;
+  /** Oldest first. Null while they load; left out, the comments are not shown. */
+  comments?: RecipeComment[] | null;
   onFavorite?: (favorite: boolean) => Promise<Outcome>;
   onRate?: (rating: number | null) => Promise<Outcome>;
   onAddMade?: (draft: MadeItDraft) => Promise<Outcome>;
@@ -34,6 +37,12 @@ export type RecipeHousehold = {
   onChangeComment?: (comment: RecipeComment, text: string) => Promise<Outcome>;
   onDeleteComment?: (comment: RecipeComment) => Promise<Outcome>;
 };
+
+/** The device's own day, `YYYY-MM-DD`, in the cook's time zone. */
+export function localDay(now = new Date()): string {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
