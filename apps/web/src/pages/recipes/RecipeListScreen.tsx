@@ -174,8 +174,8 @@ function nothingMatches(state: ListState, category: ListCategory | undefined): s
   const q = state.q.trim();
   const filters = filterCount(state);
   const where = category ? ` under ${category.name}` : "";
-  if (!q && filters === 1 && state.favourites) {
-    return `You have no favourites${where} yet. The heart beside a recipe’s title makes it one.`;
+  if (!q && filters === 1 && state.favorites) {
+    return `You have no favorites${where} yet. The heart beside a recipe’s title makes it one.`;
   }
   if (q && filters > 0) {
     return `Nothing${where} matches “${q}” with ${filters === 1 ? "that filter" : "those filters"}.`;
@@ -254,11 +254,11 @@ export function RecipeListScreen({
       without: { ...state, minRating: null },
     });
   }
-  if (collections && state.favourites) {
+  if (collections && state.favorites) {
     chips.unshift({
-      id: "favourites",
-      name: "Favourites",
-      without: { ...state, favourites: false },
+      id: "favorites",
+      name: "Favorites",
+      without: { ...state, favorites: false },
     });
   }
 
@@ -481,7 +481,7 @@ export function RecipeListScreen({
                 link={recipeLink?.(recipe)}
                 thumbnailUrl={thumbnailFor?.(recipe)}
                 showCategory={!category}
-                favourite={collections !== undefined && recipe.mine.favourite}
+                favorite={collections !== undefined && recipe.mine.favorite}
               />
             ))}
             {hasMore ? (
@@ -516,10 +516,10 @@ export function RecipeListScreen({
           shows={shows}
           suggestedName={
             category?.name ??
-            chips.find((chip) => chip.id !== "favourites" && chip.id !== "rating")?.name ??
+            chips.find((chip) => chip.id !== "favorites" && chip.id !== "rating")?.name ??
             (state.q.trim() || (chips[0]?.name ?? ""))
           }
-          favourites={state.favourites}
+          favorites={state.favorites}
           onSave={collections.onSaveCookbook}
         />
       ) : null}

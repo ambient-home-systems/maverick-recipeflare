@@ -27,8 +27,8 @@ export type ListState = {
   tags: string[];
   tools: string[];
   foods: string[];
-  /** Only the asking member's favourites. */
-  favourites: boolean;
+  /** Only the asking member's favorites. */
+  favorites: boolean;
   /** Only recipes the household rated, on average, at least this many stars. */
   minRating: number | null;
   /**
@@ -47,7 +47,7 @@ export type ListSearch = {
   tags?: string;
   tools?: string;
   foods?: string;
-  favourites?: true;
+  favorites?: true;
   minRating?: number;
   book?: string;
   sort?: ListSort;
@@ -59,7 +59,7 @@ export const EMPTY_LIST_STATE: ListState = {
   tags: [],
   tools: [],
   foods: [],
-  favourites: false,
+  favorites: false,
   minRating: null,
   book: null,
   sort: null,
@@ -82,7 +82,7 @@ const list = (value: unknown): string[] => [
 
 export function parseListSearch(search: Record<string, unknown>): ListState {
   const sort = text(search.sort);
-  const favourites = text(search.favourites);
+  const favorites = text(search.favorites);
   const minRating = Number(text(search.minRating));
   return {
     q: text(search.q).slice(0, 100),
@@ -90,7 +90,7 @@ export function parseListSearch(search: Record<string, unknown>): ListState {
     tags: list(search.tags),
     tools: list(search.tools),
     foods: list(search.foods),
-    favourites: favourites === "true" || favourites === "1",
+    favorites: favorites === "true" || favorites === "1",
     minRating: Number.isInteger(minRating) && minRating >= 1 && minRating <= 5 ? minRating : null,
     book: text(search.book) || null,
     sort: (LIST_SORTS as readonly string[]).includes(sort) ? (sort as ListSort) : null,
@@ -114,8 +114,8 @@ export function toListSearch(state: ListState): ListSearch {
   if (state.foods.length > 0) {
     search.foods = state.foods.join(",");
   }
-  if (state.favourites) {
-    search.favourites = true;
+  if (state.favorites) {
+    search.favorites = true;
   }
   if (state.minRating !== null) {
     search.minRating = state.minRating;
@@ -142,13 +142,13 @@ export function effectiveSort(state: Pick<ListState, "q" | "sort">): ListSort {
   return state.sort;
 }
 
-/** How many filters are on: tags, tools, foods, favourites and a rating. The category is a divider, not a filter. */
+/** How many filters are on: tags, tools, foods, favorites and a rating. The category is a divider, not a filter. */
 export function filterCount(state: ListState): number {
   return (
     state.tags.length +
     state.tools.length +
     state.foods.length +
-    (state.favourites ? 1 : 0) +
+    (state.favorites ? 1 : 0) +
     (state.minRating !== null ? 1 : 0)
   );
 }
@@ -160,7 +160,7 @@ export function withoutFilters(state: ListState): ListState {
     tags: [],
     tools: [],
     foods: [],
-    favourites: false,
+    favorites: false,
     minRating: null,
     book: null,
   };

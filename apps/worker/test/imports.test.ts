@@ -919,7 +919,7 @@ describe("the imports API", () => {
     await stamp(ready.id, "2026-11-23T11:00:00.000Z", "needs_review");
     await stamp(failed.id, "2026-11-23T12:00:00.000Z", "failed");
     await stamp(saved.id, "2026-11-23T13:00:00.000Z", "completed");
-    await stamp(dropped.id, "2026-11-23T14:00:00.000Z", "cancelled");
+    await stamp(dropped.id, "2026-11-23T14:00:00.000Z", "canceled");
 
     const response = await api.get("/imports");
 

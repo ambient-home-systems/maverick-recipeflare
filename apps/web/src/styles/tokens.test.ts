@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 // Read from disk, in Node: the test runner does not load stylesheets.
 const css = readFileSync(new URL("./tokens.css", import.meta.url), "utf8");
 
-/** Reads the colour tokens of one theme out of tokens.css. */
+/** Reads the color tokens of one theme out of tokens.css. */
 function readTheme(selector: string): Map<string, string> {
   const start = css.indexOf(`${selector} {`);
   if (start === -1) {
@@ -28,7 +28,7 @@ function luminance(hex: string): number {
   return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
 }
 
-/** WCAG 2.1 contrast ratio between two colours. */
+/** WCAG 2.1 contrast ratio between two colors. */
 function contrast(a: string, b: string): number {
   const [lighter, darker] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
   return (lighter + 0.05) / (darker + 0.05);
@@ -72,15 +72,15 @@ describe.each([
   ["light", light],
   ["dark", dark],
 ])("%s theme", (_name, theme) => {
-  const colour = (token: string) => {
+  const color = (token: string) => {
     const value = theme.get(token);
     if (!value) {
-      throw new Error(`${token} is not defined as a hex colour`);
+      throw new Error(`${token} is not defined as a hex color`);
     }
     return value;
   };
 
-  it("defines every colour token", () => {
+  it("defines every color token", () => {
     for (const token of light.keys()) {
       expect(theme.has(token), token).toBe(true);
     }
@@ -90,22 +90,22 @@ describe.each([
   });
 
   it.each(TEXT_PAIRS)("%s on %s is readable (4.5 to 1)", (text, background) => {
-    expect(contrast(colour(text), colour(background))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(color(text), color(background))).toBeGreaterThanOrEqual(4.5);
   });
 
   it.each(GRAPHIC_PAIRS)("%s on %s is visible (3 to 1)", (mark, background) => {
-    expect(contrast(colour(mark), colour(background))).toBeGreaterThanOrEqual(3);
+    expect(contrast(color(mark), color(background))).toBeGreaterThanOrEqual(3);
   });
 });
 
 describe("the two themes", () => {
-  it("differ in every surface and ink colour, so dark is designed and not a copy", () => {
+  it("differ in every surface and ink color, so dark is designed and not a copy", () => {
     for (const token of ["--rf-ink", "--rf-surface", "--rf-ground", "--rf-rule", "--rf-shell"]) {
       expect(dark.get(token), token).not.toBe(light.get(token));
     }
   });
 
-  it("keep category colours recognisable: dark stock stays close to light stock", () => {
+  it("keep category colors recognizable: dark stock stays close to light stock", () => {
     for (const stock of ["buff", "salmon", "sky", "mint", "lilac"]) {
       const token = `--rf-stock-${stock}`;
       const ratio = contrast(light.get(token) as string, dark.get(token) as string);

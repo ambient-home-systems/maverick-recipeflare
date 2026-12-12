@@ -3,7 +3,7 @@ import { type SQL, sql } from "drizzle-orm";
 
 /**
  * What the household did with a recipe, beside the recipe itself: the asking
- * member's favourite and rating, the household's ratings, and the last day it
+ * member's favorite and rating, the household's ratings, and the last day it
  * was made. Read with the recipe, as columns of one select, and never written
  * by a save.
  *
@@ -13,8 +13,8 @@ import { type SQL, sql } from "drizzle-orm";
  */
 export function marksColumns(recipeId: SQL, memberId: string | null): SQL {
   const member = memberId ?? "";
-  return sql`COALESCE((SELECT m.favourite FROM member_recipes AS m
-                       WHERE m.recipe_id = ${recipeId} AND m.member_id = ${member}), 0) AS mark_favourite,
+  return sql`COALESCE((SELECT m.favorite FROM member_recipes AS m
+                       WHERE m.recipe_id = ${recipeId} AND m.member_id = ${member}), 0) AS mark_favorite,
              (SELECT m.rating FROM member_recipes AS m
               WHERE m.recipe_id = ${recipeId} AND m.member_id = ${member}) AS mark_rating,
              ${averageRating(recipeId)} AS mark_average,
@@ -36,7 +36,7 @@ export function lastMade(recipeId: SQL): SQL {
 
 /** The columns `marksColumns()` selects, as a row has them. */
 export type MarkRow = {
-  mark_favourite: number;
+  mark_favorite: number;
   mark_rating: number | null;
   mark_average: number | null;
   mark_count: number;
@@ -46,7 +46,7 @@ export type MarkRow = {
 /** The marks of one row, as the API gives them. An average is kept to one decimal place. */
 export function marksOf(row: MarkRow): Pick<Recipe, "mine" | "ratings" | "lastMade"> {
   return {
-    mine: { favourite: Boolean(row.mark_favourite), rating: row.mark_rating },
+    mine: { favorite: Boolean(row.mark_favorite), rating: row.mark_rating },
     ratings: {
       average: row.mark_average === null ? null : Math.round(row.mark_average * 10) / 10,
       count: row.mark_count,

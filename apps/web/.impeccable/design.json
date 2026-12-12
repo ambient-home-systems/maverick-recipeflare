@@ -482,7 +482,7 @@
       }
     },
     "themes": {
-      "note": "The frontmatter colours are the light theme. Each colorMeta entry carries its dark value in `dark`. Both are defined as hex in src/styles/tokens.css, which is the source of truth and is contrast-tested.",
+      "note": "The frontmatter colors are the light theme. Each colorMeta entry carries its dark value in `dark`. Both are defined as hex in src/styles/tokens.css, which is the source of truth and is contrast-tested.",
       "light": {
         "selector": ":root",
         "colorScheme": "light",
@@ -571,7 +571,7 @@
       {
         "name": "stock-band",
         "value": "inset 0 5px 0 var(--rf-stock-*)",
-        "purpose": "The band of its own stock along the top of a selected divider tab. A band of colour, not elevation."
+        "purpose": "The band of its own stock along the top of a selected divider tab. A band of color, not elevation."
       },
       {
         "name": "overlay",
@@ -585,7 +585,7 @@
         "value": "rgb(13 22 38 / 0.5)",
         "dark": "rgb(0 0 0 / 0.62)",
         "cssVar": "--rf-scrim",
-        "purpose": "Dims the page behind a sheet (dialog::backdrop). The only translucent colour."
+        "purpose": "Dims the page behind a sheet (dialog::backdrop). The only translucent color."
       }
     ],
     "motion": [
@@ -593,7 +593,7 @@
         "name": "rf-motion",
         "value": "180ms cubic-bezier(0.16, 1, 0.3, 1)",
         "cssVar": "--rf-motion",
-        "purpose": "Every state transition: background, text and border colour, height and box-shadow."
+        "purpose": "Every state transition: background, text and border color, height and box-shadow."
       },
       {
         "name": "skeleton-sweep",
@@ -712,7 +712,7 @@
       },
       {
         "test": "src/styles/theme-classes.test.ts",
-        "checks": "Every colour class in a source file names a colour the Tailwind theme defines; the default palette is cleared."
+        "checks": "Every color class in a source file names a color the Tailwind theme defines; the default palette is cleared."
       }
     ]
   },
@@ -833,7 +833,7 @@
       "name": "Sheet",
       "kind": "dialog",
       "refersTo": "sheet",
-      "description": "A modal panel for one short job. Bottom sheet on a phone, centred from 768 px. The only surface with a shadow.",
+      "description": "A modal panel for one short job. Bottom sheet on a phone, centered from 768 px. The only surface with a shadow.",
       "html": "<div class=\"ds-sheet\"><div class=\"ds-sheet-head\"><h2>Filter recipes</h2><button>Close</button></div><p>A recipe must match everything you choose.</p><div class=\"ds-sheet-foot\"><button class=\"ds-sheet-quiet\">Clear filters</button><button class=\"ds-sheet-primary\">Show 2 recipes</button></div></div>",
       "css": ".ds-sheet { max-width: 34rem; border: 1px solid var(--rf-rule); border-radius: var(--rf-radius-md); background: var(--rf-surface); box-shadow: var(--rf-overlay-shadow); overflow: hidden; font-family: var(--rf-font); color: var(--rf-ink); } .ds-sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 0.25rem 0.25rem 0.25rem 1rem; border-bottom: 2px solid var(--rf-red-line); } .ds-sheet-head h2 { margin: 0; font-size: var(--rf-text-xl); font-weight: 700; } .ds-sheet-head button { min-height: var(--rf-touch); padding: 0 0.75rem; border: 0; border-radius: var(--rf-radius-md); background: transparent; color: inherit; font: inherit; font-size: var(--rf-text-sm); font-weight: 600; } .ds-sheet p { margin: 0; padding: 0.75rem 1rem; font-size: var(--rf-text-sm); } .ds-sheet-foot { display: flex; justify-content: flex-end; gap: 0.75rem; padding: 0.75rem 1rem; border-top: 1px solid var(--rf-rule); } .ds-sheet-foot button { min-height: var(--rf-touch); padding: 0 1.25rem; border-radius: var(--rf-radius-md); font: inherit; font-size: var(--rf-text-base); font-weight: 600; } .ds-sheet-quiet { background: var(--rf-surface); color: var(--rf-ink); border: 1px solid var(--rf-rule-strong); } .ds-sheet-primary { background: var(--rf-primary); color: var(--rf-on-primary); border: 0; }"
     },
@@ -841,7 +841,7 @@
       "name": "Import Row",
       "kind": "row",
       "refersTo": "import-row",
-      "description": "An import from a link, above the recipes until a person has dealt with it. Not a recipe yet: plain stock, no category colour.",
+      "description": "An import from a link, above the recipes until a person has dealt with it. Not a recipe yet: plain stock, no category color.",
       "html": "<div class=\"ds-import\"><span class=\"ds-import-tile\" aria-hidden=\"true\">&#128279;</span><span class=\"ds-import-text\"><strong>Skillet Cornbread</strong><span><b>Ready to review</b> · recipes.example.com</span></span><button>Review</button></div>",
       "css": ".ds-import { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; padding: 0.625rem 1rem; background: var(--rf-surface-sunk); border-bottom: 1px solid var(--rf-rule); font-family: var(--rf-font); color: var(--rf-ink); } .ds-import-tile { display: grid; place-items: center; width: 3rem; height: 3rem; flex: none; border-radius: var(--rf-radius-sm); background: var(--rf-stock-plain); } .ds-import-text { flex: 1; min-width: 8rem; display: grid; gap: 0.125rem; font-size: var(--rf-text-sm); } .ds-import-text strong { font-size: var(--rf-text-lg); font-weight: 600; line-height: 1.25; } .ds-import-text b { font-weight: 600; } .ds-import button { min-height: var(--rf-touch); padding: 0 1.25rem; border: 0; border-radius: var(--rf-radius-md); background: var(--rf-primary); color: var(--rf-on-primary); font: inherit; font-size: var(--rf-text-base); font-weight: 600; }"
     },
@@ -881,7 +881,7 @@
       "name": "Field Problem",
       "kind": "feedback",
       "refersTo": "field-problem",
-      "description": "What is wrong with one field, under the box it belongs to. Notice colours and a warning icon, never red.",
+      "description": "What is wrong with one field, under the box it belongs to. Notice colors and a warning icon, never red.",
       "html": "<p class=\"ds-problem\"><span aria-hidden=\"true\">&#9888;</span><span>A recipe needs a title.</span></p>",
       "css": ".ds-problem { display: flex; align-items: flex-start; gap: 0.5rem; margin: 0.375rem 0 0; padding: 0.5rem 0.75rem; border-radius: var(--rf-radius-sm); background: var(--rf-notice); color: var(--rf-on-notice); font-family: var(--rf-font); font-size: var(--rf-text-sm); font-weight: 600; }"
     },
@@ -944,11 +944,11 @@
   ],
   "narrative": {
     "northStar": "The Recipe Tin",
-    "overview": "\n**Creative North Star: \"The Recipe Tin\"**\n\nRecipeflare is the household's index-card recipe tin. It is an index you thumb through, not a gallery you browse. Most of the family's recipes come from paper and have no photograph, so the system does not use the photo-card grid; a recipe is a ruled row with a lettered tile in its category's colour. The colours are the colours of index cards, and each has a job: ink navy for the tin and all text, card white for the working surface, ruling blue for every hairline, one rule red, and five divider-stock colours for categories.\n\nIt is built for a phone propped on a kitchen counter, read at arm's length and touched with messy hands. That sets the density and the sizes: body text is 17 px, a recipe title 19 px, every control at least 44 px, and six or more recipes fit on a phone screen because rows are ruled and not boxed. One typeface, Atkinson Hyperlegible Next, is used throughout because it was drawn to be read at a distance.\n\nThe tin is evoked by colour and structure only. There is no paper texture, no handwriting font and no serif display type. The owner does not want it to read as a generic business app or as a food magazine or blog.\n\nThe source of truth is `src/styles/tokens.css`. Components use Tailwind classes generated from those tokens (`bg-surface`, `text-ink`); the default Tailwind palette is cleared, so a colour the theme does not define produces no CSS, and a test fails on any such class. No component contains a hex colour or a `dark:` variant.",
+    "overview": "\n**Creative North Star: \"The Recipe Tin\"**\n\nRecipeflare is the household's index-card recipe tin. It is an index you thumb through, not a gallery you browse. Most of the family's recipes come from paper and have no photograph, so the system does not use the photo-card grid; a recipe is a ruled row with a lettered tile in its category's color. The colors are the colors of index cards, and each has a job: ink navy for the tin and all text, card white for the working surface, ruling blue for every hairline, one rule red, and five divider-stock colors for categories.\n\nIt is built for a phone propped on a kitchen counter, read at arm's length and touched with messy hands. That sets the density and the sizes: body text is 17 px, a recipe title 19 px, every control at least 44 px, and six or more recipes fit on a phone screen because rows are ruled and not boxed. One typeface, Atkinson Hyperlegible Next, is used throughout because it was drawn to be read at a distance.\n\nThe tin is evoked by color and structure only. There is no paper texture, no handwriting font and no serif display type. The owner does not want it to read as a generic business app or as a food magazine or blog.\n\nThe source of truth is `src/styles/tokens.css`. Components use Tailwind classes generated from those tokens (`bg-surface`, `text-ink`); the default Tailwind palette is cleared, so a color the theme does not define produces no CSS, and a test fails on any such class. No component contains a hex color or a `dark:` variant.",
     "keyCharacteristics": [
       "One ink for all text; hierarchy by size and weight.",
       "Ruled rows on card white, hairlines in ruling blue, no shadows.",
-      "Divider tabs over the card stack; a category owns one stock colour everywhere.",
+      "Divider tabs over the card stack; a category owns one stock color everywhere.",
       "Rule red in two places only: the line under a page title, and adding a recipe.",
       "Every target at least 44 by 44 CSS px.",
       "A dark theme designed for a dim kitchen, with its own values.",
@@ -957,7 +957,7 @@
     "rules": [
       {
         "name": "The One Ink Rule",
-        "body": "All text is `ink` (or the matching `on-` colour on a fill). Hierarchy comes from size and weight. There is no grey, muted or \"soft\" text token, and `tokens.test.ts` fails if a token named `soft`, `muted` or ending `-text` is added. Do not lower opacity to get a second tone either; the only opacity in the system is 0.55 on a disabled button.",
+        "body": "All text is `ink` (or the matching `on-` color on a fill). Hierarchy comes from size and weight. There is no gray, muted or \"soft\" text token, and `tokens.test.ts` fails if a token named `soft`, `muted` or ending `-text` is added. Do not lower opacity to get a second tone either; the only opacity in the system is 0.55 on a disabled button.",
         "section": "colors"
       },
       {
@@ -967,16 +967,16 @@
       },
       {
         "name": "The One Stock Rule",
-        "body": "A category keeps one stock colour wherever it appears: tab, tile, and any later chip. Get it from `assignStocks()` in `src/ui/stock.ts`; never pick a colour per screen. There are five stocks. A sixth category shares the first one's stock.",
+        "body": "A category keeps one stock color wherever it appears: tab, tile, and any later chip. Get it from `assignStocks()` in `src/ui/stock.ts`; never pick a color per screen. There are five stocks. A sixth category shares the first one's stock.",
         "section": "colors"
       },
       {
         "name": "The Tested Pairs Rule",
-        "body": "Every text pairing is checked at 4.5 to 1 and every meaningful line or ring at 3 to 1, in both themes, by `tokens.test.ts`. A new colour token arrives with its pairings added to that test.",
+        "body": "Every text pairing is checked at 4.5 to 1 and every meaningful line or ring at 3 to 1, in both themes, by `tokens.test.ts`. A new color token arrives with its pairings added to that test.",
         "section": "colors"
       },
       {
-        "name": "The Weight, Not Grey Rule",
+        "name": "The Weight, Not Gray Rule",
         "body": "Three weights do the work: 400 for reading, 600 for names and controls, 700 for titles and the current place. Within the recipe meta line the tag is 600 and the rest 400; that is how one line carries two levels in one ink.",
         "section": "typography"
       },
@@ -1002,38 +1002,38 @@
       }
     ],
     "dos": [
-      "Do take every colour, size, radius and touch size from `tokens.css` through the Tailwind theme classes. Add a token, with its contrast pairings in `tokens.test.ts`, before using a new colour.",
+      "Do take every color, size, radius and touch size from `tokens.css` through the Tailwind theme classes. Add a token, with its contrast pairings in `tokens.test.ts`, before using a new color.",
       "Do set all text in ink and build hierarchy from 400, 600 and 700 and the eight sizes.",
-      "Do get a category's colour from `assignStocks()` and use it on that category's tab and tiles everywhere.",
+      "Do get a category's color from `assignStocks()` and use it on that category's tab and tiles everywhere.",
       "Do separate rows with a 1 px ruling-blue hairline on card white, and show hover and press by changing the ground to `surface-sunk`.",
       "Do put a page's title on the 2 px red rule at the top of its card stack.",
       "Do make every link, button and tab at least 44 by 44 CSS px, and make a row that leads somewhere a link across its whole width.",
       "Do design each screen in both themes; check the dark one as a dim kitchen, not as a copy of light.",
       "Do pair every icon with words, and use bundled Lucide icons at stroke width 2.",
       "Do give every screen its loading (skeleton rows), empty (empty state), error and offline (notice band) states.",
-      "Do honour reduced motion: transitions and the skeleton sweep stop when the device asks.",
+      "Do honor reduced motion: transitions and the skeleton sweep stop when the device asks.",
       "Use a chip for a filter and only for a filter, and a sheet for a short job over the page.",
       "Say what an empty result was asked for, and offer one button that clears it.",
       "Leave out what a recipe does not state. No empty headings, and no \"none\".",
       "Put a screen's main actions in the action bar, offset by --rf-nav-height.",
-      "Keep a label above every box, and show a problem in the notice colours under the box it belongs to.",
+      "Keep a label above every box, and show a problem in the notice colors under the box it belongs to.",
       "Mark state with a word: check, new, as written, cover.",
       "Show that something is done by ground, size and a tick. A done step stays readable.",
       "Give a hidden input inside a scrolling list a positioned parent, so it scrolls with the list."
     ],
     "donts": [
-      "Don't add a grey, muted or soft text colour, or fade text with opacity.",
+      "Don't add a gray, muted or soft text color, or fade text with opacity.",
       "Don't use rule red for save, cook, confirm, delete, errors, links, badges or decoration. It is the title rule and adding a recipe.",
       "Don't show a problem as red text or a red border. Use the notice band with an icon.",
       "Don't put recipes in shadowed cards or a photo grid. Don't add a shadow to a row, stack, tile or button.",
       "Don't add paper textures, torn or lined-paper effects, handwriting or script fonts, or serif display type.",
-      "Don't pick a category colour per screen, or add a sixth stock; colours repeat after five.",
-      "Don't write a hex colour or a `dark:` variant in a component. Don't use a default Tailwind colour such as `bg-gray-100`; it produces no CSS.",
+      "Don't pick a category color per screen, or add a sixth stock; colors repeat after five.",
+      "Don't write a hex color or a `dark:` variant in a component. Don't use a default Tailwind color such as `bg-gray-100`; it produces no CSS.",
       "Don't load a font or an icon from a network service. The app must work offline.",
       "Don't derive a dark value by inverting or dimming the light one without checking its pairings.",
       "Don't build a dashboard or a second home screen. The recipe list is the index.",
       "Don't use the word Cloudflare or its flare shapes in the name, icon or logo, and don't borrow Mealie's look or copy.",
-      "Don't grey a placeholder or a secondary line. A placeholder is ink at regular weight. The one faded thing is a control that cannot be used, at opacity 0.55.",
+      "Don't gray a placeholder or a secondary line. A placeholder is ink at regular weight. The one faded thing is a control that cannot be used, at opacity 0.55.",
       "Don't add a second Add control to the recipe list. Adding starts from the red Add in the navigation; only the first-run state offers it in the page.",
       "Don't put a large photo at the top of a recipe. Pictures are thumbnails that open full screen."
     ]

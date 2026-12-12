@@ -138,7 +138,7 @@ const NUMBER_WORDS: Record<string, string> = {
   quarters: "1/4",
 };
 
-/** The numbers in a text, spelt-out ones as figures: "two cups, 350 degrees" has 2 and 350. */
+/** The numbers in a text, spelled-out ones as figures: "two cups, 350 degrees" has 2 and 350. */
 function numbersOf(text: string): string[] {
   return wordsOf(text).flatMap((word) => {
     if (/^\d/.test(word)) {

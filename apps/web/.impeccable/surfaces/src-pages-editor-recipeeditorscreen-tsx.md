@@ -28,7 +28,7 @@ DECISIONS:
 - A section is a titled row in the same list, so a line is moved into a section by dragging it there.
 - Reordering is a handle at the row's left edge, with Up and Down on the open row.
 - Units, foods, categories, tags and tools are chosen in a full-height sheet with its search box at the top.
-- State is marked with a word in a small outline ("check", "new", "as written", "cover"), never with colour. A problem sits under its own box in the notice colours.
+- State is marked with a word in a small outline ("check", "new", "as written", "cover"), never with color. A problem sits under its own box in the notice colors.
 - Review is the same screen with a list of what to check, the word "check" where each is, and the original beside the draft: taking turns on a phone, side by side on a wide card.
 - Save and Cancel are the action bar. Leaving with changes asks first; discarding an import always asks.
 
@@ -48,7 +48,7 @@ DECISIONS:
 - What the cook sets is theirs: changing the step's words reads it again only where they had not corrected it.
 - With no ingredients typed yet the step says to add them first. It does not show a button that opens an empty sheet.
 
-FINISH (step details): reviewed by the finish reviewer on 24 Nov 2026, verdict "fix", five fixes, all made: a closed step names three ingredients and counts the rest, and a line with no food is called by its words up to the first comma, so the note stays shorter than the step; the legend became a sentence ("Cook mode shows these with the step.") where it had read as a third label over two labelled fields; the Time box is short inside a field of the row's width, so its problem does not wrap in a column, and the problem is said when the box is left, not while it is typed; the picker's title is "Used in this step", which fits one line on a phone. The fixes were looked at in a browser afterwards; the reviewer has not seen them.
+FINISH (step details): reviewed by the finish reviewer on 24 Nov 2026, verdict "fix", five fixes, all made: a closed step names three ingredients and counts the rest, and a line with no food is called by its words up to the first comma, so the note stays shorter than the step; the legend became a sentence ("Cook mode shows these with the step.") where it had read as a third label over two labeled fields; the Time box is short inside a field of the row's width, so its problem does not wrap in a column, and the problem is said when the box is left, not while it is typed; the picker's title is "Used in this step", which fits one line on a phone. The fixes were looked at in a browser afterwards; the reviewer has not seen them.
 
 ## Reviewing a video (T3.6)
 

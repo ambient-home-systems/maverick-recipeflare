@@ -152,13 +152,13 @@ describe("RecipeInput", () => {
     expect(RecipeInput.safeParse(input).success).toBe(false);
   });
 
-  it("rejects neighbouring sections with the same title, which would merge when stored", () => {
+  it("rejects neighboring sections with the same title, which would merge when stored", () => {
     const input = validInput();
     input.ingredientSections = [
       { title: "Sauce", items: [ingredient(1)] },
       { title: "Sauce", items: [ingredient(2)] },
     ];
-    expect(messages(input)).toContain("Neighbouring sections need different titles");
+    expect(messages(input)).toContain("Neighboring sections need different titles");
   });
 
   it("rejects a step that refers to an ingredient of another recipe", () => {
@@ -294,7 +294,7 @@ describe("RecipeCreate and RecipeUpdate", () => {
 });
 
 describe("summaries and covers", () => {
-  it("summarises a recipe for the list", () => {
+  it("summarizes a recipe for the list", () => {
     const summary = toRecipeSummary(roastChicken);
     expect(RecipeSummary.parse(summary)).toEqual(summary);
     expect(summary.cover?.role).toBe("cover");

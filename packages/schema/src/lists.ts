@@ -14,7 +14,7 @@ export const OrganizerRef = z.object({
 });
 export type OrganizerRef = z.infer<typeof OrganizerRef>;
 
-/** The divider stock a category owns: one of five card-stock colours. */
+/** The divider stock a category owns: one of five card-stock colors. */
 export const OrganizerColor = z.enum(["buff", "salmon", "sky", "mint", "lilac"]);
 export type OrganizerColor = z.infer<typeof OrganizerColor>;
 

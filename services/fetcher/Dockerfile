@@ -2,7 +2,7 @@
 # answers the Worker. Built by Wrangler at deploy and run as a Cloudflare
 # Container. See "The fetcher" in docs/phase-3-plan.md.
 #
-# Licences: yt-dlp and yt-dlp-ejs come from PyPI (the Unlicense; the PyInstaller
+# Licenses: yt-dlp and yt-dlp-ejs come from PyPI (the Unlicense; the PyInstaller
 # builds are avoided because they carry GPL code), ffmpeg and gallery-dl are
 # Debian's packages (GPL), Deno is MIT. Each is a separate program in the
 # image, not part of the app's code.

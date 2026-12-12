@@ -110,7 +110,7 @@ function StepDetailFields({
 
   return (
     <fieldset className="mt-4">
-      {/* A sentence, not a third label over two labelled fields. */}
+      {/* A sentence, not a third label over two labeled fields. */}
       <legend className="mb-3 text-sm">Cook mode shows these with the step.</legend>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: it only notes that the box inside was left */}
       <div onBlur={() => setLeft(true)}>

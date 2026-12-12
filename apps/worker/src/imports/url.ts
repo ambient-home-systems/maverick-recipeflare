@@ -290,7 +290,7 @@ async function readPage(url: URL, fetcher: typeof fetch): Promise<Page> {
   };
 }
 
-/** The name of a person or an organisation, however it was written. */
+/** The name of a person or an organization, however it was written. */
 function nameOf(value: Json): string | null {
   for (const item of list(value)) {
     const name = plainText(isNode(item) ? item.name : item, LIMITS.sourceNameLength);
@@ -448,7 +448,7 @@ export function draftFromJsonLd(
       nameOf(recipe.author) ??
       nameOf(recipe.publisher) ??
       (page.siteName ? plainText(page.siteName, LIMITS.sourceNameLength) : null),
-    // The link as it was given, so the same link pasted twice is recognised.
+    // The link as it was given, so the same link pasted twice is recognized.
     sourceUrl: page.sourceUrl.toString(),
     imageUrl: imageUrl(recipe.image, page.pageUrl),
     ingredientSections:

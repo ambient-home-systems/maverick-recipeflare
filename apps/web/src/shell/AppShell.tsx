@@ -45,7 +45,7 @@ function NavLink({
   const Icon = item.icon;
   // The bar on a phone is card white; the rail from tablet width is ink navy.
   // One ink on each: the current destination is marked by a tinted ground and
-  // a heavier weight, never by a second colour.
+  // a heavier weight, never by a second color.
   const tone = current
     ? "bg-surface-sunk font-bold md:bg-shell-raised"
     : "font-semibold hover:bg-surface-sunk md:font-normal md:hover:bg-shell-raised";

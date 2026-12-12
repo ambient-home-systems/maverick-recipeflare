@@ -173,20 +173,20 @@ export const VIDEO_PARTS = [
 export type VideoPart = (typeof VIDEO_PARTS)[number]["part"];
 
 /**
- * The words a video's draft was written from, labelled by part: a post text
+ * The words a video's draft was written from, labeled by part: a post text
  * alone is given as it is, with no label; two parts or more each go under
  * their label, separated by a blank line.
  */
 export function videoSource(parts: Partial<Record<VideoPart, string | null>>): string {
-  const labelled = VIDEO_PARTS.map(({ part, label }) => ({
+  const labeled = VIDEO_PARTS.map(({ part, label }) => ({
     part,
     label,
     text: (parts[part] ?? "").trim(),
   })).filter(({ text }) => text !== "");
-  if (labelled.length === 1 && labelled[0]?.part === "post") {
-    return labelled[0].text;
+  if (labeled.length === 1 && labeled[0]?.part === "post") {
+    return labeled[0].text;
   }
-  return labelled.map(({ label, text }) => `${label}:\n${text}`).join("\n\n");
+  return labeled.map(({ label, text }) => `${label}:\n${text}`).join("\n\n");
 }
 
 /**

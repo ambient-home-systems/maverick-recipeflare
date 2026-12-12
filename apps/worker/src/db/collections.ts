@@ -23,7 +23,7 @@ import { cookbooks, madeIt, memberRecipes, recipeComments } from "./schema";
 
 /**
  * What a household keeps beside its recipes (Phase 5 plan, §4): each member's
- * favourites and ratings, comments, the made-it timeline and cookbooks.
+ * favorites and ratings, comments, the made-it timeline and cookbooks.
  *
  * None of it is part of a recipe. Nothing here changes a recipe's row, its
  * version or its search text, and a recipe's save touches none of it.
@@ -48,10 +48,10 @@ const FORBIDDEN = { ok: false, reason: "forbidden" } as const;
 
 const recipeExists = (id: string) => sql`SELECT r.id FROM recipes AS r WHERE r.id = ${id}`;
 
-// --- Favourites and ratings ---
+// --- Favorites and ratings ---
 
 /**
- * Sets the asking member's favourite, rating or both on a recipe, and nothing
+ * Sets the asking member's favorite, rating or both on a recipe, and nothing
  * else: the recipe's row is not touched, so its version stays as it was. One
  * batch writes the mark and reads the household's ratings back.
  */
@@ -65,7 +65,7 @@ export async function setMine(
   const updatedAt = new Date().toISOString();
   const changes = {
     updatedAt,
-    ...(input.favourite === undefined ? {} : { favourite: input.favourite }),
+    ...(input.favorite === undefined ? {} : { favorite: input.favorite }),
     ...(input.rating === undefined ? {} : { rating: input.rating }),
   };
   try {
@@ -75,7 +75,7 @@ export async function setMine(
         .values({
           memberId,
           recipeId,
-          favourite: input.favourite ?? false,
+          favorite: input.favorite ?? false,
           rating: input.rating ?? null,
           updatedAt,
         })
@@ -456,7 +456,7 @@ type KeptSearch = {
   tags: KeptRef[];
   tools: KeptRef[];
   foods: KeptRef[];
-  favourites: boolean;
+  favorites: boolean;
   minRating: number | null;
   sort: CookbookSearch["sort"];
 };
@@ -529,7 +529,7 @@ function resolve(
     tags: kept.tags.flatMap(organizer("tag")),
     tools: kept.tools.flatMap(organizer("tool")),
     foods: kept.foods.flatMap(food),
-    favourites: kept.favourites,
+    favorites: kept.favorites,
     minRating: kept.minRating as CookbookSearch["minRating"],
     sort: kept.sort,
   };
@@ -613,7 +613,7 @@ function keep(
       issues.push({ path: ["search", "foodIds", index], message: "There is no such food" });
       return [];
     }),
-    favourites: input.favourites,
+    favorites: input.favorites,
     minRating: input.minRating,
     sort: input.sort,
   };

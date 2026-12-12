@@ -107,9 +107,9 @@ function StarRating({
 
 /** A change to the marks under way, and what went wrong with the last. Shared by the heart and the stars. */
 export function useMarkChanges() {
-  const [pending, setPending] = useState<"favourite" | "rating" | null>(null);
+  const [pending, setPending] = useState<"favorite" | "rating" | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const run = async (what: "favourite" | "rating", change: () => Promise<Outcome>) => {
+  const run = async (what: "favorite" | "rating", change: () => Promise<Outcome>) => {
     setPending(what);
     setProblem(null);
     const outcome = await change();
@@ -124,34 +124,34 @@ export function useMarkChanges() {
 export type MarkChanges = ReturnType<typeof useMarkChanges>;
 
 /**
- * The asking member's favourite, at the right of the title on the red rule:
- * an outlined heart, filled when it is one. Its name is "Favourite" and
+ * The asking member's favorite, at the right of the title on the red rule:
+ * an outlined heart, filled when it is one. Its name is "Favorite" and
  * `aria-pressed` says which.
  */
-export function FavouriteToggle({
-  favourite,
-  onFavourite,
+export function FavoriteToggle({
+  favorite,
+  onFavorite,
   changes,
   offline,
 }: {
-  favourite: boolean;
-  onFavourite: (favourite: boolean) => Promise<Outcome>;
+  favorite: boolean;
+  onFavorite: (favorite: boolean) => Promise<Outcome>;
   changes: MarkChanges;
   offline: boolean;
 }) {
-  const busy = changes.pending === "favourite";
+  const busy = changes.pending === "favorite";
   return (
     <button
       type="button"
-      aria-pressed={favourite}
-      aria-label="Favourite"
-      title="Favourite"
+      aria-pressed={favorite}
+      aria-label="Favorite"
+      title="Favorite"
       disabled={offline}
       aria-disabled={busy || undefined}
       aria-busy={busy || undefined}
       onClick={() => {
         if (!busy) {
-          void changes.run("favourite", () => onFavourite(!favourite));
+          void changes.run("favorite", () => onFavorite(!favorite));
         }
       }}
       className={MARK_BUTTON}
@@ -159,7 +159,7 @@ export function FavouriteToggle({
       <Heart
         aria-hidden="true"
         size="1.625rem"
-        fill={favourite ? "currentColor" : "none"}
+        fill={favorite ? "currentColor" : "none"}
         strokeWidth={2}
       />
     </button>

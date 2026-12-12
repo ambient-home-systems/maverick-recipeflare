@@ -104,7 +104,7 @@ describe("categories, tags and tools", () => {
     expect(
       await duplicateOf(await api.put(`/organizers/${other.id}`, { name: "Dutch Oven" })),
     ).toBe(tool.id);
-    // Renaming something to its own name, differently capitalised, is not a clash.
+    // Renaming something to its own name, differently capitalized, is not a clash.
     expect((await api.put(`/organizers/${tool.id}`, { name: "Dutch Oven" })).status).toBe(200);
   });
 

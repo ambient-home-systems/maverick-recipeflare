@@ -10,12 +10,12 @@ import { recipeMeta } from "./RecipeRow";
 import { assignStocks, STOCKS } from "./stock";
 
 describe("assignStocks", () => {
-  it("gives each category its own colour, in order", () => {
+  it("gives each category its own color, in order", () => {
     const stocks = assignStocks(["a", "b", "c"]);
     expect([...stocks.values()]).toEqual(["buff", "salmon", "sky"]);
   });
 
-  it("repeats the colours after five categories", () => {
+  it("repeats the colors after five categories", () => {
     const stocks = assignStocks(["a", "b", "c", "d", "e", "f"]);
     expect(stocks.get("f")).toBe(STOCKS[0]);
   });

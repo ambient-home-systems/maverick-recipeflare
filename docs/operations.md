@@ -185,7 +185,7 @@ This is how the default profile is chosen (T2.11 in the [Phase 2 plan](phase-2-p
 5. Compare the "Run again with" lines under "Added up" with each other: changes for each import, how many were within minor fixes, amounts corrected without a warning, and the time taken. Do not set them against "As you saved them": your review began from one profile's draft, which flatters it.
 6. To put the winner in use, choose it in Manage, "AI models", on each install. The numbers go into the plan.
 
-Each run counts towards `AI_DAILY_IMPORTS` and the gateway's spend limit: twenty cards under three profiles is sixty runs, on top of the twenty imports themselves. A run that failed is tried again by pressing the same button. `GET /api/v1/imports/report`, opened in the browser, gives the same report as data.
+Each run counts toward `AI_DAILY_IMPORTS` and the gateway's spend limit: twenty cards under three profiles is sixty runs, on top of the twenty imports themselves. A run that failed is tried again by pressing the same button. `GET /api/v1/imports/report`, opened in the browser, gives the same report as data.
 
 ### What an import costs
 
@@ -213,7 +213,7 @@ Also for T2.13, on staging. Each one stops imports while it is set, so do them w
 1. In **AI** > **AI Gateway**, create a gateway called `recipeflare-staging`. Under its **Settings** > **Spend limits**, add a rule for everything of $0.01.
 2. Set the variable `AI_GATEWAY` to `recipeflare-staging` in the `staging` GitHub environment, and deploy staging.
 3. Paste recipes, or press **Check the AI connection** on `/mock`, until a call is refused. A cent is a few cards. The gateway counts a call's cost after it finishes, so one or two may get through past the limit.
-4. Note what came back: the check's words ("The service said: …"), or the import's row on the list, and the AI log's "Latest that failed". What should happen: the import fails at once saying the allowance is used up. Say if instead it says AI is busy and keeps trying: the app did not recognise the refusal, and its words are what is needed to fix that. Say too if nothing is ever refused after well past a cent: then a spend limit does not stop a Workers AI call, and the monthly cap is not there.
+4. Note what came back: the check's words ("The service said: …"), or the import's row on the list, and the AI log's "Latest that failed". What should happen: the import fails at once saying the allowance is used up. Say if instead it says AI is busy and keeps trying: the app did not recognize the refusal, and its words are what is needed to fix that. Say too if nothing is ever refused after well past a cent: then a spend limit does not stop a Workers AI call, and the monthly cap is not there.
 5. Raise the rule to staging's share of the month's budget, or delete it. Staging can keep its own gateway; the monthly limit on `default` is then production's alone.
 
 ### The gateway, once
@@ -221,7 +221,7 @@ Also for T2.13, on staging. Each one stops imports while it is set, so do them w
 After the first check has made the gateway, in the Cloudflare dashboard go to **AI** > **AI Gateway** and select `default`.
 
 1. **Spend limit.** Go to **Settings** > **Spend limits** and add a rule: the amount the household is willing to spend on AI in a month, with no model or provider chosen, so that it covers everything. The plan's figure is $5. Past it, the gateway refuses calls until the month ends, and imports should fail saying the allowance is used up. The gateway counts what a call cost after it finishes, so it can go a little past the limit. Its documentation does not say that a rule covers Workers AI's own models, but on 2 Dec 2026 a rule did stop them on staging, and imports failed saying the allowance was used up ("Seeing the limits hold", above).
-2. **Logs.** Open **Logs** and look at the entry for the check you ran. It should show the model, the tokens and the time, and no prompt or answer: the app asks the gateway not to keep them. If the prompt is there, turn log collection off under **Settings** > **Logs**, and say so in an issue, because the app's own request was not honoured.
+2. **Logs.** Open **Logs** and look at the entry for the check you ran. It should show the model, the tokens and the time, and no prompt or answer: the app asks the gateway not to keep them. If the prompt is there, turn log collection off under **Settings** > **Logs**, and say so in an issue, because the app's own request was not honored.
 
 Staging and production share the `default` gateway and so share its spend limit. To give each its own, create two gateways and set `AI_GATEWAY` in each GitHub environment.
 
@@ -261,7 +261,7 @@ A refusal is not tried again from somewhere else, as a recipe page's is not.
 
 ### What a video import reads (T3.5)
 
-Once fetched, a video's captions are read from their file, its audio is listened to in ten-minute pieces by Whisper on Workers AI, its frames or pictures are read for the words on screen, and a model writes the recipe up from all of it. Review shows what it was written from, each part labelled, and marks with "check" every line that was only heard and every amount the video says otherwise. Listening costs 46.63 Neurons an audio minute, which the AI log and the import report count from the seconds heard; the gateway shows it as costing nothing, since a speech model reports no tokens.
+Once fetched, a video's captions are read from their file, its audio is listened to in ten-minute pieces by Whisper on Workers AI, its frames or pictures are read for the words on screen, and a model writes the recipe up from all of it. Review shows what it was written from, each part labeled, and marks with "check" every line that was only heard and every amount the video says otherwise. Listening costs 46.63 Neurons an audio minute, which the AI log and the import report count from the seconds heard; the gateway shows it as costing nothing, since a speech model reports no tokens.
 
 To see it work on staging: import two videos from each platform whose recipe is only spoken or written on screen, not in the post text. Each should land in review written up. Say for each how close it was, and whether the lines marked "check" were the right ones.
 

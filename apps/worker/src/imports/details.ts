@@ -41,7 +41,7 @@ export const LineReadings = z.object({
 export type LineReadings = z.infer<typeof LineReadings>;
 type LineAnswer = LineReadings["lines"][number];
 
-/** An amount spelt out. Only these: a word that could be read two ways is not an amount. */
+/** An amount spelled out. Only these: a word that could be read two ways is not an amount. */
 const NUMBER_WORDS: Record<string, number> = {
   one: 1,
   two: 2,
@@ -78,9 +78,9 @@ export function statedAmount(line: string): number | null {
     }
   }
   for (const word of wordsOf(line)) {
-    const spelt = NUMBER_WORDS[word];
-    if (spelt !== undefined) {
-      return spelt;
+    const spelled = NUMBER_WORDS[word];
+    if (spelled !== undefined) {
+      return spelled;
     }
   }
   return null;

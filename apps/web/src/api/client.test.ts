@@ -108,14 +108,14 @@ describe("a request to the API", () => {
 });
 
 describe("a session that has run out", () => {
-  it("is recognised by the redirect to the sign-in page, which is not followed", async () => {
+  it("is recognized by the redirect to the sign-in page, which is not followed", async () => {
     answer(redirectedToSignIn);
 
     await expect(api("/me", { schema: MeResponse })).rejects.toBeInstanceOf(SignedOutError);
     expect(signedOutNow()).toBe(true);
   });
 
-  it("is recognised by a 401 from the API", async () => {
+  it("is recognized by a 401 from the API", async () => {
     answer(
       Response.json({ error: { code: "unauthenticated", message: "Sign in" } }, { status: 401 }),
     );
@@ -159,7 +159,7 @@ describe("a request that never arrives", () => {
     await expect(api("/recipes")).rejects.toBeInstanceOf(UnreachableError);
   });
 
-  it("is left alone when it was cancelled on purpose", async () => {
+  it("is left alone when it was canceled on purpose", async () => {
     const controller = new AbortController();
     controller.abort();
     answer(new DOMException("Aborted", "AbortError"));

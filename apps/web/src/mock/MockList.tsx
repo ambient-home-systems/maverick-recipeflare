@@ -92,7 +92,7 @@ export function MockList() {
         tags: chosen(mockTags, state.tags).map(asRef("tag")),
         tools: chosen(mockTools, state.tools).map(asRef("tool")),
         foods: chosen(mockFoods, state.foods).map((food) => ({ id: food.key, name: food.name })),
-        favourites: state.favourites,
+        favorites: state.favorites,
         minRating: state.minRating as Cookbook["search"]["minRating"],
         sort: state.sort,
       },
@@ -159,7 +159,7 @@ export function MockList() {
         <h2 className="text-base font-bold">Mock controls</h2>
         <p className="mt-1 text-sm">
           Not part of the screen. Sample data only; the four photos are placeholder drawings. Try
-          again and Remove do nothing here. You are Sam: the hearts and the Favourites filter are
+          again and Remove do nothing here. You are Sam: the hearts and the Favorites filter are
           Sam’s. A cookbook saved here lasts until the page is left.
         </p>
         <ul className="mt-3 flex flex-wrap gap-2">
@@ -194,10 +194,10 @@ export function MockList() {
           {" · "}
           <Link
             to="/mock/list"
-            search={{ favourites: true, category: "breakfast" }}
+            search={{ favorites: true, category: "breakfast" }}
             className="inline-flex min-h-touch items-center font-semibold"
           >
-            Favourites, with none to show
+            Favorites, with none to show
           </Link>
           {" · "}
           <Link to="/mock" className="inline-flex min-h-touch items-center font-semibold">

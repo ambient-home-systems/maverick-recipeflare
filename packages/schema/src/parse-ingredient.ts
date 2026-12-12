@@ -430,7 +430,7 @@ export function ingredientParser(lists: ParserLists): LineParser {
 
     if (!foodId) {
       if (quantity === null && unitId === null) {
-        // Nothing was recognised: the line is kept as written.
+        // Nothing was recognized: the line is kept as written.
         return null;
       }
       const name = core

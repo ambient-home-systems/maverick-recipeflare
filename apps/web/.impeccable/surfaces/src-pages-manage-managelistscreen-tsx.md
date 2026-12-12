@@ -25,7 +25,7 @@ DECISIONS:
 - `/manage` is a plain ruled index of the six lists with a count each, not a dashboard. Each row is a link across its width.
 - One screen serves all six lists. What differs is which boxes an entry has.
 - A row says how much the entry is used, in words: "Used in 3 recipes", "Not used". That line is what makes deleting safe to judge.
-- A category row carries a small tile of its own stock colour, so the colour a category owns can be seen where categories are managed. The colour cannot be changed here.
+- A category row carries a small tile of its own stock color, so the color a category owns can be seen where categories are managed. The color cannot be changed here.
 - Pressing a row opens a sheet with the entry's boxes, Save, and Delete. Delete asks in the same sheet, saying what it will be taken off. Where delete is not allowed, the sheet says why in a line, and offers no button.
 - A name that is taken is a problem under the name box, naming the kind: "That is already a tag."
 - Adding is a box and a button at the top of the list. Rule red is not used: it is for adding a recipe.
@@ -39,4 +39,4 @@ FINISH: reviewed by the finish reviewer on 23 Nov 2026, verdict "ship after fixe
 ## Unresolved
 
 - Merging two entries (two spellings of one tag) is not built; rename one, then delete the other by hand.
-- A label's colour is stored but has no use until Phase 4, and is not shown.
+- A label's color is stored but has no use until Phase 4, and is not shown.

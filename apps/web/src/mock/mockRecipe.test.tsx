@@ -93,7 +93,7 @@ describe("the recipe view", () => {
     );
   });
 
-  it("halves into fractions a cook would recognise", async () => {
+  it("halves into fractions a cook would recognize", async () => {
     await renderAt(`${COOKIES}?scale=0.5`);
     expect((screen.getByRole("radio", { name: "Half" }) as HTMLInputElement).checked).toBe(true);
     // Every line of the cookies has an amount, so the note mentions no unscaled lines.

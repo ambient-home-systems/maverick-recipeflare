@@ -266,7 +266,7 @@ describe("amounts that were wrong", () => {
     });
   });
 
-  it("pairs a changed line with the line it became, not with its neighbour", () => {
+  it("pairs a changed line with the line it became, not with its neighbor", () => {
     // The cook took out the first line and corrected the amount of the second.
     const review = compareWithDraft(
       draft({

@@ -2,7 +2,7 @@ import { TriangleAlert } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { FIELD } from "./field";
 
-/** What is wrong with one field, in the notice colours and with a warning icon: never red text. */
+/** What is wrong with one field, in the notice colors and with a warning icon: never red text. */
 export function FieldProblem({ id, children }: { id?: string; children: ReactNode }) {
   return (
     <p
@@ -86,7 +86,7 @@ function Shell({
 const described = (id: string, error?: string, hint?: string) =>
   error ? `${id}-problem` : hint ? `${id}-hint` : undefined;
 
-/** A labelled text box. The label is always visible; there is no placeholder to stand in for it. */
+/** A labeled text box. The label is always visible; there is no placeholder to stand in for it. */
 export function TextField({
   type = "text",
   inputMode,
@@ -97,7 +97,7 @@ export function TextField({
   boxClassName,
   ...props
 }: FieldProps & {
-  /** For text that must stay exactly as typed: the device does not correct, capitalise or check it. */
+  /** For text that must stay exactly as typed: the device does not correct, capitalize or check it. */
   verbatim?: boolean;
   type?: "text" | "url";
   inputMode?: "text" | "decimal" | "numeric" | "url";
@@ -136,7 +136,7 @@ export function TextField({
   );
 }
 
-/** A labelled box for a few lines of text. It grows with what is typed, where the browser allows. */
+/** A labeled box for a few lines of text. It grows with what is typed, where the browser allows. */
 export function TextArea({ rows = 3, ...props }: FieldProps & { rows?: number }) {
   const id = useId();
   return (

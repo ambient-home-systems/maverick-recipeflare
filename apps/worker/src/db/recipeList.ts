@@ -72,10 +72,10 @@ function selection(
              AND i.food_id IN (SELECT value FROM json_each(${JSON.stringify(query.foods)}))) = ${query.foods.length}`,
     );
   }
-  if (query.favourites) {
+  if (query.favorites) {
     conditions.push(
       sql`EXISTS (SELECT 1 FROM member_recipes AS m
-                  WHERE m.recipe_id = r.id AND m.member_id = ${memberId} AND m.favourite = 1)`,
+                  WHERE m.recipe_id = r.id AND m.member_id = ${memberId} AND m.favorite = 1)`,
     );
   }
   if (query.minRating !== undefined) {
@@ -128,7 +128,7 @@ type AssetRow = {
 /**
  * One page of the recipe list, with each recipe's cover, categories and tags,
  * and its marks as `memberId` sees them: the recipes that match the search
- * text and every filter given. `favourites` is that member's.
+ * text and every filter given. `favorites` is that member's.
  * One query: a batch of five selects over the same page.
  */
 export async function listRecipes(

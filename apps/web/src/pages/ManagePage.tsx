@@ -55,7 +55,7 @@ const WORDS: Record<ManageListKey, ManageWords> = {
     many: "categories",
     usedBy: "recipe",
     purpose:
-      "A category is one of a few broad groups, such as Dinner or Dessert. Each becomes a divider over the recipe list, in its own colour.",
+      "A category is one of a few broad groups, such as Dinner or Dessert. Each becomes a divider over the recipe list, in its own color.",
   },
   tags: {
     title: "Tags",

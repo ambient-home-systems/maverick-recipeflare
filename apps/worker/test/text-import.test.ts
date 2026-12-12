@@ -454,7 +454,7 @@ describe("a draft from what a model read", () => {
     const draft = draftFromReading(
       reading({
         title: "Grandma's Garlic Bread",
-        description: "A family favourite.",
+        description: "A family favorite.",
         notes: ["Freezes well."],
       }),
       TEXT,

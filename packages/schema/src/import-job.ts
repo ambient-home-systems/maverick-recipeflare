@@ -26,7 +26,7 @@ export const ImportJobStatus = z.enum([
   "completed",
   "compared",
   "failed",
-  "cancelled",
+  "canceled",
 ]);
 export type ImportJobStatus = z.infer<typeof ImportJobStatus>;
 

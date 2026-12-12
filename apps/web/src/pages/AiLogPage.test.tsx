@@ -34,7 +34,7 @@ describe("the AI log's words", () => {
     expect(jobName("read")).toBe("Reading a card");
     expect(jobName("organize")).toBe("Suggesting organizers");
     // A job the app does not know yet is called by its name, not left out.
-    expect(jobName("summarise")).toBe("summarise");
+    expect(jobName("summarize")).toBe("summarize");
     expect(modelName("@cf/example/card-reader-1")).toBe("card-reader-1");
     expect(callName({ prompt: "build-2", model: "@cf/example/recipe-writer-2" })).toBe(
       "Writing a recipe up, with recipe-writer-2",

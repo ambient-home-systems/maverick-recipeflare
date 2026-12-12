@@ -18,7 +18,7 @@ import {
   platformWordsOf,
   readFromWords,
   runStatus,
-  summarise,
+  summarize,
   sumWords,
   tookWords,
   videoLines,
@@ -187,7 +187,7 @@ describe("the report added up", () => {
   ];
 
   it("adds up the cook's own reviews first, then each profile by name", () => {
-    expect(summarise(cards)).toEqual([
+    expect(summarize(cards)).toEqual([
       // Two measured: 4 + 1 changes. Neither is minor fixes: one has four, one an unflagged amount.
       {
         profile: null,
@@ -233,7 +233,7 @@ describe("the report added up", () => {
   });
 
   it("averages a fetcher's time over the videos alone", () => {
-    const [own] = summarise([
+    const [own] = summarize([
       card({ kind: "video", containerMs: 120_000, containerDollars: 0.0004 }),
       card({ kind: "video", containerMs: 180_000, containerDollars: 0.0006 }),
       card(),
@@ -244,7 +244,7 @@ describe("the report added up", () => {
   });
 
   it("leaves out a name with nothing measured yet", () => {
-    expect(summarise([card({ review: null })])).toEqual([]);
+    expect(summarize([card({ review: null })])).toEqual([]);
   });
 
   it("counts what could not be read: typed in by hand, or a run that failed", () => {
@@ -264,7 +264,7 @@ describe("the report added up", () => {
       }),
     ];
 
-    const [own, gemma, standard] = summarise(unread);
+    const [own, gemma, standard] = summarize(unread);
 
     // Nothing measured for the cook or for standard, and both are still said.
     expect(own).toMatchObject({ profile: null, cards: 0, unread: 1 });
@@ -275,7 +275,7 @@ describe("the report added up", () => {
   });
 
   it("says a sum in a sentence", () => {
-    const [own, gemma] = summarise(cards);
+    const [own, gemma] = summarize(cards);
 
     expect(own && sumWords(own)).toBe(
       "2 imports. 5 changes, 2.5 each. 0 of 2 within minor fixes. 1 amount corrected without a warning.",

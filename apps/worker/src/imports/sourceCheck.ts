@@ -14,7 +14,7 @@ const WORD = /\d+(?:[.,/]\d+)*|[\p{L}\p{M}]+(?:['’][\p{L}\p{M}]+)*/gu;
 /** The words and numbers of a text, in order, in one plain form. */
 export function wordsOf(text: string): string[] {
   const plain = text
-    // "1½" is one and a half: the half is set apart before it is spelt out as 1/2.
+    // "1½" is one and a half: the half is set apart before it is spelled out as 1/2.
     .replace(/(\d)(\p{No})/gu, "$1 $2")
     .normalize("NFKD")
     .replace(/⁄/g, "/")

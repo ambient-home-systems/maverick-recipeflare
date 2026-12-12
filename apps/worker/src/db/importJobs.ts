@@ -565,7 +565,7 @@ type ReportRow = {
   draft_title: string | null;
   draft_profile: string | null;
   read_by: string | null;
-  /** The words the draft was written from, labelled by part for a video. */
+  /** The words the draft was written from, labeled by part for a video. */
   source_text: string | null;
   /** What review is told beside the draft: for a bookmark, why it is one. */
   note: string | null;

@@ -58,7 +58,7 @@ const GEMMA: AiModel = {
 // does not need. Even at its lowest effort it wrote three times what a draft
 // holds and took most of a minute, so its reasoning is turned off as the
 // reader's is (the same switch: its model page, read 24 Nov 2026). The effort
-// stays beside it, for a deployment where the switch is not honoured.
+// stays beside it, for a deployment where the switch is not honored.
 const QWEN: AiModel = {
   id: "@cf/qwen/qwen3.8-27b",
   name: "Qwen 3.8 27B",

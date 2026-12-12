@@ -202,7 +202,7 @@ export const recipeNotes = sqliteTable(
   (t) => [uniqueIndex("recipe_notes_position_idx").on(t.recipeId, t.position)],
 );
 
-/** Categories, tags and tools: one table, because their shape and behaviour are the same. */
+/** Categories, tags and tools: one table, because their shape and behavior are the same. */
 export const organizers = sqliteTable(
   "organizers",
   {
@@ -354,7 +354,7 @@ export const assets = sqliteTable(
 );
 
 /**
- * A member's own marks on a recipe: whether it is a favourite, and their
+ * A member's own marks on a recipe: whether it is a favorite, and their
  * rating, one to five. Made the first time either is set.
  */
 export const memberRecipes = sqliteTable(
@@ -366,7 +366,7 @@ export const memberRecipes = sqliteTable(
     recipeId: text("recipe_id")
       .notNull()
       .references(() => recipes.id, { onDelete: "cascade" }),
-    favourite: integer("favourite", { mode: "boolean" }).notNull().default(false),
+    favorite: integer("favorite", { mode: "boolean" }).notNull().default(false),
     /** One to five, or null for none. Checked by the shared schema. */
     rating: integer("rating"),
     updatedAt: updatedAt(),

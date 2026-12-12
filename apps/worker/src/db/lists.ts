@@ -90,7 +90,7 @@ export async function listOrganizers(db: D1Database): Promise<OrganizerEntry[]> 
   return rows.map(organizerEntry);
 }
 
-/** The stock the fewest categories have, so colours stay spread as categories come and go. */
+/** The stock the fewest categories have, so colors stay spread as categories come and go. */
 function leastUsedColor(used: readonly (string | null)[]): OrganizerColor {
   const count = (color: string) => used.filter((value) => value === color).length;
   let best: OrganizerColor = "buff";

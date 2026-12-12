@@ -18,7 +18,7 @@ import {
   platformWordsOf,
   readFromWords,
   runStatus,
-  summarise,
+  summarize,
   sumWords,
   type VideoLine,
   videoLines,
@@ -313,7 +313,7 @@ export function ImportReportScreen({
   signedOut?: boolean;
   offline?: boolean;
 }) {
-  const sums = cards ? summarise(cards) : [];
+  const sums = cards ? summarize(cards) : [];
   const videos = cards ? videoLines(cards, unsavedVideos) : [];
   return (
     <>
@@ -417,7 +417,7 @@ export function ImportReportScreen({
             <p className="max-w-[60ch] px-4 pt-3">
               Runs every saved card and pasted text again with another set of models, and measures
               each new draft against the recipe you saved. Each run asks a model, so it is billed
-              and counts towards the day's allowance of AI imports.
+              and counts toward the day's allowance of AI imports.
             </p>
             {compareSaid ? (
               <div className="mt-3">

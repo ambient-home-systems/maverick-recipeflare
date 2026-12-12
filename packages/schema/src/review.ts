@@ -6,7 +6,7 @@ import { Timestamp } from "./primitives";
  * How far a saved recipe is from the draft an import made of it: the measure
  * of "minor fixes" in docs/phase-2-plan.md §8.
  *
- * It counts words on the page, not judgement. Ingredient lines and steps are
+ * It counts words on the page, not judgment. Ingredient lines and steps are
  * compared as text, across all sections. What is the same is set aside; of
  * what is left, a line of the draft and a line of the saved recipe make one
  * changed line, and the rest were added or removed. Section headings,

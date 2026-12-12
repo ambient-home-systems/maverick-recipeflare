@@ -500,7 +500,7 @@ describe("editing a recipe", () => {
     expect(stepRows()[0]?.textContent).toBe("Edit step 1: 1Heat the oven.");
   });
 
-  it("shows the chosen category in its divider colour, and takes it off when pressed", async () => {
+  it("shows the chosen category in its divider color, and takes it off when pressed", async () => {
     await renderAt(CHICKEN);
     const categories = within(screen.getByRole("list", { name: "Categories" }));
     const dinner = categories.getByRole("button", { name: "Remove the category Dinner" });

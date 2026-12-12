@@ -8,13 +8,13 @@ const CHILI = "/mock/recipe/sunday-beef-and-bean-chili";
 const LENTIL = "/mock/recipe/lemony-red-lentil-soup";
 const TOAST = "/mock/recipe/cinnamon-toast";
 
-const heart = () => screen.getByRole("button", { name: "Favourite" });
+const heart = () => screen.getByRole("button", { name: "Favorite" });
 const stars = () => within(screen.getByRole("radiogroup", { name: "Your rating" }));
 const timeline = () => within(screen.getByRole("region", { name: "Made it" }));
 const comments = () => within(screen.getByRole("region", { name: "Comments" }));
 
 describe("the household's marks on a recipe", () => {
-  it("shows the favourite beside the title and changes it", async () => {
+  it("shows the favorite beside the title and changes it", async () => {
     await renderAt(CHILI);
     expect(heart().getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(heart());
@@ -127,7 +127,7 @@ describe("the made-it timeline", () => {
     expect(timeline().getByText("Today")).toBeTruthy();
   });
 
-  it("adds nothing when the sheet is cancelled", async () => {
+  it("adds nothing when the sheet is canceled", async () => {
     await renderAt(TOAST);
     fireEvent.click(timeline().getByRole("button", { name: "I made this" }));
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
@@ -188,7 +188,7 @@ describe("comments", () => {
     expect(comments().queryByRole("button", { name: "Post comment" })).toBeNull();
   });
 
-  it("refuses an empty comment under the box, rather than greying the button", async () => {
+  it("refuses an empty comment under the box, rather than graying the button", async () => {
     await renderAt(CHILI);
     const post = comments().getByRole("button", { name: "Post comment" }) as HTMLButtonElement;
     expect(post.disabled).toBe(false);

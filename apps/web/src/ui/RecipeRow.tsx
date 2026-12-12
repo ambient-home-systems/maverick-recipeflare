@@ -88,8 +88,8 @@ type RecipeRowProps = {
   thumbnailUrl?: string;
   /** False behind a category's divider, where naming the category again adds nothing. */
   showCategory?: boolean;
-  /** True when it is the asking member's favourite: a heart at the end of the row. */
-  favourite?: boolean;
+  /** True when it is the asking member's favorite: a heart at the end of the row. */
+  favorite?: boolean;
 };
 
 const ROW = "flex min-h-[4.25rem] items-center gap-3 px-4 py-2.5";
@@ -102,11 +102,11 @@ export function RecipeRow({
   link,
   thumbnailUrl,
   showCategory = true,
-  favourite = false,
+  favorite = false,
 }: RecipeRowProps) {
   const meta = recipeMetaParts(recipe, { showCategory });
   // A phone holds about forty characters on the line. When a recipe has a
-  // source or tags to show, the category is left to the tile's colour and the
+  // source or tags to show, the category is left to the tile's color and the
   // divider there, and is still read out.
   const crowded = recipe.sourceName !== null || recipe.tags.length > 0;
   const short = recipeMetaParts(recipe, { showCategory: false });
@@ -115,7 +115,7 @@ export function RecipeRow({
     <>
       {thumbnailUrl ? (
         // Decorative: the title beside it names the recipe. The band along the
-        // top keeps the category's colour on a row that has a photo.
+        // top keeps the category's color on a row that has a photo.
         <span className="relative size-12 flex-none overflow-hidden rounded-sm bg-skeleton">
           <img
             src={thumbnailUrl}
@@ -148,10 +148,10 @@ export function RecipeRow({
           <MetaLine parts={meta} className="block" testId="recipe-meta" />
         ) : null}
       </span>
-      {favourite ? (
+      {favorite ? (
         <span className="flex-none self-start pt-1">
           <Heart aria-hidden="true" size="1.25rem" fill="currentColor" />
-          <span className="sr-only">Favourite</span>
+          <span className="sr-only">Favorite</span>
         </span>
       ) : null}
     </>

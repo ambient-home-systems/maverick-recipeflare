@@ -277,18 +277,18 @@ components:
 
 **Creative North Star: "The Recipe Tin"**
 
-Recipeflare is the household's index-card recipe tin. It is an index you thumb through, not a gallery you browse. Most of the family's recipes come from paper and have no photograph, so the system does not use the photo-card grid; a recipe is a ruled row with a lettered tile in its category's colour. The colours are the colours of index cards, and each has a job: ink navy for the tin and all text, card white for the working surface, ruling blue for every hairline, one rule red, and five divider-stock colours for categories.
+Recipeflare is the household's index-card recipe tin. It is an index you thumb through, not a gallery you browse. Most of the family's recipes come from paper and have no photograph, so the system does not use the photo-card grid; a recipe is a ruled row with a lettered tile in its category's color. The colors are the colors of index cards, and each has a job: ink navy for the tin and all text, card white for the working surface, ruling blue for every hairline, one rule red, and five divider-stock colors for categories.
 
 It is built for a phone propped on a kitchen counter, read at arm's length and touched with messy hands. That sets the density and the sizes: body text is 17 px, a recipe title 19 px, every control at least 44 px, and six or more recipes fit on a phone screen because rows are ruled and not boxed. One typeface, Atkinson Hyperlegible Next, is used throughout because it was drawn to be read at a distance.
 
-The tin is evoked by colour and structure only. There is no paper texture, no handwriting font and no serif display type. The owner does not want it to read as a generic business app or as a food magazine or blog.
+The tin is evoked by color and structure only. There is no paper texture, no handwriting font and no serif display type. The owner does not want it to read as a generic business app or as a food magazine or blog.
 
-The source of truth is `src/styles/tokens.css`. Components use Tailwind classes generated from those tokens (`bg-surface`, `text-ink`); the default Tailwind palette is cleared, so a colour the theme does not define produces no CSS, and a test fails on any such class. No component contains a hex colour or a `dark:` variant.
+The source of truth is `src/styles/tokens.css`. Components use Tailwind classes generated from those tokens (`bg-surface`, `text-ink`); the default Tailwind palette is cleared, so a color the theme does not define produces no CSS, and a test fails on any such class. No component contains a hex color or a `dark:` variant.
 
 **Key Characteristics:**
 - One ink for all text; hierarchy by size and weight.
 - Ruled rows on card white, hairlines in ruling blue, no shadows.
-- Divider tabs over the card stack; a category owns one stock colour everywhere.
+- Divider tabs over the card stack; a category owns one stock color everywhere.
 - Rule red in two places only: the line under a page title, and adding a recipe.
 - Every target at least 44 by 44 CSS px.
 - A dark theme designed for a dim kitchen, with its own values.
@@ -296,7 +296,7 @@ The source of truth is `src/styles/tokens.css`. Components use Tailwind classes 
 
 ## Colors
 
-Index-card colours on a blue-tinted ground: navy ink, white card, blue ruling, one red, five pastel card stocks. The frontmatter holds the light theme. The dark theme's values are in the table at the end of this section.
+Index-card colors on a blue-tinted ground: navy ink, white card, blue ruling, one red, five pastel card stocks. The frontmatter holds the light theme. The dark theme's values are in the table at the end of this section.
 
 ### Primary
 - **Ink Navy** (`ink`): all text on working surfaces, in every size and weight. Also the text on the five stocks and on the notice band in light.
@@ -319,21 +319,21 @@ Index-card colours on a blue-tinted ground: navy ink, white card, blue ruling, o
 - **Focus** (`focus`, `focus-on-shell`): the one focus ring. White on the navy shell.
 - **Notice** (`notice`, `on-notice`): the band for a standing condition or a problem.
 - **Skeleton** (`skeleton`): loading placeholders, swept with `surface-sunk`.
-- **Scrim** (`--rf-scrim`: light `rgb(13 22 38 / 0.5)`, dark `rgb(0 0 0 / 0.62)`): what dims the page behind a sheet. It is the only translucent colour.
+- **Scrim** (`--rf-scrim`: light `rgb(13 22 38 / 0.5)`, dark `rgb(0 0 0 / 0.62)`): what dims the page behind a sheet. It is the only translucent color.
 
 ### Named Rules
 
-**The One Ink Rule.** All text is `ink` (or the matching `on-` colour on a fill). Hierarchy comes from size and weight. There is no grey, muted or "soft" text token, and `tokens.test.ts` fails if a token named `soft`, `muted` or ending `-text` is added. Do not lower opacity to get a second tone either; the only opacity in the system is 0.55 on a disabled button.
+**The One Ink Rule.** All text is `ink` (or the matching `on-` color on a fill). Hierarchy comes from size and weight. There is no gray, muted or "soft" text token, and `tokens.test.ts` fails if a token named `soft`, `muted` or ending `-text` is added. Do not lower opacity to get a second tone either; the only opacity in the system is 0.55 on a disabled button.
 
 **The Two Jobs Rule.** Rule red does two things: it is the line a title sits on, and it marks adding a recipe. Save, cook and confirm use the primary button. Delete is a quiet ink-outline button with a bin icon. Errors and warnings go in the notice band with an icon, never in red text or a red border.
 
-**The One Stock Rule.** A category keeps one stock colour wherever it appears: tab, tile, and any later chip. Get it from `assignStocks()` in `src/ui/stock.ts`; never pick a colour per screen. There are five stocks. A sixth category shares the first one's stock.
+**The One Stock Rule.** A category keeps one stock color wherever it appears: tab, tile, and any later chip. Get it from `assignStocks()` in `src/ui/stock.ts`; never pick a color per screen. There are five stocks. A sixth category shares the first one's stock.
 
-**The Tested Pairs Rule.** Every text pairing is checked at 4.5 to 1 and every meaningful line or ring at 3 to 1, in both themes, by `tokens.test.ts`. A new colour token arrives with its pairings added to that test.
+**The Tested Pairs Rule.** Every text pairing is checked at 4.5 to 1 and every meaningful line or ring at 3 to 1, in both themes, by `tokens.test.ts`. A new color token arrives with its pairings added to that test.
 
 ### Dark theme
 
-The dark theme is the dim evening kitchen. It was designed for low glare; it is not the light theme inverted. A test asserts that ink, surface, ground, rule and shell all differ between themes and that each stock stays close to its light value so a category is still recognised. It is selected by `data-theme="dark"` on the root element, set before first paint from the device setting.
+The dark theme is the dim evening kitchen. It was designed for low glare; it is not the light theme inverted. A test asserts that ink, surface, ground, rule and shell all differ between themes and that each stock stays close to its light value so a category is still recognized. It is selected by `data-theme="dark"` on the root element, set before first paint from the device setting.
 
 | Token | Dark value | Note |
 | --- | --- | --- |
@@ -373,7 +373,7 @@ A further size, **Cook** (`--rf-text-cook`, 1.375rem, line-height 1.375), is the
 
 ### Named Rules
 
-**The Weight, Not Grey Rule.** Three weights do the work: 400 for reading, 600 for names and controls, 700 for titles and the current place. Within the recipe meta line the tags are 600 and the rest 400; that is how one line carries two levels in one ink. The same holds in a text box: a placeholder is ink at 400 and what the cook types is 600 in the search field. There is no grey placeholder.
+**The Weight, Not Gray Rule.** Three weights do the work: 400 for reading, 600 for names and controls, 700 for titles and the current place. Within the recipe meta line the tags are 600 and the rest 400; that is how one line carries two levels in one ink. The same holds in a text box: a placeholder is ink at 400 and what the cook types is 600 in the search field. There is no gray placeholder.
 
 **The One Face Rule.** No second family, no serif display, no handwriting or script face, no monospace. Labels are sentence case; nothing is set in capitals or letter-spaced.
 
@@ -403,7 +403,7 @@ Flat. Nothing on a working surface casts a shadow. Depth is shown three ways: to
 Hover and press never lift an element; they change its ground to `surface-sunk` (or to the `-press` fill on a filled button).
 
 ### Shadow Vocabulary
-- **Stock band** (`box-shadow: inset 0 5px 0 <stock colour>`): the 5 px band of its own stock along the top of a selected divider tab. It is a band of colour, not elevation.
+- **Stock band** (`box-shadow: inset 0 5px 0 <stock color>`): the 5 px band of its own stock along the top of a selected divider tab. It is a band of color, not elevation.
 - **Overlay** (`--rf-overlay-shadow`: light `0 10px 28px rgb(13 22 38 / 0.2), 0 2px 6px rgb(13 22 38 / 0.12)`; dark `0 10px 28px rgb(0 0 0 / 0.5), 0 2px 6px rgb(0 0 0 / 0.35)`): for surfaces that float over the page. The sheet uses it, over the scrim.
 
 ### Named Rules
@@ -430,16 +430,16 @@ Plain and firm: a filled or outlined block of at least 44 px with a 600-weight l
 - **Primary:** `primary` fill, `on-primary` text. Save, cook, confirm.
 - **Add:** `red-fill` fill, `on-red` text, with a plus icon. Only for adding a recipe.
 - **Quiet:** card white, ink text, 1 px `rule-strong` outline. Cancel, clear filters, and delete (with a bin icon and the word).
-- **Hover / pressed:** the fill moves to its `-press` colour, or to `surface-sunk` for quiet. Colour changes take 180 ms on `cubic-bezier(0.16, 1, 0.3, 1)`.
+- **Hover / pressed:** the fill moves to its `-press` color, or to `surface-sunk` for quiet. Color changes take 180 ms on `cubic-bezier(0.16, 1, 0.3, 1)`.
 - **Busy:** the label becomes "Working…" and the button is disabled.
 - **Disabled:** opacity 0.55 and a not-allowed cursor.
 
 ### Divider tabs (signature)
 Categories are index dividers standing over the card stack.
 - **Unselected:** filled with the category's stock, `on-stock` text, 2.75rem tall, top corners rounded 10 px, a ruling-blue bottom edge. Hover brightens the stock slightly.
-- **Selected:** 3.25rem tall, so it stands above its neighbours. Card white with ink text, a ruling-blue border on three sides and no bottom edge, and a 5 px band of its own stock along the top, so its colour is never lost.
+- **Selected:** 3.25rem tall, so it stands above its neighbors. Card white with ink text, a ruling-blue border on three sides and no bottom edge, and a 5 px band of its own stock along the top, so its color is never lost.
 - **Row:** tabs sit 0.125rem apart and overlap the stack's top rule by 1 px. On a phone they stretch to fill the width and scroll sideways without a scrollbar when they overflow; from 768 px they keep their natural width.
-- **Behaviour:** a real tab list. Left and right arrow keys move and select; only the selected tab is in the tab order. The stack below is its tab panel.
+- **Behavior:** a real tab list. Left and right arrow keys move and select; only the selected tab is in the tab order. The stack below is its tab panel.
 - The first tab is "All", in plain stock.
 
 ### Divider back
@@ -449,7 +449,7 @@ On a screen that may hold unsaved work, the way back is a divider-shaped button 
 On a recipe, the dividers it is filed behind, standing over its card as they do over the list.
 - **Style:** the unselected divider tab: the category's stock, `on-stock` text, 2.75rem tall, top corners rounded. None is drawn as selected, because the page is one card and not a category.
 - **First link:** "All recipes" in plain stock, with a chevron pointing back. Then one link for each of the recipe's categories.
-- **Behaviour:** links, not tabs. Each opens the list at that category. This is the recipe view's way back.
+- **Behavior:** links, not tabs. Each opens the list at that category. This is the recipe view's way back.
 
 ### Card stack (Page)
 The container for a page's content.
@@ -461,11 +461,11 @@ The container for a page's content.
 One recipe in the index.
 - **Style:** a row at least 4.25rem tall on card white with a ruling-blue bottom hairline. A 3rem letter tile, then the title (title, 600) and one meta line (body small).
 - **Meta line:** time, first category, "From …" if the recipe has a source, then up to two tags in 600 ("and 2 more" counts the rest). Parts are joined with " · ". It is always one line: what does not fit ends in an ellipsis, and the whole line is still read out. Anything the recipe does not state is left out; a recipe with nothing to state has no meta line. Behind a category's divider the category is left out, because the divider says it.
-- **On a phone** the line holds about forty characters. A recipe with a source or tags to show leaves the category word out below 768 px; its tile carries the colour and the word is still read out. A recipe with neither keeps the word.
+- **On a phone** the line holds about forty characters. A recipe with a source or tags to show leaves the category word out below 768 px; its tile carries the color and the word is still read out. A recipe with neither keeps the word.
 - **Photo:** a recipe with a photo shows it in place of the letter tile, at the same 3rem size and 6 px corners, cropped to fill, with a 5 px band of its category's stock along the top, as a selected divider has. A recipe without one keeps its tile; nothing marks a photo as missing.
 - **Hover / pressed:** the whole row turns `surface-sunk`. The row is the link; the title is not underlined.
 - **Loading:** a skeleton row of the same height: a 3rem block and two bars, sweeping from `skeleton` through `surface-sunk` over 1.6 s, and held still under reduced motion.
-- **Favourite:** the asking member's favourite has a filled 1.25rem heart at the row's right, level with the title, read out as "Favourite". A row shows nothing else of the household's marks: ratings are on the recipe, and the list sorts and filters by them.
+- **Favorite:** the asking member's favorite has a filled 1.25rem heart at the row's right, level with the title, read out as "Favorite". A row shows nothing else of the household's marks: ratings are on the recipe, and the list sorts and filters by them.
 
 ### Cookbooks line
 A cookbook is a saved search, so it is a way into the list, not a shelf.
@@ -474,7 +474,7 @@ A cookbook is a saved search, so it is a way into the list, not a shelf.
 - **Open:** the stack's title is the cookbook's name. Its search shows as the usual chips in use; taking one off, or changing the search, makes it the list's own search again, and the title goes back. Changing the sort keeps it open.
 - **Lost:** a cookbook that lost a category or tag to a delete says so in a notice band with a broken-link icon, under the line: "“Holiday baking” was deleted, so this cookbook no longer asks for it. It shows the rest of its search."
 - **Saving:** where the list is narrowed, a small quiet "Save as a cookbook" button with a bookmark icon ends the line of chips in use. It opens a sheet: a Name box (filled with the category's or the first tag's name), "It shows" over the search in words, and a sentence saying it is the household's and stays up to date. Save cookbook is the primary button; a taken name is a problem band in the sheet.
-- **Filters:** the filter sheet starts with "Yours" (a Favourites chip) and "Household rating" ("Rated 3 and up", "Rated 4 and up", "Rated 5", one at a time, with a line saying it is the average of everyone's stars). The sort adds "Best rated" and "Last made".
+- **Filters:** the filter sheet starts with "Yours" (a Favorites chip) and "Household rating" ("Rated 3 and up", "Rated 4 and up", "Rated 5", one at a time, with a line saying it is the average of everyone's stars). The sort adds "Best rated" and "Last made".
 
 ### Letter tile
 Stands in for a photo. The recipe's first letter, 700 weight, on its category's stock, 3rem square with 6 px corners. Plain stock when the recipe has no category. It is decorative and hidden from assistive technology.
@@ -488,19 +488,19 @@ Stands in for a photo. The recipe's first letter, 700 weight, on its category's 
 ### Section head and facts
 - **Section head:** a `surface-sunk` band with a hairline above and a title-size heading in 700, padded 0.5rem by 1rem. It opens Ingredients, Steps and Notes, and is the closed face of Nutrition, which adds a chevron and opens on a press. A control that belongs to the section sits at the right of the band: the scale switch on Ingredients.
 - **Sub-head:** a section's own title ("For the gravy") in body size, 700, on card white with a hairline above.
-- **Facts:** times, servings and yield as cells in one ruled row: a body-small label over a title-size value in 600. Cells are at least 6.5rem wide, share the row equally and wrap; a hairline separates each from its neighbour.
+- **Facts:** times, servings and yield as cells in one ruled row: a body-small label over a title-size value in 600. Cells are at least 6.5rem wide, share the row equally and wrap; a hairline separates each from its neighbor.
 - **Ingredient line:** body text in a ruled row, 0.5rem above and below, with the amount ("2 tbsp") in 600 and the rest in 400, so a glance down the list finds the numbers. While the recipe is scaled, a line kept as typed carries a mark saying what was not done to it ("not doubled", "not halved", "not tripled"), and a note under the band counts those lines. The note never says such a line has no amount: "6 cups water or stock" is one.
 - **Step:** a title-size numeral in 700 in a 1.5rem column, then the text at line-height 1.5. A hairline between steps.
 
 ### Household marks (on a recipe)
 What the household keeps beside a recipe. None of it is part of the recipe, and none of it is in rule red.
-- **Favourite:** an outlined 1.625rem heart in a 2.75rem button at the right of the title, on the title rule; filled when it is one. Its name is "Favourite" and it is a toggle. A long title wraps beside it rather than pushing it to a line of its own.
+- **Favorite:** an outlined 1.625rem heart in a 2.75rem button at the right of the title, on the title rule; filled when it is one. Its name is "Favorite" and it is a toggle. A long title wraps beside it rather than pushing it to a line of its own.
 - **Stars:** under the title rule, "Your rating" in 600 at the small size and five 1.625rem stars, each a 2.75rem target, filled `ink` up to the rating and outlined after it. It is a radio group: arrow keys move and choose, and the choice is sent once they rest, so moving along sends one change. Pressing the chosen star again clears the rating.
 - **Household line:** under the stars in body small: a small filled star, "Household 4.5 from 2 ratings", then "· Last made 7 Dec". Each part stays whole and the line breaks between them. A recipe nobody rated or made has no line.
 - **Changes:** a heart or star pressed waits for the answer, dimmed, keeping the keyboard's focus, and a second press is ignored; a refusal is a problem band under the line, and the mark stays as it was. Offline both are shown dimmed and cannot be pressed.
 - **Made it:** a section after the recipe's own content, with its section head and a small quiet "I made this" (a calendar-check icon). Entries are ruled rows, newest first: an optional 3rem photo of the dish that opens the viewer, the day in 600 ("Today", "7 Dec", "7 Dec 2025"), "· You" or the member's name, and the note. Your own entries have a small "Change"; the owner has a small "Delete" on anyone else's. Three are shown, then "Show all 7 times".
 - **Made-it sheet:** "I made this", or "Change this entry". The Day (a date box, no later than today), a Note (optional), and "Photo of the dish": a small "Add a photo" with a camera icon, or the chosen photo at 6rem with "Remove photo". A line says the photo shows on the timeline, not with the recipe's own photos. Delete, when changing, asks in the same sheet.
-- **Comments:** a section after Made it. Each is a ruled row, oldest first: the name in 600 (or "You"), the day, "· changed" if it was, and the words as written, line breaks kept. Your own have "Change", which opens a sheet with the words, Save and Delete; the owner has "Delete" on others'. Under them a labelled box, "Add a comment", and a primary "Post comment" with a send icon. The button is never dimmed: an empty box is refused under it ("Write the comment first."). Offline the box and the button are replaced by "Comments need a connection." in a ruled row.
+- **Comments:** a section after Made it. Each is a ruled row, oldest first: the name in 600 (or "You"), the day, "· changed" if it was, and the words as written, line breaks kept. Your own have "Change", which opens a sheet with the words, Save and Delete; the owner has "Delete" on others'. Under them a labeled box, "Add a comment", and a primary "Post comment" with a send icon. The button is never dimmed: an empty box is refused under it ("Write the comment first."). Offline the box and the button are replaced by "Comments need a connection." in a ruled row.
 - **Empty:** "Nobody has marked it as made yet." and "No comments yet.", each a ruled row at body size with a sentence on what it is for. No illustrations.
 
 ### Photo thumbnails and viewer
@@ -528,15 +528,15 @@ The one search box, on the recipe list only.
 - **Style:** 3rem tall, card white, 10 px radius, 1 px `rule-strong` outline, a 20 px search icon, then the text. The placeholder is "Search recipes" in ink at 400; typed text is 600. When there is text, a cross at the right end clears it.
 - **Place:** in a navy band under the phone header; on the ground above the dividers from 768 px.
 - **Focus:** the ring goes around the whole field, white on the navy band and `focus` from 768 px.
-- **Behaviour:** the list follows the text after a 250 ms pause. There is no search button; Enter puts the keyboard away.
+- **Behavior:** the list follows the text after a 250 ms pause. There is no search button; Enter puts the keyboard away.
 
 ### Text field and select
 A text box or a native select on card white: at least 2.75rem tall, 10 px radius, 1 px `rule-strong` outline, 0.75rem inside. A visible label sits above a text box in body small. A select has a 20 px chevron at its right end and its value in 600. The sort select has no visible label, so it leads with a sort icon and its options are short enough to stay whole on a phone: "Last changed", "Newest", "A to Z", and "Best match" while searching. A field's problem is a notice band directly under it, tied to the field for assistive technology; the field itself does not turn red.
 
 ### Form fields
 - **Label:** always visible, above the box, in label weight. No placeholder stands in for it. A line of help may sit under the box in body small.
-- **Problem:** a small notice band directly under the box (`notice` ground, `on-notice` text, label weight, a warning icon, 6 px corners), tied to the box for assistive technology. The box itself does not change colour. When a save is refused, a notice band at the top of the card says how many things need fixing, and under it each is a ruled row, at least 2.75rem tall, naming the field in 600 and then the problem, with a down arrow at its right. Pressing a row goes to the field or the row it names, opening anything folded over it. Problems clear as they are fixed, without another press of Save. A review's "things to check" are listed the same way.
-- **Mark:** a small outlined word (body small, 600, `rule-strong` outline, 6 px corners) beside a label or on a row: "check" for something an import wants looked at, "new" for a food that will be created at save, "as written" for a line kept as typed, "cover" on the cover photo. A mark is a word, never a colour.
+- **Problem:** a small notice band directly under the box (`notice` ground, `on-notice` text, label weight, a warning icon, 6 px corners), tied to the box for assistive technology. The box itself does not change color. When a save is refused, a notice band at the top of the card says how many things need fixing, and under it each is a ruled row, at least 2.75rem tall, naming the field in 600 and then the problem, with a down arrow at its right. Pressing a row goes to the field or the row it names, opening anything folded over it. Problems clear as they are fixed, without another press of Save. A review's "things to check" are listed the same way.
+- **Mark:** a small outlined word (body small, 600, `rule-strong` outline, 6 px corners) beside a label or on a row: "check" for something an import wants looked at, "new" for a food that will be created at save, "as written" for a line kept as typed, "cover" on the cover photo. A mark is a word, never a color.
 - **Small button:** a quiet button at label size, 2.75rem tall with 0.75rem inside, for actions inside a row or a block: Up, Down, Delete, Add a note, Choose tags. Its icon is 18 px.
 - **Duration:** two short boxes with "hr" and "min" after them under one legend.
 - **Translate (review):** a notice band above the Recipe and Original switch, with a languages icon, saying the draft does not look to be in English and what becomes of the words as written, and under the words an underlined button, "Translate into English", as the notice for a link already saved has its recipe's title. Shown only for a draft that is not in English.
@@ -547,24 +547,24 @@ Ingredients and steps in the editor: one flat list in which a section is a title
 - **Closed row:** a drag handle (six dots, 2.75rem wide, the full height of the row, with the dots on the row's first line) and then the row itself as one button. An ingredient shows the words as typed and, under them in body small and 600, what the app read: amount, unit, food and note, separated by dots, with a "new" or "as written" mark where it applies. A step shows its number in the recipe view's style. A section title is in 700.
 - **Open row:** pressing a row opens it in place, one at a time: its fields, then Up, Down, Delete and Done (Done is primary). A step's fields are its text and then, under a sentence of body small ("Cook mode shows these with the step."), a short Time box (at most 9.5rem, in a field of the row's width so that its problem does not wrap in a column) and its ingredients as removable chips with a small "Choose ingredients" button, which opens the picker sheet ("Used in this step") and stays open while several are chosen. A closed step with something read shows it under its words in body small, 600: "30 min · butter, flour". It is a note under the step and stays shorter than the step: past three ingredients it names three and counts the rest. An ingredient's fields are the line as written, then amount, unit, food and note. A line the app could not read says so in a sentence of body small above those fields, with a small button, "Read with AI" (a scan icon), which says "Reading…" and cannot be pressed while a model is asked. What came of it is said in a notice band in the same place: read, nothing to add, or what went wrong.
 - **Dragging:** the lifted row takes the sunk ground and strong rules above and below. It has no shadow. Dragging starts from the handle only, after a finger has held it for a fifth of a second; a swipe that begins on a handle scrolls the page as usual.
-- **Entry:** under the list, a labelled box and an Add button. Enter adds the row, keeps the box ready for the next and keeps it clear of the action bar. A line of help shows only until the first row is added. The box takes text exactly as typed: the device does not correct or capitalise it.
+- **Entry:** under the list, a labeled box and an Add button. Enter adds the row, keeps the box ready for the next and keeps it clear of the action bar. A line of help shows only until the first row is added. The box takes text exactly as typed: the device does not correct or capitalize it.
 - **Original beside the draft (review):** on a phone a two-way switch, Recipe and Original, sticks to the top of the screen under the summary and returns each pane to where it was left. On a wide card the original is a 20rem column at the left that stays in view.
 
 ### Picker
-A sheet at its full height with a labelled search box at the top, so the box stays clear of the on-screen keyboard. Under it, a ruled list of rows at least 2.75rem tall; the chosen row has a tick and 600 weight. A name that is not in the list is offered as "Create the unit “handful”". A picker for one value closes when a row is pressed; a picker for several stays open, each row switching on and off, until Done.
+A sheet at its full height with a labeled search box at the top, so the box stays clear of the on-screen keyboard. Under it, a ruled list of rows at least 2.75rem tall; the chosen row has a tick and 600 weight. A name that is not in the list is offered as "Create the unit “handful”". A picker for one value closes when a row is pressed; a picker for several stays open, each row switching on and off, until Done.
 
 ### Chips
 Filters, and nothing else. A tag or a tool on a recipe is a chip too, because pressing it opens the list filtered to it.
 - **Shape:** a pill at least 2.75rem tall with 1rem inside and a label-weight name.
-- **Choice chip** (in the filter sheet): card white with a `rule-strong` outline. Chosen, it is filled `primary` with `on-primary` text and gains a tick, so the state does not rest on colour.
+- **Choice chip** (in the filter sheet): card white with a `rule-strong` outline. Chosen, it is filled `primary` with `on-primary` text and gains a tick, so the state does not rest on color.
 - **Chip in use** (above the list): `surface-sunk` with a `rule-strong` outline and a cross. Pressing it anywhere removes the filter.
 - **Link chip** (on a recipe): the choice chip's resting look, as a link.
-- **In the editor** a chosen category, tag or tool is a chip in use, pressed to take it off. A category's chip is filled with its divider stock, the same colour as its tab and tiles.
+- **In the editor** a chosen category, tag or tool is a chip in use, pressed to take it off. A category's chip is filled with its divider stock, the same color as its tab and tiles.
 
 ### Sheet
 A panel over the page for one short job, such as choosing filters. It is a native modal dialog.
 - **Phone:** rises from the bottom edge, full width, at most 88% of the screen's height, top corners rounded 10 px.
-- **From 768 px:** centred, 34rem wide, all corners rounded.
+- **From 768 px:** centered, 34rem wide, all corners rounded.
 - **Parts:** a title on the red rule with a Close button beside it; a body that scrolls; a footer with the quiet action on the left of the primary one. The primary button says what closing will show, for example "Show 2 recipes".
 - **Depth:** the overlay shadow over the scrim. This is the only shadow on a surface.
 - Escape, Close and a tap on the scrim all close it, and focus returns to the control that opened it.
@@ -573,7 +573,7 @@ A panel over the page for one short job, such as choosing filters. It is a nativ
 
 ### Import row
 An import, listed above the recipes until a person has dealt with it.
-- **Style:** rows on `surface-sunk`, so they read as a tray apart from the recipes. A 3rem tile in plain stock with an icon for where it came from (a link, a clipboard for pasted text, a camera for a photographed card): an import is not a recipe yet and takes no category colour.
+- **Style:** rows on `surface-sunk`, so they read as a tray apart from the recipes. A 3rem tile in plain stock with an icon for where it came from (a link, a clipboard for pasted text, a camera for a photographed card): an import is not a recipe yet and takes no category color.
 - **Text:** the title the source gave, or the site's name, "Pasted text" or "Photographed card" until there is one; then a status in 600. "Reading the page…", "Reading the card…" and "Writing it up…" have a small turning mark that stops under reduced motion. "Ready to review" is followed by the site, on its own line on a phone. A failure leads with a warning icon and "Could not import." in 600, then what happened and what to try at 400.
 - **Actions:** "Review" is a primary button at the right of the row. A failed import has "Try again" and "Remove", both quiet, on a line below its text. A failed card, and failed pasted text, has "Type it in" between them, quiet with a pencil: it opens review with nothing read and the photos or the text beside an empty recipe. One handed over that way says "Ready to type in", and its primary button reads "Type it in".
 - Imports are hidden while the list is searched or filtered, and when offline.
@@ -591,11 +591,11 @@ A sitting of paper cards before it is sent: the pile on the table as a ruled lis
 ### Manage rows and the entry sheet
 - **Index row:** a link across the stack's width: the list's name in title weight, a line of body small saying what it is, its count in 600 at the right, and a chevron. At least 2.75rem tall.
 - **Entry row:** a button across the width: the name in 600, and under it one line of body small saying how much it is used ("Used in 3 recipes", "Not used"), led by a detail where there is one (a unit's abbreviation, a food's label). A category's row starts with a 2rem tile of its own stock.
-- **Add box:** a labelled text box and a primary Add button on one row at the top of the list. Not rule red: red adds a recipe.
+- **Add box:** a labeled text box and a primary Add button on one row at the top of the list. Not rule red: red adds a recipe.
 - **Entry sheet:** the entry's boxes, each with its label above; a tick box is a 1.5rem native box inside a 2.75rem label with a line of help. Save is the primary button and Delete a quiet one with its icon. Delete asks in the same sheet, in a sentence that says what the entry will be taken off. Where an entry cannot be deleted the sheet says why and shows no Delete button.
 
 ### Import report
-A plain account of what review changed, under Manage. Ruled rows and sentences; it is not a dashboard, and has no charts, tiles or colour of its own.
+A plain account of what review changed, under Manage. Ruled rows and sentences; it is not a dashboard, and has no charts, tiles or color of its own.
 - **Reached by** a row on the Manage index, below the six lists and parted from them by a `rule-strong` hairline, in the index row's own shape.
 - **Added up:** under a section head, one row a name ("As you saved them", then "Run again with" each profile): the name in 600 and a sentence of body small with the counts.
 - **Each import:** under a section head, one row an import. Its title in title weight over a line of body small (where it came from and when it was saved) is a link across the row to the recipe, with a chevron. Under it, in body small, one sentence for the cook's own review and one for each run with another profile: the lead in 600 ("Run again with gemma: 4 changes."), then where the changes were at 400.
@@ -604,7 +604,7 @@ A plain account of what review changed, under Manage. Ruled rows and sentences; 
 - **Compare models:** the last section, for the owner where it is switched on: a paragraph saying what a run costs, then one quiet button for each profile. What a press came to is said in a notice band above the buttons.
 
 ### Navigation
-- **Phone bar:** card white with a top hairline. Each item is an icon in a 3.5rem by 2.25rem box over a nav label, at least 3.25rem tall. Ink on white. The current destination has a `surface-sunk` ground and 700 weight; it does not change colour.
+- **Phone bar:** card white with a top hairline. Each item is an icon in a 3.5rem by 2.25rem box over a nav label, at least 3.25rem tall. Ink on white. The current destination has a `surface-sunk` ground and 700 weight; it does not change color.
 - **Rail (from 768 px):** navy. Items are rows: icon box 2.5rem wide, then the label in body size, `on-shell`, weight 400. Current and hovered items take `shell-raised`.
 - **Add:** its icon box is filled `red-fill` with a white plus, on both the bar and the rail. It is the only red in the shell.
 - **Header (phone only):** navy, with the wordmark in title large, 700.
@@ -616,9 +616,9 @@ A group of options in one `rule-strong` outline on card white, 0.25rem inside pa
 ## Do's and Don'ts
 
 ### Do:
-- **Do** take every colour, size, radius and touch size from `tokens.css` through the Tailwind theme classes. Add a token, with its contrast pairings in `tokens.test.ts`, before using a new colour.
+- **Do** take every color, size, radius and touch size from `tokens.css` through the Tailwind theme classes. Add a token, with its contrast pairings in `tokens.test.ts`, before using a new color.
 - **Do** set all text in ink and build hierarchy from 400, 600 and 700 and the eight sizes.
-- **Do** get a category's colour from `assignStocks()` and use it on that category's tab and tiles everywhere.
+- **Do** get a category's color from `assignStocks()` and use it on that category's tab and tiles everywhere.
 - **Do** separate rows with a 1 px ruling-blue hairline on card white, and show hover and press by changing the ground to `surface-sunk`.
 - **Do** put a page's title on the 2 px red rule at the top of its card stack.
 - **Do** make every link, button and tab at least 44 by 44 CSS px, and make a row that leads somewhere a link across its whole width.
@@ -628,24 +628,24 @@ A group of options in one `rule-strong` outline on card white, 0.25rem inside pa
 - **Do** use a chip for a filter and only for a filter, and a sheet for a short job over the page.
 - **Do** say what an empty result was asked for, and offer one button that clears it.
 - **Do** draw a loading state in the page's own shape (a recipe's facts row, band and ruled lines), so the content does not jump when it arrives.
-- **Do** keep a label above every box, and show a problem in the notice colours under the box it belongs to.
+- **Do** keep a label above every box, and show a problem in the notice colors under the box it belongs to.
 - **Do** mark state with a word: "check", "new", "as written", "cover".
 - **Do** show that something is done by ground, size and a tick. A done step stays readable.
 - **Do** give a hidden input inside a scrolling list a positioned parent, so it scrolls with the list.
 - **Do** leave out what a recipe does not state. No empty headings, and no "none".
 - **Do** put a screen's main actions in the action bar, offset by `--rf-nav-height`.
-- **Do** honour reduced motion: transitions and the skeleton sweep stop when the device asks.
+- **Do** honor reduced motion: transitions and the skeleton sweep stop when the device asks.
 
 ### Don't:
-- **Don't** add a grey, muted or soft text colour, or fade text with opacity.
+- **Don't** add a gray, muted or soft text color, or fade text with opacity.
 - **Don't** use rule red for save, cook, confirm, delete, errors, links, badges or decoration. It is the title rule and adding a recipe.
 - **Don't** show a problem as red text or a red border. Use the notice band with an icon.
-- **Don't** grey a placeholder or a secondary line. A placeholder is ink at regular weight. The one faded thing is a control that cannot be used, at opacity 0.55.
+- **Don't** gray a placeholder or a secondary line. A placeholder is ink at regular weight. The one faded thing is a control that cannot be used, at opacity 0.55.
 - **Don't** add a second Add control to the recipe list. Adding starts from the red Add in the navigation; only the first-run state offers it in the page.
 - **Don't** put recipes in shadowed cards or a photo grid. Don't add a shadow to a row, stack, tile or button.
 - **Don't** add paper textures, torn or lined-paper effects, handwriting or script fonts, or serif display type.
-- **Don't** pick a category colour per screen, or add a sixth stock; colours repeat after five.
-- **Don't** write a hex colour or a `dark:` variant in a component. Don't use a default Tailwind colour such as `bg-gray-100`; it produces no CSS.
+- **Don't** pick a category color per screen, or add a sixth stock; colors repeat after five.
+- **Don't** write a hex color or a `dark:` variant in a component. Don't use a default Tailwind color such as `bg-gray-100`; it produces no CSS.
 - **Don't** load a font or an icon from a network service. The app must work offline.
 - **Don't** derive a dark value by inverting or dimming the light one without checking its pairings.
 - **Don't** put a large photo at the top of a recipe. Pictures are thumbnails that open full screen; most recipes here have a card, not a dish photo.

@@ -500,7 +500,7 @@ function Editor({
         const now = new Date().toISOString();
         setPendingOrganizers((entries) => [
           ...entries,
-          // A new category takes its colour when the save creates it.
+          // A new category takes its color when the save creates it.
           { id, kind, name, slug: slugify(name), color: null, createdAt: now, updatedAt: now },
         ]);
         return id;

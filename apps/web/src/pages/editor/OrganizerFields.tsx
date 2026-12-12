@@ -25,7 +25,7 @@ type Ids = Record<OrganizerKind, string[]>;
 /**
  * The recipe's categories, tags and tools. Each is chosen from a searchable
  * list in which a new name can be created. A category's chip wears its divider
- * colour.
+ * color.
  */
 export function OrganizerFields({
   organizers,

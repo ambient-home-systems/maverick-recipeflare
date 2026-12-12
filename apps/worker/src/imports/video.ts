@@ -52,7 +52,7 @@ import { checkedUrl } from "./url";
  * one `listen:<n>` stage each, so that a retry goes on from the piece that
  * failed; the frames or pictures are read for the words on screen (`frames`);
  * and `build` writes the recipe up from everything gathered, each part
- * labelled. A line only the sound has, or an amount the video says otherwise,
+ * labeled. A line only the sound has, or an amount the video says otherwise,
  * is marked for review (`heardDoubts()`).
  */
 
@@ -227,7 +227,7 @@ function pictureOf(address: string | null): string | null {
 /**
  * The bookmark of a video: its title, link and picture, and why it is no more.
  * Beside it in review go the words it was read from: the post's text, or, once
- * the video was fetched, every part of it, labelled, so that the cook can see
+ * the video was fetched, every part of it, labeled, so that the cook can see
  * what was heard and seen and found to hold no recipe.
  */
 function bookmark(

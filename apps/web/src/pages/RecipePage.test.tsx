@@ -277,7 +277,7 @@ describe("getting to a recipe", () => {
                 cover: null,
                 categories: [],
                 tags: [],
-                mine: { favourite: false, rating: null },
+                mine: { favorite: false, rating: null },
                 ratings: { average: null, count: 0 },
                 lastMade: null,
                 createdAt: LENTIL.createdAt,

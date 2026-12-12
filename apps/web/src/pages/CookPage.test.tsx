@@ -24,7 +24,7 @@ const redirectedToSignIn = () =>
 
 type Answer = Response | Error | (() => Response);
 
-/** The API as cook mode sees it: the recipe, and the organizers for its category's colour. */
+/** The API as cook mode sees it: the recipe, and the organizers for its category's color. */
 function stubApi(recipe: Answer) {
   const state = { recipe };
   const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
@@ -131,7 +131,7 @@ describe("cook mode on the household's own recipe", () => {
     ).toEqual([]);
   });
 
-  it("carries the recipe's category colour, from the household's own categories", async () => {
+  it("carries the recipe's category color, from the household's own categories", async () => {
     stubApi(Response.json(CHICKEN));
     await renderAt(COOK);
     await cooking();

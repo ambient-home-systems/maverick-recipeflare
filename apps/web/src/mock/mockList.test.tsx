@@ -70,13 +70,13 @@ describe("the recipe list", () => {
       "1 hr 55 min · Dinner · Family favorite, Holiday",
     );
     expect(row?.querySelector("img")).toBeTruthy();
-    // A photo row keeps its category's colour as a band, the way a selected divider does.
+    // A photo row keeps its category's color as a band, the way a selected divider does.
     expect(row?.querySelector("img + span")?.className).toContain("bg-stock-salmon");
     // Most recipes come from paper and have no photo: they get a letter tile.
     expect(screen.getByText("Meat Loaf").closest("li")?.querySelector("img")).toBeNull();
   });
 
-  it("keeps a phone's line short by leaving the category to the colour, and still reads it out", async () => {
+  it("keeps a phone's line short by leaving the category to the color, and still reads it out", async () => {
     await renderAt("/mock/list");
 
     const row = screen.getByText("Cardamom Sugar Cookies").closest("li");
@@ -352,20 +352,20 @@ describe("the collections on the list", () => {
     expect(screen.getByText(/“Holiday baking” was deleted/)).toBeTruthy();
   });
 
-  it("marks the member's favourites on their rows", async () => {
+  it("marks the member's favorites on their rows", async () => {
     await renderAt("/mock/list");
     const row = screen.getByText("Meat Loaf").closest("li") as HTMLElement;
-    expect(within(row).getByText("Favourite")).toBeTruthy();
+    expect(within(row).getByText("Favorite")).toBeTruthy();
     const plain = screen.getByText("Cinnamon Toast").closest("li") as HTMLElement;
-    expect(within(plain).queryByText("Favourite")).toBeNull();
+    expect(within(plain).queryByText("Favorite")).toBeNull();
   });
 
-  it("filters by favourites and by the household's rating, and sorts by both marks", async () => {
+  it("filters by favorites and by the household's rating, and sorts by both marks", async () => {
     await renderAt("/mock/list");
     openFilters();
-    fireEvent.click(sheet().getByRole("button", { name: "Favourites" }));
+    fireEvent.click(sheet().getByRole("button", { name: "Favorites" }));
     await waitFor(() =>
-      expect(sheet().getByRole("button", { name: "Favourites" }).getAttribute("aria-pressed")).toBe(
+      expect(sheet().getByRole("button", { name: "Favorites" }).getAttribute("aria-pressed")).toBe(
         "true",
       ),
     );
@@ -374,7 +374,7 @@ describe("the collections on the list", () => {
     await waitFor(() =>
       expect(titles()).toEqual(["Sunday Beef and Bean Chili", "Cardamom Sugar Cookies"]),
     );
-    expect(screen.getByRole("button", { name: "Remove filter: Favourites" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Remove filter: Favorites" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Remove filter: Rated 4 and up" })).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText("Sort by"), { target: { value: "rating" } });
@@ -398,9 +398,9 @@ describe("the collections on the list", () => {
     expect(made.slice(0, 2)).toEqual(["Lemony Red Lentil Soup", "Sunday Beef and Bean Chili"]);
   });
 
-  it("says so when the member has no favourites where they look", async () => {
-    await renderAt("/mock/list?favourites=true&category=breakfast");
-    expect(screen.getByText(/You have no favourites under Breakfast yet/)).toBeTruthy();
+  it("says so when the member has no favorites where they look", async () => {
+    await renderAt("/mock/list?favorites=true&category=breakfast");
+    expect(screen.getByText(/You have no favorites under Breakfast yet/)).toBeTruthy();
   });
 
   it("saves what the list shows as a cookbook, and opens it", async () => {
