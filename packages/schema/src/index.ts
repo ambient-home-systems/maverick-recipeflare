@@ -1,5 +1,6 @@
 export * from "./ai";
 export * from "./api";
+export * from "./auth";
 export * from "./collections";
 export * from "./convert";
 export * from "./draft";

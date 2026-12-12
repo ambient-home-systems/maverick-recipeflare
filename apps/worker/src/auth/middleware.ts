@@ -3,14 +3,15 @@ import { accessProvider, accessTokens } from "./access";
 import { devProvider } from "./dev";
 import { memberForEmail } from "./members";
 import { serviceTokenProvider } from "./serviceToken";
+import { sessionProvider } from "./session";
 import { type AppEnv, AuthError, type IdentityProvider, notSignedIn } from "./types";
 
 /**
- * Providers that `AUTH_PROVIDERS` can name. Passkeys and API tokens join this
- * list in later phases. `access` is Cloudflare Access for both its kinds of
- * sign-in: a phone's service token, asked first, then a person.
+ * Providers that `AUTH_PROVIDERS` can name. `session` is the app's own sign-in: a
+ * session a passkey started (docs/sign-in-plan.md). `access` is Cloudflare Access for
+ * both its kinds of sign-in: a phone's service token, asked first, then a person.
  */
-type Listed = { access: IdentityProvider[] };
+type Listed = { session: IdentityProvider[]; access: IdentityProvider[] };
 
 function listedProviders(setting: string | undefined, listed: Listed): IdentityProvider[] {
   const names = (setting ?? "access")
@@ -35,7 +36,10 @@ function listedProviders(setting: string | undefined, listed: Listed): IdentityP
  */
 export function requireMember(options: { fetchKeys?: typeof fetch } = {}) {
   const tokens = accessTokens(options.fetchKeys);
-  const listed: Listed = { access: [serviceTokenProvider(tokens), accessProvider(tokens)] };
+  const listed: Listed = {
+    session: [sessionProvider()],
+    access: [serviceTokenProvider(tokens), accessProvider(tokens)],
+  };
 
   return createMiddleware<AppEnv>(async (c, next) => {
     try {
@@ -43,6 +47,17 @@ export function requireMember(options: { fetchKeys?: typeof fetch } = {}) {
       const providers = [...listedProviders(c.env.AUTH_PROVIDERS, listed), devProvider];
       for (const provider of providers) {
         const identity = await provider.identify(c.req.raw, c.env);
+        if (identity && "member" in identity) {
+          c.set("member", identity.member);
+          if (identity.sessionId) {
+            c.set("sessionId", identity.sessionId);
+          }
+          await next();
+          if (identity.setCookie) {
+            c.header("Set-Cookie", identity.setCookie, { append: true });
+          }
+          return;
+        }
         if (identity) {
           const member = await memberForEmail(c.env.DB, identity.email, {
             autoEnroll: c.env.AUTH_AUTO_ENROLL !== "false",
@@ -55,6 +70,9 @@ export function requireMember(options: { fetchKeys?: typeof fetch } = {}) {
       throw notSignedIn();
     } catch (error) {
       if (error instanceof AuthError) {
+        if (error.setCookie) {
+          c.header("Set-Cookie", error.setCookie, { append: true });
+        }
         return c.json(error.body(), error.status);
       }
       throw error;

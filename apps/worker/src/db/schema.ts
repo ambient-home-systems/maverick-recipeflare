@@ -451,3 +451,68 @@ export const recipeSearch = sqliteTable("recipe_search", {
   /** Names of the recipe's categories, tags and tools. */
   organizers: text("organizers").notNull().default(""),
 });
+
+/**
+ * A member's passkey: the public half of a WebAuthn credential (docs/sign-in-plan.md §4.1).
+ * The private half never leaves the member's device or password manager.
+ */
+export const passkeys = sqliteTable(
+  "passkeys",
+  {
+    id: id(),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    /** The credential's own ID, base64url, as the phone names it when signing in. */
+    credentialId: text("credential_id").notNull().unique(),
+    /** The COSE public key, base64url. */
+    publicKey: text("public_key").notNull(),
+    /** The signature counter the passkey last reported. Kept, not enforced: synced passkeys report nought. */
+    counter: integer("counter").notNull().default(0),
+    /** How the phone said it can be reached (`internal`, `hybrid`, …), as a JSON array. */
+    transports: text("transports").notNull().default("[]"),
+    /** Whether a password manager keeps a copy, so a new phone may have it. */
+    backedUp: integer("backed_up", { mode: "boolean" }).notNull().default(false),
+    /** What the member calls it; at first, the device it was made on. */
+    name: text("name").notNull(),
+    createdAt: createdAt(),
+    lastUsedAt: text("last_used_at"),
+  },
+  (t) => [index("passkeys_member_idx").on(t.memberId)],
+);
+
+/**
+ * A device signed in with a passkey. The cookie holds a random token; this row holds
+ * only its SHA-256, so a read of the database cannot sign anyone in.
+ */
+export const sessions = sqliteTable(
+  "sessions",
+  {
+    id: id(),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull().unique(),
+    /** Where it began, in words ("Safari on iPhone"), for the member's list of sessions. */
+    deviceName: text("device_name").notNull(),
+    createdAt: createdAt(),
+    lastUsedAt: text("last_used_at").notNull(),
+    /** Moved on as the session is used, at most once a day. */
+    expiresAt: text("expires_at").notNull(),
+  },
+  (t) => [index("sessions_member_idx").on(t.memberId)],
+);
+
+/**
+ * A challenge the Worker gave a phone to sign: used once, within five minutes, for
+ * the purpose it was given for. `member_id` is who a passkey is being made for; it has
+ * no foreign key, because setting up an empty install names a member not yet made.
+ */
+export const authChallenges = sqliteTable("auth_challenges", {
+  id: id(),
+  challenge: text("challenge").notNull().unique(),
+  /** `sign-in`, `setup` or `register`. */
+  purpose: text("purpose").notNull(),
+  memberId: text("member_id"),
+  expiresAt: text("expires_at").notNull(),
+});

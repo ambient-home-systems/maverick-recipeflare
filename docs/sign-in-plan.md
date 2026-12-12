@@ -2,7 +2,7 @@
 
 12 Dec 2026. Companion to the [build plan](build-plan.md), which stays the source of truth for scope, architecture, roadmap and decisions except where this plan records the owner amending one; to the [implementation plan for Phases 0 and 1](implementation-plan.md), whose auth middleware, identity providers and members this builds on; and to the [Phase 3 plan](phase-3-plan.md), whose checks of the ways a link arrives (T3.7 to T3.9) were left for this work. This document turns the replacement of Cloudflare Access on our install into buildable work.
 
-**Status. The owner approved this plan on 12 Dec 2026, with every default of [section 10](#10-decisions-for-the-owner) standing.** Nothing in it is built yet. On 12 Dec 2026 the owner asked to replace Access before going on with Phase 5's share links (T5.7), rather than build a way around Access for them that would be thrown away. T5.7 waits for this plan's cutover; the rest of Phase 5 is unchanged.
+**Status. The owner approved this plan on 12 Dec 2026, with every default of [section 10](#10-decisions-for-the-owner) standing.** T6.1, passkeys and sessions in the API, is built (see [As built](#as-built)). On 12 Dec 2026 the owner asked to replace Access before going on with Phase 5's share links (T5.7), rather than build a way around Access for them that would be thrown away. T5.7 waits for this plan's cutover; the rest of Phase 5 is unchanged.
 
 ## Contents
 
@@ -152,8 +152,8 @@ The Shortcut cannot use a passkey or a cookie. It sends a link with a device tok
 | Table | Columns | Notes |
 | --- | --- | --- |
 | `passkeys` | `id`, `member_id`, `credential_id` (unique), `public_key`, `counter`, `transports`, `backed_up`, `name`, `created_at`, `last_used_at` | `credential_id` and `public_key` as base64url text |
-| `sessions` | `id`, `member_id`, `token_hash` (unique), `device_name`, `created_at`, `last_used_at`, `expires_at` | Rows past `expires_at` are deleted by the scheduled sweep that already removes old files |
-| `auth_challenges` | `id`, `challenge`, `purpose`, `member_id`, `invite_id`, `expires_at` | One use; deleted when answered or past five minutes |
+| `sessions` | `id`, `member_id`, `token_hash` (unique), `device_name`, `created_at`, `last_used_at`, `expires_at` | Rows past `expires_at` are deleted in the batch that starts a session: the app has no scheduled sweep |
+| `auth_challenges` | `id`, `challenge`, `purpose`, `member_id`, `expires_at` | One use; deleted when answered, or with ended sessions once past five minutes. T6.2 adds `invite_id` |
 | `invites` | `id`, `token_hash` (unique), `member_id` (null for a new member), `created_by`, `created_at`, `expires_at`, `used_at`, `canceled_at` | |
 | `device_tokens` | `id`, `member_id`, `name`, `token_hash` (unique), `scope`, `created_at`, `last_used_at`, `revoked_at` | `scope` is `import` for now, validated in the schema |
 
@@ -259,3 +259,17 @@ Each task is one pull request with its ID in the title. Hours are estimates and 
 | T6.5 | **Connected, end to end and accessibility.** The screens on real data, the band, signing out clears the device | §8.3's end-to-end specs with the virtual authenticator; no serious or critical accessibility finding on the new screens | 6 |
 | T6.6 | **The cutover** (needs you). Staging, then production, as §9; the docs | Each member signs in with a passkey on their phone as the installed app; the Shortcut sends a link with its device token; Access removed; operations, CLAUDE.md and the build plan say how it is | 3 plus fixes |
 | T6.7 | **The ways-in checks** (needs you). T3.7 to T3.9, on production | As the Phase 3 plan states them, and the gate of decision 10 | 1 |
+
+## As built
+
+### T6.1 Passkeys and sessions in the API
+
+- **The library works in workerd.** `@simplewebauthn/server` 14.2.0 makes and checks passkeys in the Worker tests with no `nodejs_compat` change, against `test/softPasskey.ts`, a software authenticator taken from NoteFlare's tests (MIT, its notice kept): a real P-256 key and the WebAuthn bytes built by hand.
+- **Routes:** as [§7.3](#73-the-api), with two changes. The setup routes take the first owner's `name` with the options too, so that the password manager keeps the passkey under it. And `/auth/state` answers on every install, to say whether passkeys are on; every other sign-in route answers 404 unless `AUTH_PROVIDERS` names `session`. `/auth/refresh`, Access's way back in, still answers on an install that keeps Access.
+- **The provider is `session`.** An identity a provider gives is now an email or a member it found itself; a member is never made from the second. The request's session is on the context as `sessionId`, so that signing out ends it and the member's list marks it.
+- **The cookie** is set again when a session is moved on, at most once a day, and cleared when a session is refused. On localhost it is `recipeflare`, with no `Secure`, and a page on another localhost port (Vite's) is an origin a passkey may come from.
+- **Size.** The Worker's upload grows from 327 KiB to 465 KiB, gzipped, measured by the deploy dry run; the limit on Workers Paid is 10 MB.
+- **Limits:** the `AUTH_LIMIT` binding, ten a minute, per address and per kind (sign-in, setup), in both configurations of the Wrangler file, with a namespace of its own for staging. It counts in the Worker tests and in `wrangler dev`.
+- **Settings:** `AUTH_PROVIDERS` (a GitHub environment variable) and `SETUP_SECRET` (a secret) are passed by both workflows and the deploy script. Neither is set yet on staging or production, so nothing changes there until T6.6.
+- **A member adding a passkey** needs only their session, as the plan says: no second proof. NoteFlare asks for its passphrase there because a passkey there also unlocks encrypted notes; nothing here is encrypted that way.
+- **Not built here:** the invites (T6.2), device tokens (T6.3) and the screens (T6.4, T6.5). Nothing in the web app uses these routes yet.

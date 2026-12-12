@@ -23,6 +23,11 @@ export type AuthSettings = {
    * address, as a JSON object. A Worker secret. See `auth/serviceToken.ts`.
    */
   ACCESS_SERVICE_TOKENS?: string;
+  /**
+   * The setup secret (docs/sign-in-plan.md §5.3): makes the first owner of an empty
+   * install, and lets the owner make a passkey when every one is lost. A Worker secret.
+   */
+  SETUP_SECRET?: string;
 };
 
 export type AppEnv = {
@@ -30,6 +35,8 @@ export type AppEnv = {
   Variables: {
     /** The signed-in member. Set by the auth middleware; route handlers read identity from here only. */
     member: Member;
+    /** The passkey session the request came with, when it came with one. */
+    sessionId?: string;
   };
 };
 
@@ -38,7 +45,15 @@ export type AppEnv = {
  * belong to someone who is already a member: it never makes one, not even the
  * household's first.
  */
-export type Identity = { email: string; existingOnly?: boolean };
+export type Identity =
+  | { email: string; existingOnly?: boolean }
+  | {
+      /** A member the provider found itself, by a session or a token. It is never made here. */
+      member: Member;
+      sessionId?: string;
+      /** A cookie to send back with the answer: a session moved on. */
+      setCookie?: string;
+    };
 
 /**
  * One way of signing in. It looks at the whole request and answers with an
@@ -56,12 +71,15 @@ type AuthStatus = 401 | 403 | 500 | 503;
 export class AuthError extends Error {
   readonly status: AuthStatus;
   readonly code: string;
+  /** A cookie to send with the refusal: one that clears a session that has ended. */
+  readonly setCookie: string | undefined;
 
-  constructor(status: AuthStatus, code: string, message: string) {
+  constructor(status: AuthStatus, code: string, message: string, setCookie?: string) {
     super(message);
     this.name = "AuthError";
     this.status = status;
     this.code = code;
+    this.setCookie = setCookie;
   }
 
   body(): ErrorBody {

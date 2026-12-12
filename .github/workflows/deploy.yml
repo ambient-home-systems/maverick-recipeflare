@@ -81,6 +81,10 @@ jobs:
           ACCESS_SERVICE_TOKENS: ${{ secrets.ACCESS_SERVICE_TOKENS }}
           # Optional environment variable; unset means yes.
           AUTH_AUTO_ENROLL: ${{ vars.AUTH_AUTO_ENROLL }}
+          # Optional environment variable: the ways in that are on. Unset means Access.
+          AUTH_PROVIDERS: ${{ vars.AUTH_PROVIDERS }}
+          # Optional secret: makes the first owner, and is the owner's way back in.
+          SETUP_SECRET: ${{ secrets.SETUP_SECRET }}
           # Optional environment variables; unset means the defaults.
           AI_PROFILE: ${{ vars.AI_PROFILE }}
           AI_GATEWAY: ${{ vars.AI_GATEWAY }}
