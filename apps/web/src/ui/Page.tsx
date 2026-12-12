@@ -29,7 +29,7 @@ export function Page({
       id={id}
       role={labelledBy ? "tabpanel" : undefined}
       aria-labelledby={labelledBy}
-      className={`mx-3 mb-6 border border-rule bg-surface md:mx-6 ${joined ? "" : "mt-3 md:mt-6"}`}
+      className={`mx-3 mb-6 border border-rule bg-surface md:mx-6 print:m-0 print:border-0 ${joined ? "" : "mt-3 md:mt-6"}`}
     >
       <div
         className={`flex justify-between gap-x-4 gap-y-1 border-b-2 border-red-line px-4 pt-4 pb-2 ${

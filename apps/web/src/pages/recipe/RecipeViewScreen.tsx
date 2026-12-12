@@ -16,6 +16,7 @@ import {
   ExternalLink,
   Paperclip,
   Pencil,
+  Printer,
   Trash2,
 } from "lucide-react";
 import { useState } from "react";
@@ -81,6 +82,8 @@ type RecipeViewScreenProps = {
   /** Without a handler, the button is not offered. */
   onCook?: (recipe: Recipe) => void;
   onEdit?: (recipe: Recipe) => void;
+  /** Opens the browser's own print. The printed page is the recipe alone, at the scale and in the measures on screen. */
+  onPrint?: () => void;
   /** Called once the cook has confirmed. */
   onDelete?: (recipe: Recipe) => void;
   /** True while the delete is under way. */
@@ -100,7 +103,11 @@ const SKELETON_LINES = ["a", "b", "c", "d", "e", "f", "g"];
 
 /** A title inside a part: "For the gravy". */
 function SubHead({ title }: { title: string }) {
-  return <h3 className="border-t border-rule px-4 pt-3 pb-1 text-base font-bold">{title}</h3>;
+  return (
+    <h3 className="border-t border-rule px-4 pt-3 pb-1 text-base font-bold print:break-after-avoid">
+      {title}
+    </h3>
+  );
 }
 
 /** What goes with a recipe when it is deleted, as words after its title: " and its photos". */
@@ -138,6 +145,7 @@ export function RecipeViewScreen({
   listTo,
   onCook,
   onEdit,
+  onPrint,
   onDelete,
   deleting = false,
   deleteFailed = false,
@@ -279,6 +287,10 @@ export function RecipeViewScreen({
     return url ? [{ ...thumb, url }] : [];
   });
 
+  // On paper the cover stands small beside the words; the thumbnail is already on its way for the screen.
+  const cover = photoAssets.find((asset) => asset.role === "cover") ?? photoAssets[0];
+  const printedCover = cover ? photoUrl(cover, "thumb") : undefined;
+
   const facts = recipeFacts(recipe, scale);
   const nutrition = nutritionFacts(recipe.nutrition);
   const host = linkHost(recipe.sourceUrl);
@@ -305,34 +317,43 @@ export function RecipeViewScreen({
         asideBeside
         aside={
           household?.onFavorite ? (
-            <FavoriteToggle
-              favorite={recipe.mine.favorite}
-              onFavorite={household.onFavorite}
-              changes={markChanges}
-              offline={offline}
-            />
+            <div className="print:hidden">
+              <FavoriteToggle
+                favorite={recipe.mine.favorite}
+                onFavorite={household.onFavorite}
+                changes={markChanges}
+                offline={offline}
+              />
+            </div>
           ) : undefined
         }
       >
+        {/* Nothing about this device, this session or the household is printed: only the recipe. */}
         {offline ? (
-          <Notice icon={<CloudOff aria-hidden="true" size="1.125rem" className="flex-none" />}>
-            You are offline. This is the copy saved on this device; editing and deleting need a
-            connection.
-          </Notice>
+          <div className="print:hidden">
+            <Notice icon={<CloudOff aria-hidden="true" size="1.125rem" className="flex-none" />}>
+              You are offline. This is the copy saved on this device; editing and deleting need a
+              connection.
+            </Notice>
+          </div>
         ) : null}
 
         {deleteFailed ? (
-          <Notice problem>The recipe could not be deleted. Nothing has changed.</Notice>
+          <div className="print:hidden">
+            <Notice problem>The recipe could not be deleted. Nothing has changed.</Notice>
+          </div>
         ) : null}
 
         {household ? (
-          <RecipeMarks
-            recipe={recipe}
-            today={household.today}
-            onRate={household.onRate}
-            changes={markChanges}
-            offline={offline}
-          />
+          <div className="print:hidden">
+            <RecipeMarks
+              recipe={recipe}
+              today={household.today}
+              onRate={household.onRate}
+              changes={markChanges}
+              offline={offline}
+            />
+          </div>
         ) : null}
 
         {titleOnly ? (
@@ -346,7 +367,7 @@ export function RecipeViewScreen({
         ) : null}
 
         {recipe.description || recipe.sourceName || host || thumbs.length > 0 ? (
-          <div className="grid gap-4 px-4 py-4 md:grid-cols-[1fr_auto] md:gap-6">
+          <div className="grid gap-4 px-4 py-4 md:grid-cols-[1fr_auto] md:gap-6 print:grid-cols-[1fr_auto]!">
             <div className="min-w-0">
               {recipe.description ? <p className="max-w-[60ch]">{recipe.description}</p> : null}
               {recipe.sourceName || host ? (
@@ -366,15 +387,23 @@ export function RecipeViewScreen({
                       className="inline-flex min-h-touch items-center gap-1.5 font-semibold"
                     >
                       {host}
-                      <ExternalLink aria-hidden="true" size="1rem" />
+                      <ExternalLink aria-hidden="true" size="1rem" className="print:hidden" />
                       <span className="sr-only">(opens the original page)</span>
                     </a>
                   ) : null}
                 </p>
               ) : null}
             </div>
+            {printedCover ? (
+              <img
+                src={printedCover}
+                alt=""
+                data-printed-cover
+                className="hidden size-28 rounded-sm border border-rule object-cover print:block"
+              />
+            ) : null}
             {thumbs.length > 0 ? (
-              <ul className="flex flex-wrap gap-x-5 gap-y-3 md:flex-nowrap md:gap-4">
+              <ul className="flex flex-wrap gap-x-5 gap-y-3 md:flex-nowrap md:gap-4 print:hidden">
                 {thumbs.map((thumb) => (
                   <li key={thumb.group}>
                     <button
@@ -422,21 +451,22 @@ export function RecipeViewScreen({
         <div className="@container">
           <div
             className={
+              // On paper, one column: ingredients, then steps.
               hasIngredients && hasSteps
-                ? "@[44rem]:grid @[44rem]:grid-cols-[23rem_minmax(0,1fr)]"
+                ? "@[44rem]:grid @[44rem]:grid-cols-[23rem_minmax(0,1fr)] print:block!"
                 : undefined
             }
           >
             {hasIngredients ? (
               <section
                 aria-labelledby="ingredients-heading"
-                className="@[44rem]:border-r @[44rem]:border-rule"
+                className="@[44rem]:border-r @[44rem]:border-rule print:border-r-0!"
               >
-                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-rule bg-surface-sunk px-4 py-2">
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-rule bg-surface-sunk px-4 py-2 print:break-after-avoid">
                   <h2 id="ingredients-heading" className="text-lg font-bold">
                     Ingredients
                   </h2>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-2 print:hidden">
                     <ScaleControl scale={scale} onScale={onScale} />
                     {offerUnits && onUnits ? (
                       <UnitsControl units={units} onUnits={onUnits} />
@@ -467,7 +497,7 @@ export function RecipeViewScreen({
                       {section.items.map((item) => (
                         <li
                           key={item.id}
-                          className="flex flex-wrap items-baseline gap-x-2 border-t border-rule px-4 py-2"
+                          className="flex flex-wrap items-baseline gap-x-2 border-t border-rule px-4 py-2 print:break-inside-avoid"
                         >
                           <span>
                             <IngredientText item={item} scale={scale} measures={measures} />
@@ -487,7 +517,7 @@ export function RecipeViewScreen({
             {hasSteps ? (
               <section aria-labelledby="steps-heading">
                 {/* Beside the ingredients, the band is as tall as theirs, which holds the scale switch. */}
-                <div className="border-t border-rule bg-surface-sunk px-4 py-2 @[44rem]:flex @[44rem]:min-h-[4.375rem] @[44rem]:items-center">
+                <div className="border-t border-rule bg-surface-sunk px-4 py-2 @[44rem]:flex @[44rem]:min-h-[4.375rem] @[44rem]:items-center print:min-h-0! print:break-after-avoid">
                   <h2 id="steps-heading" className="text-lg font-bold">
                     Steps
                   </h2>
@@ -498,7 +528,10 @@ export function RecipeViewScreen({
                     {section.title ? <SubHead title={section.title} /> : null}
                     <ol>
                       {section.steps.map((step, number) => (
-                        <li key={step.id} className="flex gap-3 border-t border-rule px-4 py-3">
+                        <li
+                          key={step.id}
+                          className="flex gap-3 border-t border-rule px-4 py-3 print:break-inside-avoid"
+                        >
                           <span
                             aria-hidden="true"
                             className="w-6 flex-none text-lg font-bold leading-snug"
@@ -523,7 +556,10 @@ export function RecipeViewScreen({
           <section aria-label="Notes">
             <SectionHead title="Notes" />
             {recipe.notes.map((note) => (
-              <div key={note.id} className="border-t border-rule px-4 py-3">
+              <div
+                key={note.id}
+                className="border-t border-rule px-4 py-3 print:break-inside-avoid"
+              >
                 {note.title ? <h3 className="font-semibold">{note.title}</h3> : null}
                 <p className="max-w-[62ch]">{note.text}</p>
               </div>
@@ -532,7 +568,7 @@ export function RecipeViewScreen({
         ) : null}
 
         {attachments.length > 0 ? (
-          <section aria-label="Attachments">
+          <section aria-label="Attachments" className="print:hidden">
             <SectionHead title="Attachments" />
             {offline ? (
               <p className="border-t border-rule px-4 py-2 text-sm">
@@ -579,7 +615,7 @@ export function RecipeViewScreen({
         ) : null}
 
         {nutrition.length > 0 ? (
-          <details className="group border-t border-rule">
+          <details className="group border-t border-rule print:hidden">
             <summary className="transition-rf flex min-h-touch cursor-pointer list-none items-center justify-between gap-3 bg-surface-sunk px-4 text-lg font-bold hover:bg-surface [&::-webkit-details-marker]:hidden">
               Nutrition
               <ChevronDown
@@ -603,7 +639,7 @@ export function RecipeViewScreen({
         ) : null}
 
         {recipe.tags.length > 0 || recipe.tools.length > 0 ? (
-          <div className="grid gap-3 border-t border-rule px-4 py-4">
+          <div className="grid gap-3 border-t border-rule px-4 py-4 print:hidden">
             {recipe.tags.length > 0 ? (
               <div>
                 <h2 className="mb-1.5 text-sm font-semibold">Tags</h2>
@@ -632,36 +668,40 @@ export function RecipeViewScreen({
         ) : null}
 
         {household?.me && household.timeline !== undefined ? (
-          <MadeItTimeline
-            entries={household.timeline}
-            me={household.me}
-            today={household.today}
-            photoUrl={photoUrl}
-            onViewPhoto={(entry) =>
-              setViewing({
-                group: "made",
-                index: Math.max(0, madeWithPhotos.indexOf(entry)),
-              })
-            }
-            onAdd={household.onAddMade}
-            onChange={household.onChangeMade}
-            onDelete={household.onDeleteMade}
-            offline={offline}
-          />
+          <div className="print:hidden">
+            <MadeItTimeline
+              entries={household.timeline}
+              me={household.me}
+              today={household.today}
+              photoUrl={photoUrl}
+              onViewPhoto={(entry) =>
+                setViewing({
+                  group: "made",
+                  index: Math.max(0, madeWithPhotos.indexOf(entry)),
+                })
+              }
+              onAdd={household.onAddMade}
+              onChange={household.onChangeMade}
+              onDelete={household.onDeleteMade}
+              offline={offline}
+            />
+          </div>
         ) : null}
         {household?.me && household.comments !== undefined ? (
-          <RecipeComments
-            comments={household.comments}
-            me={household.me}
-            today={household.today}
-            onAdd={household.onAddComment}
-            onChange={household.onChangeComment}
-            onDelete={household.onDeleteComment}
-            offline={offline}
-          />
+          <div className="print:hidden">
+            <RecipeComments
+              comments={household.comments}
+              me={household.me}
+              today={household.today}
+              onAdd={household.onAddComment}
+              onChange={household.onChangeComment}
+              onDelete={household.onDeleteComment}
+              offline={offline}
+            />
+          </div>
         ) : null}
 
-        <div className="border-t border-rule px-4 py-4">
+        <div className="border-t border-rule px-4 py-4 print:hidden">
           <Button
             variant="quiet"
             icon={<Trash2 aria-hidden="true" size="1.25rem" />}
@@ -675,8 +715,8 @@ export function RecipeViewScreen({
 
         {/* The screen's main actions stay within reach of a thumb, above the navigation. */}
         {/* It sticks only on a screen tall enough to spare the room: not on a phone held sideways, nor with very large text. */}
-        {(canCook && onCook) || onEdit ? (
-          <div className="bottom-[var(--rf-nav-height)] z-[5] flex flex-wrap gap-2 border-t border-rule-strong bg-surface px-4 py-2.5 [@media(min-height:36rem)]:sticky">
+        {(canCook && onCook) || onEdit || (onPrint && !titleOnly) ? (
+          <div className="bottom-[var(--rf-nav-height)] z-[5] flex flex-wrap gap-2 border-t border-rule-strong bg-surface px-4 py-2.5 print:hidden [@media(min-height:36rem)]:sticky">
             {canCook && onCook ? (
               <Button
                 className="flex-1 md:flex-none md:px-10"
@@ -696,6 +736,16 @@ export function RecipeViewScreen({
                 onClick={() => onEdit(recipe)}
               >
                 Edit
+              </Button>
+            ) : null}
+            {/* Printing needs no connection: the page is already here. */}
+            {onPrint && !titleOnly ? (
+              <Button
+                variant="quiet"
+                icon={<Printer aria-hidden="true" size="1.25rem" />}
+                onClick={onPrint}
+              >
+                Print
               </Button>
             ) : null}
           </div>

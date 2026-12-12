@@ -102,7 +102,7 @@ export function AppShell() {
 
       <nav
         aria-label="Main"
-        className="shell-rail sticky bottom-0 z-10 order-last box-border flex h-[var(--rf-nav-height)] gap-1 border-t border-rule bg-surface px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:top-0 md:order-first md:h-dvh md:w-56 md:flex-none md:flex-col md:border-t-0 md:bg-shell md:px-3 md:pt-0"
+        className="shell-rail sticky bottom-0 z-10 print:hidden order-last box-border flex h-[var(--rf-nav-height)] gap-1 border-t border-rule bg-surface px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:top-0 md:order-first md:h-dvh md:w-56 md:flex-none md:flex-col md:border-t-0 md:bg-shell md:px-3 md:pt-0"
       >
         <Link
           to="/"
@@ -123,7 +123,7 @@ export function AppShell() {
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Above the header, so the header and a page's search band stay one piece. */}
         <SessionNotice />
-        <header className="on-shell bg-shell px-4 pb-1 pt-[max(0.25rem,env(safe-area-inset-top))] text-on-shell md:hidden [.session-notice+&]:pt-1">
+        <header className="on-shell bg-shell px-4 print:hidden pb-1 pt-[max(0.25rem,env(safe-area-inset-top))] text-on-shell md:hidden [.session-notice+&]:pt-1">
           <Link
             to="/"
             className="inline-flex min-h-touch items-center text-xl font-bold text-on-shell no-underline"

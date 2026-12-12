@@ -130,3 +130,26 @@ describe("sizes", () => {
     expect(rem * 16).toBeGreaterThanOrEqual(20);
   });
 });
+
+describe("on paper", () => {
+  const start = css.indexOf("@media print {");
+  const block = css.slice(start, css.indexOf("}\n}", start));
+  const printed = new Map(
+    [...block.matchAll(/(--rf-[a-z0-9-]+):\s*(#[0-9a-f]{6})\s*;/g)].map(
+      (match) => [match[1] as string, match[2] as string] as const,
+    ),
+  );
+
+  it("prints both themes in the light kitchen's colors", () => {
+    expect(block).toContain(':root[data-theme="dark"]');
+    for (const [token, value] of light) {
+      expect(printed.get(token), token).toBe(token === "--rf-ground" ? "#ffffff" : value);
+    }
+  });
+
+  it("is ink on white", () => {
+    expect(printed.get("--rf-surface")).toBe("#ffffff");
+    expect(printed.get("--rf-ground")).toBe("#ffffff");
+    expect(contrast(printed.get("--rf-ink") as string, "#ffffff")).toBeGreaterThanOrEqual(7);
+  });
+});

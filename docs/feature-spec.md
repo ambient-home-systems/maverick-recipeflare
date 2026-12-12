@@ -134,10 +134,10 @@ How one recipe is shown for reading. Drawn as a mock screen in T0.8.
 - Steps are numbered, and the numbering restarts in each section.
 - Nutrition is folded away under its heading and lists only the values that were entered.
 - Tags and tools are shown as filters: pressing one opens the list narrowed to it.
-- "Cook" and "Edit" stay at the bottom of the screen, above the navigation, within reach of a thumb. On a short screen, such as a phone held sideways or one set to very large text, the bar stays at the end of the page instead, so it does not crowd out the recipe. "Cook" is absent from a recipe with nothing to cook from, and Edit is then the main action.
+- "Cook" and "Edit" stay at the bottom of the screen, above the navigation, within reach of a thumb. On a short screen, such as a phone held sideways or one set to very large text, the bar stays at the end of the page instead, so it does not crowd out the recipe. "Cook" is absent from a recipe with nothing to cook from, and Edit is then the main action. Since Phase 5 a quiet "Print" sits beside them ([section 15](#15-printing-a-recipe-phase-5)).
 - On a wide screen, such as a tablet on its side, the ingredients stay beside the steps.
 - "Delete recipe" is at the end of the page. It asks first, naming the recipe and saying that its photos go too ([§9](#9-deleting-and-undoing)).
-- Offline, the recipe is shown from the device's copy with a band saying so. Cook still works; Edit and Delete are turned off.
+- Offline, the recipe is shown from the device's copy with a band saying so. Cook and Print still work; Edit and Delete are turned off.
 - An address that leads to no recipe says the recipe may have been renamed or deleted and links to the list. A recipe that could not be loaded says so once and offers "Try again".
 - A delete that does not go through says so at the top of the recipe, which stays on screen unchanged.
 - When the session has run out and the device has no copy of the recipe, the page says so; the way back in is the band at the top of every page.
@@ -412,3 +412,12 @@ Built in T5.5. The [Phase 5 plan](phase-5-plan.md), section 5.1 and "As built", 
 - **An oven temperature** a step states with its scale gets the other scale beside it: "Heat the oven to 425°F (220 °C)". The step's own words are never changed.
 - **Manage, Units** gives each unit "Measures" (US, Metric or neither), "Counted in" (milliliters for a volume, grams for a weight, or not a set amount) and "How much one is". The units every household starts with come filled in.
 - **Offline** it works the same: the rule runs on the device, from the units the device keeps.
+
+## 15. Printing a recipe (Phase 5)
+
+Built in T5.6.
+
+- **Print** is in the recipe's action bar, beside Cook and Edit, and opens the browser's own print. It works with no connection. A recipe that is only a title has none.
+- **The paper holds the recipe alone**, in one column: title, description and "From", the cover picture small, times and servings, ingredients, steps and notes. Nothing of the app around it, no buttons, and none of what the household keeps beside it (the favorite, the stars, the made-it timeline, the comments), nor attachments, nutrition, tags or tools.
+- **It prints as it is shown**: at the scale and in the measures chosen, and says so in the bands under Ingredients ("Doubled.", "In metric measures.").
+- **Ink on white**, whichever theme the app is in.

@@ -35,7 +35,7 @@ export function DividerTabs({ label, tabs, selectedId, onSelect, panelId }: Divi
       // The whole row sits one pixel over the stack's top rule. The selected
       // divider has no bottom edge, so it breaks the rule and joins the stack;
       // the others draw the rule along their own bottom edge.
-      className="relative z-[1] -mb-px flex items-end gap-0.5 overflow-x-auto px-3 pt-3 [scrollbar-width:none] md:px-6 md:pt-6"
+      className="relative z-[1] -mb-px flex items-end gap-0.5 overflow-x-auto px-3 pt-3 [scrollbar-width:none] md:px-6 md:pt-6 print:hidden"
     >
       {tabs.map((tab, index) => {
         const selected = tab.id === selectedId;
@@ -93,7 +93,7 @@ export function DividerLinks({
   return (
     <nav
       aria-label={label}
-      className="relative z-[1] -mb-px flex items-end gap-0.5 overflow-x-auto px-3 pt-3 [scrollbar-width:none] md:px-6 md:pt-6"
+      className="relative z-[1] -mb-px flex items-end gap-0.5 overflow-x-auto px-3 pt-3 [scrollbar-width:none] md:px-6 md:pt-6 print:hidden"
     >
       {links.map((link, index) => (
         <Link

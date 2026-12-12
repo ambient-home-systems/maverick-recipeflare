@@ -100,6 +100,46 @@
   --rf-scrim: rgb(0 0 0 / 0.62);
 }
 
+/*
+ * On paper the page is ink on white whatever the theme: the light kitchen's
+ * colors, restated, with white for the ground. tokens.test.ts holds each to its
+ * light value.
+ */
+@media print {
+  :root,
+  :root[data-theme="dark"] {
+    color-scheme: light;
+    --rf-ink: #14263f;
+    --rf-shell: #17304f;
+    --rf-shell-raised: #2c4a70;
+    --rf-on-shell: #f4f8fc;
+    --rf-primary: #17304f;
+    --rf-primary-press: #0f2238;
+    --rf-on-primary: #f4f8fc;
+    --rf-ground: #ffffff;
+    --rf-surface: #ffffff;
+    --rf-surface-sunk: #f1f5fa;
+    --rf-rule: #a9c1dc;
+    --rf-rule-strong: #5b7ba2;
+    --rf-red-fill: #c8372d;
+    --rf-red-fill-press: #a82c24;
+    --rf-on-red: #ffffff;
+    --rf-red-line: #c8372d;
+    --rf-stock-buff: #edc96b;
+    --rf-stock-salmon: #f3a892;
+    --rf-stock-sky: #9fc8ea;
+    --rf-stock-mint: #a9dcbd;
+    --rf-stock-lilac: #cbb9e6;
+    --rf-stock-plain: #d6e2ef;
+    --rf-on-stock: #14263f;
+    --rf-focus: #1552c7;
+    --rf-focus-on-shell: #ffffff;
+    --rf-notice: #fbefc9;
+    --rf-on-notice: #14263f;
+    --rf-skeleton: #dfe8f2;
+  }
+}
+
 :root {
   /* Type: one face, chosen for reading at arm's length. Sizes are fixed rem steps. */
   --rf-font:

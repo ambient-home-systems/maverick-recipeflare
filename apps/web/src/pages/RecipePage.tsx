@@ -136,6 +136,7 @@ export function RecipePage() {
       offline={!online}
       household={household}
       listTo="/"
+      onPrint={() => window.print()}
       onCook={(target) =>
         navigate({
           to: "/recipes/$slug/cook",

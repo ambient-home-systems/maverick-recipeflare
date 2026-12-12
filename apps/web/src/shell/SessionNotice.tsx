@@ -44,7 +44,7 @@ export function SessionNotice() {
     <div
       role="status"
       // First on the page, so on a phone it is the part that clears the notch.
-      className="session-notice flex flex-wrap items-center gap-x-4 gap-y-1 bg-notice px-4 pt-[max(0.375rem,env(safe-area-inset-top))] pb-1.5 text-sm font-semibold text-on-notice md:pt-1.5"
+      className="session-notice flex flex-wrap print:hidden items-center gap-x-4 gap-y-1 bg-notice px-4 pt-[max(0.375rem,env(safe-area-inset-top))] pb-1.5 text-sm font-semibold text-on-notice md:pt-1.5"
     >
       <p className="flex min-w-0 flex-1 basis-56 items-start gap-2 py-1">
         <LogIn aria-hidden="true" size="1.125rem" className="mt-px flex-none" />

@@ -18,7 +18,7 @@ export function SectionHead({
 }) {
   return (
     <div
-      className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-rule bg-surface-sunk px-4 py-2 ${className}`}
+      className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-rule bg-surface-sunk px-4 py-2 print:break-after-avoid ${className}`}
     >
       <h2 id={id} className="text-lg font-bold">
         {title}

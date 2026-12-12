@@ -63,6 +63,7 @@ export function MockRecipe() {
         household={household}
         offline={scene === "offline"}
         listTo="/mock/list"
+        onPrint={() => window.print()}
         onCook={(recipe) =>
           navigate({
             to: "/mock/cook/$slug",
@@ -78,7 +79,7 @@ export function MockRecipe() {
 
       <aside
         aria-label="Mock controls"
-        className="mx-3 mb-6 border border-dashed border-rule-strong px-4 py-3 md:mx-6"
+        className="print:hidden mx-3 mb-6 border border-dashed border-rule-strong px-4 py-3 md:mx-6"
       >
         <h2 className="text-base font-bold">Mock controls</h2>
         <p className="mt-1 text-sm">
