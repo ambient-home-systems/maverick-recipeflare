@@ -511,8 +511,37 @@ export const sessions = sqliteTable(
 export const authChallenges = sqliteTable("auth_challenges", {
   id: id(),
   challenge: text("challenge").notNull().unique(),
-  /** `sign-in`, `setup` or `register`. */
+  /** `sign-in`, `setup`, `register` or `invite`. */
   purpose: text("purpose").notNull(),
   memberId: text("member_id"),
+  /** The invite a passkey is being made with, for `invite` challenges. */
+  inviteId: text("invite_id"),
   expiresAt: text("expires_at").notNull(),
+});
+
+/**
+ * A link the owner made for someone to make a passkey with (docs/sign-in-plan.md §5.1):
+ * a new member, or a member who has lost every passkey. The link holds a random token;
+ * this row holds only its SHA-256. Used once, within seven days, unless canceled.
+ */
+export const invites = sqliteTable("invites", {
+  id: id(),
+  tokenHash: text("token_hash").notNull().unique(),
+  /** The member it adds a passkey for. Null for an invite that makes a new member. */
+  memberId: text("member_id").references(() => members.id, { onDelete: "cascade" }),
+  /** Who it is for, as the owner put it; a new member's name to start from. */
+  name: text("name"),
+  createdBy: text("created_by")
+    .notNull()
+    .references(() => members.id, { onDelete: "cascade" }),
+  createdAt: createdAt(),
+  expiresAt: text("expires_at").notNull(),
+  usedAt: text("used_at"),
+  /**
+   * The passkey using the invite made: also how a batch knows its own claim of the invite
+   * went ahead, since two answers can arrive within one millisecond. No foreign key: the
+   * passkey can be removed later and the invite stays used.
+   */
+  passkeyId: text("passkey_id"),
+  canceledAt: text("canceled_at"),
 });

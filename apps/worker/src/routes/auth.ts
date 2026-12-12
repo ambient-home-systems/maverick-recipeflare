@@ -1,7 +1,10 @@
 import {
+  AcceptInviteBody,
   AddPasskeyBody,
   type AuthState,
   deviceName,
+  type InviteInfo,
+  InviteOptionsBody,
   type Member,
   type MySignIn,
   newId,
@@ -14,7 +17,7 @@ import {
 } from "@recipeflare/schema";
 import { type Context, Hono } from "hono";
 import { createMiddleware } from "hono/factory";
-import { clearSessionCookie, memberOf, startSession } from "../auth/session";
+import { clearSessionCookie, hashToken, memberOf, startSession } from "../auth/session";
 import { type AppEnv, AuthError } from "../auth/types";
 import {
   checkNewPasskey,
@@ -101,7 +104,7 @@ async function ownerOf(db: D1Database) {
     }>();
 }
 
-async function passkeysOf(db: D1Database, memberId: string) {
+export async function passkeysOf(db: D1Database, memberId: string) {
   const { results } = await db
     .prepare("SELECT credential_id, transports FROM passkeys WHERE member_id = ?1")
     .bind(memberId)
@@ -133,6 +136,47 @@ async function keepPasskey(
       now,
     );
 }
+
+/** An invite token is 32 random bytes in base64url. */
+const INVITE_TOKEN = /^[A-Za-z0-9_-]{43}$/;
+
+/** An invite that may still be used, found by its token, with who made it and whom it is for. */
+async function openInvite(db: D1Database, token: string) {
+  if (!INVITE_TOKEN.test(token)) {
+    return null;
+  }
+  return db
+    .prepare(
+      `SELECT i.id, i.member_id, i.name, i.expires_at, c.display_name AS invited_by,
+              m.display_name AS member_name, m.email AS member_email, m.disabled_at AS member_disabled_at
+       FROM invites i
+       JOIN members c ON c.id = i.created_by
+       LEFT JOIN members m ON m.id = i.member_id
+       WHERE i.token_hash = ?1 AND i.used_at IS NULL AND i.canceled_at IS NULL AND i.expires_at > ?2`,
+    )
+    .bind(await hashToken(token), new Date().toISOString())
+    .first<{
+      id: string;
+      member_id: string | null;
+      name: string | null;
+      expires_at: string;
+      invited_by: string;
+      member_name: string | null;
+      member_email: string | null;
+      member_disabled_at: string | null;
+    }>();
+}
+
+const inviteEnded = (c: Context<AppEnv>) =>
+  c.json(
+    errorBody(
+      "invite_ended",
+      "This invite has been used, canceled or has run out. Ask for a new one",
+    ),
+    404,
+  );
+const memberDisabled = (c: Context<AppEnv>) =>
+  c.json(errorBody("member_disabled", "This member can no longer sign in"), 403);
 
 const wrongSecret = (c: Context<AppEnv>) =>
   c.json(errorBody("wrong_secret", "That is not this install's setup secret"), 403);
@@ -166,7 +210,7 @@ function refusal(c: Context<AppEnv>, error: unknown): Response {
  * group: the group shares `/auth` with routes that are not its own, such as Access's
  * `/auth/refresh`, which must still be reached.
  */
-const whenPasskeys = createMiddleware<AppEnv>(async (c, next) => {
+export const whenPasskeys = createMiddleware<AppEnv>(async (c, next) => {
   if (!passkeysOn(c.env)) {
     return notFound(c);
   }
@@ -347,6 +391,182 @@ export const authPublicRoutes = new Hono<AppEnv>()
         return alreadyKnown(c);
       }
       throw error;
+    }
+    c.header("Set-Cookie", await startSession(db, c.req.raw, member.id));
+    const body: SignedIn = { member };
+    return c.json(body);
+  })
+  .get("/invites/:token", whenPasskeys, async (c) => {
+    const stop = await limited(c, "invite");
+    if (stop) {
+      return stop;
+    }
+    const invite = await openInvite(c.env.DB, c.req.param("token"));
+    if (!invite) {
+      return inviteEnded(c);
+    }
+    const household = await c.env.DB.prepare("SELECT name FROM household LIMIT 1").first<{
+      name: string;
+    }>();
+    const body: InviteInfo = {
+      kind: invite.member_id === null ? "new" : "passkey",
+      household: household?.name ?? "Household",
+      invitedBy: invite.invited_by,
+      name: invite.member_id === null ? invite.name : invite.member_name,
+      expiresAt: invite.expires_at,
+    };
+    return c.json(body);
+  })
+  .post("/invites/:token/options", whenPasskeys, jsonBody(InviteOptionsBody), async (c) => {
+    const stop = await limited(c, "invite");
+    if (stop) {
+      return stop;
+    }
+    const db = c.env.DB;
+    const invite = await openInvite(db, c.req.param("token"));
+    if (!invite) {
+      return inviteEnded(c);
+    }
+    if (invite.member_id !== null) {
+      if (invite.member_disabled_at !== null) {
+        return memberDisabled(c);
+      }
+      const options = await registrationOptions(
+        db,
+        c.req.raw,
+        "invite",
+        {
+          id: invite.member_id,
+          name: passkeyUserName({
+            email: invite.member_email,
+            displayName: invite.member_name ?? "",
+          }),
+        },
+        await passkeysOf(db, invite.member_id),
+        Date.now(),
+        invite.id,
+      );
+      return c.json(options);
+    }
+    const name = c.req.valid("json").name ?? invite.name;
+    if (!name) {
+      return c.json(errorBody("name_needed", "Say what the household should call you"), 400);
+    }
+    // The member is made when the passkey comes back; this is the ID they will have.
+    return c.json(
+      await registrationOptions(
+        db,
+        c.req.raw,
+        "invite",
+        { id: newId(), name },
+        [],
+        Date.now(),
+        invite.id,
+      ),
+    );
+  })
+  .post("/invites/:token", whenPasskeys, jsonBody(AcceptInviteBody), async (c) => {
+    const stop = await limited(c, "invite");
+    if (stop) {
+      return stop;
+    }
+    const db = c.env.DB;
+    const invite = await openInvite(db, c.req.param("token"));
+    if (!invite) {
+      return inviteEnded(c);
+    }
+    const { name: givenName, answer } = c.req.valid("json");
+    const name = givenName ?? invite.name;
+    if (invite.member_id === null && !name) {
+      return c.json(errorBody("name_needed", "Say what the household should call you"), 400);
+    }
+    if (invite.member_id !== null && invite.member_disabled_at !== null) {
+      return memberDisabled(c);
+    }
+    const passkey = await checkNewPasskey(db, c.req.raw, "invite", answer);
+    if (
+      !passkey ||
+      passkey.inviteId !== invite.id ||
+      (invite.member_id !== null && passkey.memberId !== invite.member_id)
+    ) {
+      return passkeyRefused(c);
+    }
+    const now = new Date().toISOString();
+    const passkeyId = newId();
+    // One batch, so a passkey the household already has undoes the whole of it and leaves
+    // the invite open. The claim names this passkey, and each insert goes ahead only if
+    // the invite names it after the claim: an invite used twice at once makes one member,
+    // even when both answers carry the same time.
+    const claimed = "EXISTS (SELECT 1 FROM invites WHERE id = ?2 AND passkey_id = ?4)";
+    const statements = [
+      db
+        .prepare(
+          `UPDATE invites SET used_at = ?1, passkey_id = ?2
+           WHERE id = ?3 AND used_at IS NULL AND canceled_at IS NULL AND expires_at > ?1`,
+        )
+        .bind(now, passkeyId, invite.id),
+    ];
+    if (invite.member_id === null) {
+      statements.push(
+        db
+          .prepare(
+            `INSERT INTO members (id, email, display_name, role, created_at, updated_at)
+             SELECT ?1, NULL, ?5, 'member', ?3, ?3 WHERE ${claimed}`,
+          )
+          .bind(passkey.memberId, invite.id, now, passkeyId, name),
+      );
+    }
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO passkeys (id, member_id, credential_id, public_key, counter, transports, backed_up, name, created_at)
+           SELECT ?4, ?1, ?5, ?6, ?7, ?8, ?9, ?10, ?3 WHERE ${claimed}`,
+        )
+        .bind(
+          passkey.memberId,
+          invite.id,
+          now,
+          passkeyId,
+          passkey.credentialId,
+          passkey.publicKey,
+          passkey.counter,
+          passkey.transports,
+          passkey.backedUp ? 1 : 0,
+          deviceName(c.req.header("User-Agent")),
+        ),
+    );
+    let results: D1Result[];
+    try {
+      results = await db.batch(statements);
+    } catch (error) {
+      if (isUniqueClash(error)) {
+        return alreadyKnown(c);
+      }
+      throw error;
+    }
+    if (!results[0]?.meta.changes) {
+      return inviteEnded(c);
+    }
+    const row = await db
+      .prepare(
+        "SELECT id AS member_id, email, display_name, role, disabled_at FROM members WHERE id = ?1",
+      )
+      .bind(passkey.memberId)
+      .first<{
+        member_id: string;
+        email: string | null;
+        display_name: string;
+        role: string;
+        disabled_at: string | null;
+      }>();
+    if (!row) {
+      throw new Error("A member an invite made could not be read back");
+    }
+    let member: Member;
+    try {
+      member = memberOf(row);
+    } catch (error) {
+      return refusal(c, error);
     }
     c.header("Set-Cookie", await startSession(db, c.req.raw, member.id));
     const body: SignedIn = { member };

@@ -515,7 +515,7 @@ Index `(recipe_id, made_on)`. A photo of the dish is an `assets` row with `made_
 - **A made-it photo** is uploaded first with the role `made` and named by `photoId`. It must be a photo of the dish that nothing has yet, or that this entry already has; otherwise the answer is 400 at `photoId`. A photo an entry lets go of, or that goes with a deleted entry, is deleted, row first and file after.
 - **A cookbook's search** is checked against the household's lists as it is saved: each ID must be of the kind its field names. As it is read, each is shown by its current name; one deleted since is left out and its name, as kept, listed in `lost`.
 
-**`passkeys`**, **`sessions`** and **`auth_challenges`** — the app's own sign-in, from the [sign-in plan](sign-in-plan.md) (T6.1). Each references `members` with cascade; none references a recipe.
+**`passkeys`**, **`sessions`**, **`auth_challenges`** and **`invites`** — the app's own sign-in, from the [sign-in plan](sign-in-plan.md) (T6.1, and T6.2 for invites). Each references `members` with cascade; none references a recipe.
 
 | Table | Column | Type | Null | Notes |
 | --- | --- | --- | --- | --- |
@@ -535,9 +535,18 @@ Index `(recipe_id, made_on)`. A photo of the dish is an `assets` row with `made_
 | | `created_at`, `last_used_at`, `expires_at` | TEXT | no | `last_used_at` and `expires_at` move on at most once a day |
 | `auth_challenges` | `id` | TEXT | no | Primary key |
 | | `challenge` | TEXT | no | `UNIQUE` |
-| | `purpose` | TEXT | no | `sign-in`, `setup` or `register` |
-| | `member_id` | TEXT | yes | Whom a passkey is being made for. No foreign key: setting up an empty install names a member not yet made |
+| | `purpose` | TEXT | no | `sign-in`, `setup`, `register` or `invite` |
+| | `member_id` | TEXT | yes | Whom a passkey is being made for. No foreign key: setting up an empty install, or an invite for someone new, names a member not yet made |
+| | `invite_id` | TEXT | yes | For `invite`, the invite it was given for; a passkey made for one invite is refused by another. No foreign key, like `member_id` |
 | | `expires_at` | TEXT | no | Five minutes on. Spent by a `DELETE … RETURNING`, so it is used once |
+| `invites` | `id` | TEXT | no | Primary key |
+| | `token_hash` | TEXT | no | `UNIQUE`; the SHA-256 of the link's token, base64url. The token is shown once, as the invite is made, and never kept |
+| | `member_id` | TEXT | yes | FK `members`, cascade. The member it adds a passkey for; null for an invite that makes a new member |
+| | `name` | TEXT | yes | For a new member, the owner's word for whom it is for: the name they start from |
+| | `created_by` | TEXT | no | FK `members`, cascade: the owner who made it |
+| | `created_at`, `expires_at` | TEXT | no | Seven days apart (`INVITE_DAYS`) |
+| | `used_at`, `canceled_at` | TEXT | yes | Either ends it. Used once |
+| | `passkey_id` | TEXT | yes | The passkey using it made. The batch that uses it claims it with this ID, and each insert goes ahead only if the invite names it, so an invite used twice at once makes one member. No foreign key: the passkey can be removed and the invite stays used |
 
 Ended sessions and challenges are deleted in the batch that starts a session; nothing else sweeps them.
 
@@ -789,6 +798,12 @@ Everything is under `/api/v1` and, except health and the sign-in routes under `/
 | `GET /me/sign-in` | The member's passkeys (never their keys) and their sessions that have not ended, the one asking marked `current` | `MySignIn` |
 | `POST /me/passkeys/options`, `POST /me/passkeys` | A challenge to make a passkey for the asking member (at most 20); then `{ answer, name? }` keeps it | Options; then 201 with the `PasskeySummary`. 400 `passkey_refused`; 409 `passkey_exists`, `too_many_passkeys`; 404 unless passkeys are on |
 | `PATCH /me/passkeys/{id}`, `DELETE /me/passkeys/{id}` | Rename one from `{ name }`; remove one. The member's own only | 204, or 404 |
+| `GET /auth/invites/{token}` | Sign-in plan, T6.2. As the sign-in routes: needs no member, limited, 404 unless passkeys are on. What an invite's page says before anything is made: whether it makes a member or adds a passkey, the household, who invited, and the name to start from | `InviteInfo`; 404 `invite_ended` for a token used, canceled, run out or unknown |
+| `POST /auth/invites/{token}/options`, `POST /auth/invites/{token}` | Sign-in plan, T6.2. As above. `{ name? }`: a challenge to make a passkey for the invite's member, or for someone new (a name is needed, from the body or the invite). Then `{ name?, answer }` uses the invite: makes the member with the passkey, or adds it to theirs, and starts a session, in one batch that claims the invite | Options; then `{ member }` with the session cookie. 400 `name_needed`, `passkey_refused` (including a passkey made for another invite); 403 `member_disabled`; 404 `invite_ended`; 409 `passkey_exists`, which leaves the invite open |
+| `GET /members` | Sign-in plan, T6.2. The owner's only (403 `forbidden` for anyone else), as is every `/members` and `/invites` route. Every member, the owner first, with whether they are disabled, how many passkeys they have and when one last signed in | `MemberListResponse` |
+| `PATCH /members/{id}` | `MemberUpdate`: `displayName`, `email` (the address links are emailed from; lowercased; `null` takes it away) and `disabled`, at least one. Disabling deletes the member's sessions in the same batch | The `MemberSummary`; 409 `owner_stays` for disabling the owner, `duplicate` at `email` for an address another member has; 404 |
+| `POST /members/{id}/sign-out` | Ends every session of the member's. They stay a member, and their passkeys still sign in | 204, or 404 |
+| `GET /invites`, `POST /invites`, `DELETE /invites/{id}` | The invites still open, newest first; make one from `InviteCreate` (`memberId` for a member who needs a passkey, or `name` for someone new; 404 unless passkeys are on), good for seven days; cancel one not yet used | `InviteListResponse`; 201 with `{ invite, token }`, the token shown only now, and the app writes the link with `inviteLink()` (`/invite#<token>`); 204. 400 `validation_failed` at `memberId` for a member the household does not have; 409 `member_disabled`; 404 for an invite already used or canceled |
 | `GET /auth/refresh?return=/path` | Where "Sign in again" leads. Behind sign-in like every route, which is what brings the Access sign-in page up; once through, it redirects to `return`. Only a path within the app is accepted; anything else becomes `/` | 302 |
 | `GET /recipes` | One page of the list. `q` is the search text. `category` (one slug), `tags` and `tools` (slugs, comma-separated) and `foods` (IDs, comma-separated) are filters, and every one given must match. `favorites` (`1` or `true`) keeps the asking member's favorites only, and `minRating` (1 to 5) the recipes the household rated at least that on average (Phase 5, T5.1). `sort` is `match`, `changed`, `newest`, `title`, `rating` (the household's average, highest first) or `lastMade` (most recent first); by rating or last made, a recipe with none comes last. Left out it is best match while searching and last changed otherwise. `page` (from 1), `perPage` (1 to 100, default 30) | `{ items, page, perPage, total, libraryTotal }`; each item is a `RecipeSummary` with its cover, categories and tags, and the marks of [§4.3](#43-tables) (`mine`, `ratings`, `lastMade`), `total` counts everything that matched, and `libraryTotal` counts every recipe the household has, so the list can tell "nothing matches" from "no recipes yet" |
 | `POST /recipes` | Create from a `RecipeCreate` body. `assets`, when given, is the recipe's photos and attachments in order, each `{ id, role }`. With an `importJobId` the same save confirms that import: its assets become the recipe's and the job is marked `completed` | 201 with the `Recipe`; 400 at `importJobId` unless that import is waiting for review |

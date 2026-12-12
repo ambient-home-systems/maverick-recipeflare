@@ -25,7 +25,10 @@ import { base64url } from "./session";
 export const CHALLENGE_MS = 5 * 60 * 1000;
 
 /** What a challenge was given for. A challenge for one is refused for another. */
-export type ChallengePurpose = "sign-in" | "setup" | "register";
+export type ChallengePurpose = "sign-in" | "setup" | "register" | "invite";
+
+/** The purposes a passkey is made for. */
+export type MakingPurpose = Exclude<ChallengePurpose, "sign-in">;
 
 const RP_NAME = "Recipeflare";
 
@@ -55,13 +58,21 @@ async function keepChallenge(
   challenge: string,
   purpose: ChallengePurpose,
   memberId: string | null,
+  inviteId: string | null,
   now: number,
 ): Promise<void> {
   await db
     .prepare(
-      "INSERT INTO auth_challenges (id, challenge, purpose, member_id, expires_at) VALUES (?1, ?2, ?3, ?4, ?5)",
+      "INSERT INTO auth_challenges (id, challenge, purpose, member_id, invite_id, expires_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
     )
-    .bind(newId(), challenge, purpose, memberId, new Date(now + CHALLENGE_MS).toISOString())
+    .bind(
+      newId(),
+      challenge,
+      purpose,
+      memberId,
+      inviteId,
+      new Date(now + CHALLENGE_MS).toISOString(),
+    )
     .run();
 }
 
@@ -70,20 +81,23 @@ async function keepChallenge(
  * used twice, whatever comes of the answer. What the library calls with the challenge
  * an answer signed; `spent` holds whom it was for once it has been called.
  */
+/** Whom a spent challenge was for, and with which invite. */
+type Spent = { memberId: string | null; inviteId: string | null };
+
 function spender(db: D1Database, purpose: ChallengePurpose, now: number) {
-  let result: { memberId: string | null } | null = null;
+  let result: Spent | null = null;
   return {
-    get spent(): { memberId: string | null } | null {
+    get spent(): Spent | null {
       return result;
     },
     check: async (challenge: string): Promise<boolean> => {
       const row = await db
         .prepare(
-          "DELETE FROM auth_challenges WHERE challenge = ?1 AND purpose = ?2 AND expires_at > ?3 RETURNING member_id",
+          "DELETE FROM auth_challenges WHERE challenge = ?1 AND purpose = ?2 AND expires_at > ?3 RETURNING member_id, invite_id",
         )
         .bind(challenge, purpose, new Date(now).toISOString())
-        .first<{ member_id: string | null }>();
-      result = row ? { memberId: row.member_id } : null;
+        .first<{ member_id: string | null; invite_id: string | null }>();
+      result = row ? { memberId: row.member_id, inviteId: row.invite_id } : null;
       return row !== null;
     },
   };
@@ -97,10 +111,11 @@ const userHandle = (memberId: string): Uint8Array<ArrayBuffer> =>
 export async function registrationOptions(
   db: D1Database,
   request: Request,
-  purpose: "setup" | "register",
+  purpose: MakingPurpose,
   member: { id: string; name: string },
   existing: { credentialId: string; transports: string }[],
   now = Date.now(),
+  inviteId: string | null = null,
 ): Promise<PublicKeyCredentialCreationOptionsJSON> {
   const { rpID } = relyingParty(request);
   const options = await generateRegistrationOptions({
@@ -116,7 +131,7 @@ export async function registrationOptions(
       transports: transportsOf(passkey.transports),
     })),
   });
-  await keepChallenge(db, options.challenge, purpose, member.id, now);
+  await keepChallenge(db, options.challenge, purpose, member.id, inviteId, now);
   return options;
 }
 
@@ -132,13 +147,15 @@ export async function signInOptions(
     userVerification: "required",
     allowCredentials: [],
   });
-  await keepChallenge(db, options.challenge, "sign-in", null, now);
+  await keepChallenge(db, options.challenge, "sign-in", null, null, now);
   return options;
 }
 
 export type NewPasskey = {
   /** Whom the challenge was for. */
   memberId: string;
+  /** The invite the challenge was given with, for `invite`. */
+  inviteId: string | null;
   credentialId: string;
   publicKey: string;
   counter: number;
@@ -153,7 +170,7 @@ export type NewPasskey = {
 export async function checkNewPasskey(
   db: D1Database,
   request: Request,
-  purpose: "setup" | "register",
+  purpose: MakingPurpose,
   answer: unknown,
   now = Date.now(),
 ): Promise<NewPasskey | null> {
@@ -174,6 +191,7 @@ export async function checkNewPasskey(
     const info = verified.registrationInfo;
     return {
       memberId: spent.memberId,
+      inviteId: spent.inviteId,
       credentialId: info.credential.id,
       publicKey: base64url(info.credential.publicKey),
       counter: info.credential.counter,
