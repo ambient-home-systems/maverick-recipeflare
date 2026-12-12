@@ -126,7 +126,7 @@ function facebook(host: string, parts: string[], query: URLSearchParams): VideoL
 /**
  * Whether a link is a video on one of the platforms, which, and the video's
  * own ID. Anything else, a recipe page or a platform's profile page, is null:
- * it is imported as a page. Nothing is fetched; a short link is recognised by
+ * it is imported as a page. Nothing is fetched; a short link is recognized by
  * its address alone.
  */
 export function videoLink(text: string): VideoLink | null {

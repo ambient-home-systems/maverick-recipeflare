@@ -271,7 +271,7 @@ const screens: { name: string; open: (page: Page) => Promise<void> }[] = [
     name: "a recipe's marks, refused",
     open: async (page) => {
       await page.goto("/mock/recipe/sunday-beef-and-bean-chili?scene=refused");
-      await page.getByRole("button", { name: "Favourite" }).click();
+      await page.getByRole("button", { name: "Favorite" }).click();
       await expect(page.getByText(/That could not be saved/)).toBeVisible();
     },
   },
@@ -295,7 +295,7 @@ const screens: { name: string; open: (page: Page) => Promise<void> }[] = [
     },
   },
   {
-    name: "the list with cookbooks and favourites",
+    name: "the list with cookbooks and favorites",
     open: async (page) => {
       await page.goto("/mock/list");
       await expect(page.getByRole("navigation", { name: "Cookbooks" })).toBeVisible();
@@ -309,9 +309,9 @@ const screens: { name: string; open: (page: Page) => Promise<void> }[] = [
     },
   },
   {
-    name: "the filters, with favourites and ratings",
+    name: "the filters, with favorites and ratings",
     open: async (page) => {
-      await page.goto("/mock/list?favourites=true");
+      await page.goto("/mock/list?favorites=true");
       await page.getByRole("button", { name: /^Filters/ }).click();
       await expect(page.getByRole("button", { name: "Rated 4 and up" })).toBeVisible();
     },

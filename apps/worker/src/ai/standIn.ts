@@ -78,7 +78,7 @@ export function readByRule(text: string) {
 const YOU_NEED = /^(?:you(?:'ll| will)? need)\s+(.+?)\.?$/i;
 
 /**
- * A recipe read by rule from a video's words, labelled by part: the title is
+ * A recipe read by rule from a video's words, labeled by part: the title is
  * the first words on screen, or the post's first line; what is said is cut
  * into sentences, of which "You need …" names the ingredients and the rest,
  * but for one that only repeats the title, are the steps.
@@ -229,7 +229,7 @@ export const standInBinding: AiBinding = {
         });
       case "recipe_reading": {
         const text = asked(inputs).replace(/^The text:\s*/, "");
-        // A video's words come labelled by part; a post's text alone, or pasted text, does not.
+        // A video's words come labeled by part; a post's text alone, or pasted text, does not.
         const parts = videoSourceParts(text);
         return answer(
           parts.some((part) => part.part !== "post") ? readVideoByRule(parts) : readByRule(text),

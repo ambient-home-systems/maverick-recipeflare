@@ -87,8 +87,8 @@ export const RecipeListQuery = z.object({
   tags: commaList,
   tools: commaList,
   foods: commaList,
-  /** Only the asking member's favourites: `1` or `true`. */
-  favourites: z
+  /** Only the asking member's favorites: `1` or `true`. */
+  favorites: z
     .string()
     .default("")
     .transform((value) => value === "1" || value === "true"),

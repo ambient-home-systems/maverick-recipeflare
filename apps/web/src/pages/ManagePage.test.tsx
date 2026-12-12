@@ -302,7 +302,7 @@ describe("tags, categories and tools", () => {
     expect(api.sent("DELETE")).toHaveLength(1);
   });
 
-  it("shows each category with its own colour, and adds a category as a category", async () => {
+  it("shows each category with its own color, and adds a category as a category", async () => {
     const api = fakeApi();
     await renderAt("/manage/categories");
 

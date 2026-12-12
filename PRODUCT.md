@@ -52,7 +52,7 @@ Each household runs its own private copy on its own Cloudflare account. It is no
 ## Evidence on Hand
 
 - Nine fixture recipes in `packages/schema/src/fixtures`: six invented, three transcribed from sample cards the owner supplied. Use these as demonstration content.
-- No photographs of food or of the household's own cards are in the repository. Card and dish images in mock screens are placeholders and must be labelled as such.
+- No photographs of food or of the household's own cards are in the repository. Card and dish images in mock screens are placeholders and must be labeled as such.
 - No logo or icon exists yet.
 - Do not invent testimonials, user counts, ratings or claims about other households.
 

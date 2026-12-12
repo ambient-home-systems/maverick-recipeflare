@@ -49,7 +49,7 @@ export function DividerTabs({ label, tabs, selectedId, onSelect, panelId }: Divi
             aria-controls={panelId}
             tabIndex={selected ? 0 : -1}
             // The selected divider turns card white to join the stack, and keeps a band
-            // of its own stock along the top so its colour is never lost.
+            // of its own stock along the top so its color is never lost.
             style={selected ? { boxShadow: `inset 0 5px 0 ${STOCK_VAR[tab.stock]}` } : undefined}
             onClick={() => onSelect(tab.id)}
             onKeyDown={(event) => {

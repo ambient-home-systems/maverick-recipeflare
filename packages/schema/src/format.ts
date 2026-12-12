@@ -1,6 +1,6 @@
 import type { Ingredient } from "./recipe";
 
-/** Fractions a cook would recognise, with the glyph for each. */
+/** Fractions a cook would recognize, with the glyph for each. */
 const FRACTIONS: readonly (readonly [number, string])[] = [
   [1 / 8, "⅛"],
   [1 / 4, "¼"],

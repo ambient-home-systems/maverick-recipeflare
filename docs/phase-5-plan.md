@@ -9,7 +9,7 @@
 - [1. What Phase 5 is](#1-what-phase-5-is)
 - [2. What was checked, and what it changed](#2-what-was-checked-and-what-it-changed)
 - [3. Conflicts with the build plan and earlier decisions](#3-conflicts-with-the-build-plan-and-earlier-decisions)
-- [4. Collections: favourites, ratings, cookbooks, comments, made it](#4-collections-favourites-ratings-cookbooks-comments-made-it)
+- [4. Collections: favorites, ratings, cookbooks, comments, made it](#4-collections-favorites-ratings-cookbooks-comments-made-it)
 - [5. Conversions, print and share links](#5-conversions-print-and-share-links)
 - [6. Many links at once, and recipes from files](#6-many-links-at-once-and-recipes-from-files)
 - [7. Export](#7-export)
@@ -24,9 +24,9 @@ From the build plan's scope (tier 3, "Extras") and its roadmap. The roadmap give
 
 | Feature | What it means here |
 | --- | --- |
-| Favourites | Each member marks the recipes they like. The list can show only theirs |
+| Favorites | Each member marks the recipes they like. The list can show only theirs |
 | Ratings | Each member gives a recipe one to five stars. The recipe shows the household's average and the member's own. The list can sort by it |
-| Cookbooks | A cookbook is a saved search: a name for what the list shows (words searched, categories, tags, tools, foods, favourites, a sort). It is household-wide and stays up to date as recipes are added. A recipe is never put in a cookbook by hand |
+| Cookbooks | A cookbook is a saved search: a name for what the list shows (words searched, categories, tags, tools, foods, favorites, a sort). It is household-wide and stays up to date as recipes are added. A recipe is never put in a cookbook by hand |
 | Comments | Members write short comments on a recipe ("less sugar next time"), signed and dated. A member edits or deletes their own |
 | Made-it timeline | A dated entry each time a recipe is made, by whom, with a note and a photo if wanted. The recipe shows when it was last made; the list can sort by it |
 | Conversions | A recipe's amounts shown in US or metric units, beside "as written", on the recipe and in cook mode. Volume to volume and weight to weight only. Nothing saved changes |
@@ -68,21 +68,21 @@ Cloudflare's pages were read on 12 Dec 2026. The rows marked *(not yet checked)*
 - **Backups.** The implementation plan says backups are D1's Time Travel. That stays the way to undo a mistake within 30 days. The export is a copy the household holds itself, in a form this app and others can read; it does not replace Time Travel.
 - **Webhooks.** The build plan's row "Webhooks and backup" has webhooks only if Phase 4 is built. Not built here.
 
-## 4. Collections: favourites, ratings, cookbooks, comments, made it
+## 4. Collections: favorites, ratings, cookbooks, comments, made it
 
 ### 4.1 Per member
 
-Favourites and ratings are a member's own. One row per member and recipe, made the first time either is set:
+Favorites and ratings are a member's own. One row per member and recipe, made the first time either is set:
 
-- **`member_recipes`**: `member_id`, `recipe_id`, `favourite` (0 or 1), `rating` (1 to 5, or null), `updated_at`. The key is the pair. Removed with the recipe.
+- **`member_recipes`**: `member_id`, `recipe_id`, `favorite` (0 or 1), `rating` (1 to 5, or null), `updated_at`. The key is the pair. Removed with the recipe.
 
-A recipe, as the API answers it, gains what the asking member set (`mine: { favourite, rating }`) and what the household did (`ratings: { average, count }`, `lastMade`). These are read-only, outside `RecipeInput`: a save never sends or changes them, so the save's batch is unchanged and a favourite is never a conflict with someone's edit.
+A recipe, as the API answers it, gains what the asking member set (`mine: { favorite, rating }`) and what the household did (`ratings: { average, count }`, `lastMade`). These are read-only, outside `RecipeInput`: a save never sends or changes them, so the save's batch is unchanged and a favorite is never a conflict with someone's edit.
 
 `PUT /recipes/{id}/mine` sets either, and nothing else. It does not raise the recipe's version.
 
 ### 4.2 The list
 
-The list's search (`RecipeListQuery`) gains `favourites` (the asking member's), `minRating` (the household's average), and two sorts, by rating and by last made. They live in the page's address, as every list setting does. The list rows gain a small mark for a favourite and the average rating.
+The list's search (`RecipeListQuery`) gains `favorites` (the asking member's), `minRating` (the household's average), and two sorts, by rating and by last made. They live in the page's address, as every list setting does. The list rows gain a small mark for a favorite and the average rating.
 
 ### 4.3 Cookbooks
 
@@ -90,7 +90,7 @@ A cookbook is a name and a saved list search:
 
 - **`cookbooks`**: `id`, `name`, `slug`, `query` (JSON: the `RecipeListQuery` it shows, with organizers and foods by ID), `position`, `created_by`, `created_at`, `updated_at`.
 
-It is made from the list: "Save as a cookbook" takes what the list shows now. The list shows the cookbooks above it, and opening one is opening the list at its address. A cookbook whose category or tag is deleted keeps the rest of its search and says what it lost. `favourites` in a cookbook means the favourites of whoever opens it.
+It is made from the list: "Save as a cookbook" takes what the list shows now. The list shows the cookbooks above it, and opening one is opening the list at its address. A cookbook whose category or tag is deleted keeps the rest of its search and says what it lost. `favorites` in a cookbook means the favorites of whoever opens it.
 
 ### 4.4 Comments
 
@@ -111,16 +111,16 @@ Shown under the recipe's notes, newest last, with the member's name and the date
 
 A rule in the shared package, run in the browser with no network, like the ingredient parser:
 
-- A line is converted only when its amount and its unit were read (the line is not "as written"), and the unit has a standard: `standard_quantity` of a base unit, millilitres or grams. A unit with no standard, a line with no amount, a range and every food's own words are shown as written.
+- A line is converted only when its amount and its unit were read (the line is not "as written"), and the unit has a standard: `standard_quantity` of a base unit, milliliters or grams. A unit with no standard, a line with no amount, a range and every food's own words are shown as written.
 - Volume to volume and weight to weight. Never volume to weight: that needs each food's density, and a wrong amount is worse than none.
-- US shows cups, tablespoons, teaspoons, fluid ounces, pounds and ounces; metric shows millilitres, litres, grams and kilograms. The unit chosen is the one that gives the plainest number, rounded to amounts a cook measures (decision 3): grams and millilitres to the nearest 5 above 20, cups to a quarter, spoons to a half.
+- US shows cups, tablespoons, teaspoons, fluid ounces, pounds and ounces; metric shows milliliters, liters, grams and kilograms. The unit chosen is the one that gives the plainest number, rounded to amounts a cook measures (decision 3): grams and milliliters to the nearest 5 above 20, cups to a quarter, spoons to a half.
 - `units` gains `system` (`us`, `metric` or null), so the rule knows which units are already right. A migration fills the system and the standard in for the 25 seeded units, by their seeded IDs, only where the household has not filled them in. A household's own unit takes a standard in Manage, Units.
 - The choice is "as written", US or metric, in the address beside the scale (`?units=metric`), on the recipe and in cook mode. A converted amount is marked so that it is never taken for what the card said, and the line's own words are a tap away. Nothing saved changes.
 - Oven temperatures in steps: decision 3. The default is to show the other scale beside a temperature the step states with its degrees and scale ("350°F", "180 °C", "350 degrees F"), by rule, never replacing it.
 
 ### 5.2 Print
 
-The recipe page prints cleanly: a print stylesheet (`@media print`) that leaves out the header, the navigation, the action bar and every button, and sets the recipe in one column on paper: title, "From", cover picture small, yield and times, ingredients by section, steps by section, notes. It prints at the scale and in the units on screen, and says so ("Doubled", "In metric"). A Print button on the recipe calls the browser's own print. Comments, ratings and the made-it timeline are not printed. The printed colours come from the tokens, so the page is ink on white whatever the theme.
+The recipe page prints cleanly: a print stylesheet (`@media print`) that leaves out the header, the navigation, the action bar and every button, and sets the recipe in one column on paper: title, "From", cover picture small, yield and times, ingredients by section, steps by section, notes. It prints at the scale and in the units on screen, and says so ("Doubled", "In metric"). A Print button on the recipe calls the browser's own print. Comments, ratings and the made-it timeline are not printed. The printed colors come from the tokens, so the page is ink on white whatever the theme.
 
 ### 5.3 Share links
 
@@ -151,7 +151,7 @@ Add gains "From a file": one file, picked from the device. What it is comes from
 - It becomes one import job of the new kind `file`. Its one stage, `open`, reads the file's directory and finds its recipes, and returns `new Split(items)`: one item for each recipe, with where it lies in the file. The runner, not the handler, then makes one job of the kind `data` for each, in one batch, with the file job's `batch_id`, and finishes the file job as `split`. A file with no recipe in it fails with `no_recipe`.
 - A `data` job reads its one recipe from the file in R2 by range (a zip's entry is read where the directory says it lies, and inflated with `DecompressionStream`), maps it to a `RecipeDraft` with no model, and goes to review with its pictures, as a page's recipe data does today. A Paprika photo, a Mealie image and an exported file become the import's own assets, as a card's photos do, and go to the recipe at the save.
 - The mapping of each format to a draft is in the Worker, one module each (`imports/files/`), with invented fixtures. Ingredient lines are kept as written and read by the household's own parser, as a typed line is, and never sent to a model. Foods and units are matched to the household's own and never made unasked, as in every import.
-- **This app's own export** maps back with everything it holds: sections, step details, notes, organizers by name, the original card, attachments, the made-it timeline and comments by member name where those members exist. Favourites and ratings come back only for members of the same email.
+- **This app's own export** maps back with everything it holds: sections, step details, notes, organizers by name, the original card, attachments, the made-it timeline and comments by member name where those members exist. Favorites and ratings come back only for members of the same email.
 - **Confirming many at once** (decision 6): in a batch from a file, the drafts with nothing to check (no doubt, no issue, no model) can be saved together, by a person, with "Save these N as they are", after the batch row says what they are. The rest are reviewed one by one, with "Save and next" as for cards. A draft any model touched is always reviewed by itself.
 - The same recipe twice is caught as it is for links: by its source address where it has one, and otherwise by title, which review warns of and does not refuse.
 
@@ -159,7 +159,7 @@ Add gains "From a file": one file, picked from the device. What it is comes from
 
 "Export everything", in Manage, downloads one zip, written as it is sent, in one response:
 
-- `recipeflare.json`: a version, the date, the household's name, and every recipe in the API's `Recipe` shape, with its organizers, foods, units and labels by name and by ID, the cookbooks, and, per recipe, the comments, the made-it timeline and each member's favourite and rating. Members are named by their display name and email, because the export is the household's own (decision 10).
+- `recipeflare.json`: a version, the date, the household's name, and every recipe in the API's `Recipe` shape, with its organizers, foods, units and labels by name and by ID, the cookbooks, and, per recipe, the comments, the made-it timeline and each member's favorite and rating. Members are named by their display name and email, because the export is the household's own (decision 10).
 - `files/<asset id>/<name>`: every photo, card and attachment as it was stored, the original only (the smaller sizes are made again on import).
 - `recipes/<slug>.json`: each recipe also alone, as schema.org JSON-LD, so that another app that reads that can take them.
 
@@ -173,7 +173,7 @@ All additive. Nothing here rebuilds a table, and every migration works with the 
 
 | Change | Where | Why |
 | --- | --- | --- |
-| `member_recipes` | Migration | Favourites and ratings (§4.1) |
+| `member_recipes` | Migration | Favorites and ratings (§4.1) |
 | `cookbooks` | Migration | §4.3 |
 | `recipe_comments` | Migration | §4.4 |
 | `made_it`; `assets.made_it_id`; the asset role `made` | Migration; shared schema | §4.5 |
@@ -181,7 +181,7 @@ All additive. Nothing here rebuilds a table, and every migration works with the 
 | `share_links` | Migration | §5.3 |
 | `import_jobs.batch_id`, indexed | Migration | A batch of links, or a file's recipes (§6) |
 | `Recipe.mine`, `Recipe.ratings`, `Recipe.lastMade`; the same on list rows | Shared schema | Read-only; not in `RecipeInput`. A kept shape changes, so `KEPT_SHAPE` is raised |
-| `RecipeListQuery` gains `favourites`, `minRating`, sorts `rating` and `lastMade` | Shared schema | §4.2 |
+| `RecipeListQuery` gains `favorites`, `minRating`, sorts `rating` and `lastMade` | Shared schema | §4.2 |
 | `ImportKind` gains `file` and `data`; `ImportStatus` gains `split`; `ImportJob.batchId` | Shared schema | §6 |
 | `convertLine()`, `stepTemperatures()`, `allLinks()` | Shared package | Rules, tested on corpora |
 | `PUT /recipes/{id}/mine` | API | §4.1 |
@@ -203,15 +203,15 @@ Every new route gets its row in the implementation plan's "The API as built", an
 
 **Screens.** New and changed surfaces go through the design workflow the project uses, as in Phases 2 and 3: a brief, mock screens under `/mock` drawn from fixtures, and the owner's review on a phone, before they are connected. Everything is drawn from "Recipe tin" ([DESIGN.md](../apps/web/DESIGN.md)).
 
-- **The recipe.** A favourite mark and the member's stars near the title; the average beside them; "I made this" and the timeline; comments; Share a link; Print; the units switch beside the scale. The recipe is a reading screen first: these sit below the method or in its action bar, and the mock decides where.
-- **The list.** The cookbooks above it; Favourites and rating in its filters; the two new sorts; a batch's row.
+- **The recipe.** A favorite mark and the member's stars near the title; the average beside them; "I made this" and the timeline; comments; Share a link; Print; the units switch beside the scale. The recipe is a reading screen first: these sit below the method or in its action bar, and the mock decides where.
+- **The list.** The cookbooks above it; Favorites and rating in its filters; the two new sorts; a batch's row.
 - **Cook mode.** The units switch; Done offers "I made this".
 - **Add.** "Several links" and "From a file".
 - **Manage.** Cookbooks (rename, reorder, delete), Export, and a unit's standard.
 - **The share page.** Not part of the app: plain HTML, readable on any phone, printable.
 - **The print page.** The recipe printed, checked on paper and as a PDF.
 
-**Offline.** Favourites, ratings, last made and the cookbooks are read offline from what the device keeps, as recipes and lists are; the cookbooks join the kept lists. Setting them needs a connection, as every change does today, and says so. Comments and the made-it timeline are fetched with the recipe and kept with it. Conversions and print work offline. Export, share links and imports need a connection.
+**Offline.** Favorites, ratings, last made and the cookbooks are read offline from what the device keeps, as recipes and lists are; the cookbooks join the kept lists. Setting them needs a connection, as every change does today, and says so. Comments and the made-it timeline are fetched with the recipe and kept with it. Conversions and print work offline. Export, share links and imports need a connection.
 
 **Testing.**
 
@@ -220,7 +220,7 @@ Every new route gets its row in the implementation plan's "The API as built", an
 - The zip writer is tested by reading what it writes with the zip reader of the import (round trip) and, in a test of its own, with Node's own tools, so that the two do not agree only with each other. The export's round trip, export then import, is a Worker test.
 - Each file format is tested on invented fixtures in its shape. No real export of anyone's recipes goes into the repository.
 - The share page is tested with no member: it answers without one, refuses a revoked or unknown token with 404, never serves a card photo or an attachment, and nothing else under `/share/` answers.
-- The end-to-end run covers a favourite and a rating, a cookbook, a made-it entry with a photo, a comment, the units switch, the share page opened in a fresh browser context, several links imported at once, and an export imported back. The accessibility check covers each new screen and the share page, in both themes.
+- The end-to-end run covers a favorite and a rating, a cookbook, a made-it entry with a photo, a comment, the units switch, the share page opened in a fresh browser context, several links imported at once, and an export imported back. The accessibility check covers each new screen and the share page, in both themes.
 
 **Cost.** Nothing in Phase 5 reaches a model except the links of a batch that need one, which count against the daily limit like any link. The share page and the export are Worker requests and R2 reads, inside what Workers Paid includes at a household's pace.
 
@@ -244,7 +244,7 @@ Each has a default. Saying nothing accepts the defaults. **The owner approved th
 | 6 | **Confirming many recipes from a file at once.** Amends "nothing is saved until a person confirms it on review" | Allowed only for drafts read from a file with no model and nothing for review to list, by a person, from the batch's row, after it says how many and which. Everything else is reviewed one by one |
 | 7 | **The importers.** The build plan lists them "for other households"; ours is mostly paper. But the household has a Mealie at home | All four in Phase 5, last. The Mealie importer is checked on a backup of the household's own Mealie, on staging, and is how anything worth keeping there comes over |
 | 8 | **Pacing many links to one site** | One request to a site every ten seconds within a batch. Nothing else changes: the browser headers stay the limit, and a refusal is final |
-| 9 | **How the gate is counted.** "Full household feature set" | On production, by the people who use the app, over a week of ordinary use: two members each favourite and rate recipes; a cookbook is made from a search; a recipe is made and logged with a photo; a comment is left; three recipes are read in the other units and printed; a share link is opened on a phone that is not signed in, and turned off; ten links are imported at once; and the export is downloaded and imported into staging, where it matches. Every workaround becomes an issue, as at the earlier gates |
+| 9 | **How the gate is counted.** "Full household feature set" | On production, by the people who use the app, over a week of ordinary use: two members each favorite and rate recipes; a cookbook is made from a search; a recipe is made and logged with a photo; a comment is left; three recipes are read in the other units and printed; a share link is opened on a phone that is not signed in, and turned off; ten links are imported at once; and the export is downloaded and imported into staging, where it matches. Every workaround becomes an issue, as at the earlier gates |
 | 10 | **Who may export, and what it holds** | Any member. Everything of the household's recipes, lists and files, with members' names and emails. Not the AI log or the import list |
 | 11 | **Which zip readers the export must open in** | Windows' own, macOS's own, and Android's and iOS's Files apps. A household elsewhere can use any zip tool |
 
@@ -256,9 +256,9 @@ Each task is one pull request with its ID in the title. Hours are estimates and 
 
 | ID | Task | Acceptance checks | Hours |
 | --- | --- | --- | --- |
-| T5.1 | **Collections in the API.** The four tables and the asset role; the routes of §4; the recipe's and the list's new fields; the list's filters and sorts; `KEPT_SHAPE` | A member's favourite and rating are theirs alone and the average counts every member; setting one does not raise the version or touch the save's batch, and the save's round-trip test still counts the same; a recipe's save leaves a made-it photo alone; deleting a recipe removes its comments, entries, marks and photos; only a comment's writer or the owner deletes it; the list filters by favourites and rating and sorts by rating and last made, with paging | 8 |
+| T5.1 | **Collections in the API.** The four tables and the asset role; the routes of §4; the recipe's and the list's new fields; the list's filters and sorts; `KEPT_SHAPE` | A member's favorite and rating are theirs alone and the average counts every member; setting one does not raise the version or touch the save's batch, and the save's round-trip test still counts the same; a recipe's save leaves a made-it photo alone; deleting a recipe removes its comments, entries, marks and photos; only a comment's writer or the owner deletes it; the list filters by favorites and rating and sorts by rating and last made, with paging | 8 |
 | T5.2 | **The design for the collections** (needs you). Brief and mock for the recipe's additions, the list's cookbooks and filters, comments and the timeline, cook mode's Done | The owner has gone through the mock on a phone, in both themes: a recipe with and without ratings, a long timeline, comments, the list with cookbooks | 6 |
-| T5.3 | **Favourites, ratings and cookbooks, connected** | Each works on real data through the hooks; a cookbook opens the list at its search and survives a deleted tag, saying what it lost; the list's address holds the filters; offline, the marks and the cookbooks show from the device and a change says it needs a connection | 6 |
+| T5.3 | **Favorites, ratings and cookbooks, connected** | Each works on real data through the hooks; a cookbook opens the list at its search and survives a deleted tag, saying what it lost; the list's address holds the filters; offline, the marks and the cookbooks show from the device and a change says it needs a connection | 6 |
 | T5.4 | **Comments and the made-it timeline, connected** | A member adds, edits and deletes their own; the owner deletes any; an entry with a photo is added from the recipe and from cook mode's Done, and never unasked; last made shows on the recipe and sorts the list | 6 |
 | T5.5 | **Conversions.** The rule, `units.system`, the seed migration, the units switch on the recipe and in cook mode, a unit's standard in Manage | The corpus: lines converted, lines left alone (no unit, unknown unit, a range, a volume to a weight); the seed fills only seeded units the household left empty; the switch is in the address; nothing saved changes; oven temperatures shown beside, per decision 3 | 7 |
 | T5.6 | **Print** | Printed from Chrome and Safari, on paper or as a PDF: one column, no controls, at the scale and units chosen and saying so, ink on white in either theme | 3 |
@@ -282,14 +282,14 @@ The four tables, the asset role `made` and `assets.made_it_id` are one migration
 - **`KEPT_SHAPE` is raised to `2`**: the copies of recipes kept on a device lack the new fields, and are fetched afresh.
 - **Nothing is on screen yet.** The web app's recipe and list shapes carry the fields; T5.2 designs where they show and T5.3 and T5.4 connect them.
 
-The acceptance checks are Worker tests in `apps/worker/test/collections.test.ts`: marks a member's own and an average of everyone's; no change of version or `updated_at`, and a save that keeps them; the mark set in one batch; a recipe's save that removes its own photo and leaves the dish's, and that may not name it as `made` or as `photo`; a recipe's delete that takes its comments, entries, marks and the dish's photos, rows and files; comments changed only by their writer and deleted by the writer or the owner; and the list filtered by favourites and by rating and sorted by rating and by last made, with the unrated and the never made last, across pages.
+The acceptance checks are Worker tests in `apps/worker/test/collections.test.ts`: marks a member's own and an average of everyone's; no change of version or `updated_at`, and a save that keeps them; the mark set in one batch; a recipe's save that removes its own photo and leaves the dish's, and that may not name it as `made` or as `photo`; a recipe's delete that takes its comments, entries, marks and the dish's photos, rows and files; comments changed only by their writer and deleted by the writer or the owner; and the list filtered by favorites and by rating and sorted by rating and by last made, with the unrated and the never made last, across pages.
 
 ### T5.2 The design for the collections
 
 Built as real components given their data as props, and drawn on the mock screens from fixtures (`packages/schema/src/fixtures/collections.ts`: Sam's and Alex's marks, a timeline of seven on the chili, comments, five cookbooks, one that lost a tag). Nothing is connected: the real recipe view, list and cook mode are not handed the new props, so they show none of it until T5.3 and T5.4. The feature spec, section 13, says what each screen does; `apps/web/DESIGN.md` has the components.
 
 - **The recipe view** takes `household` (`pages/recipe/household.ts`): the member, today, the timeline, the comments and a handler for each change, each returning an outcome. `RecipeMarks.tsx` (the heart by the title, the stars, the household's line), `MadeItTimeline.tsx`, `MadeItSheet.tsx` and `RecipeComments.tsx` draw it. The mock's scenes add "As Alex" (a member, not the owner) and "Changes refused".
-- **The list** takes `collections` (`pages/recipes/Cookbooks.tsx`): the cookbooks, where each leads, and saving one. Its address gains `favourites`, `minRating` and `book` (the cookbook open, by slug), and the sorts `rating` and `lastMade`; the real list does not yet send the first two to the API.
+- **The list** takes `collections` (`pages/recipes/Cookbooks.tsx`): the cookbooks, where each leads, and saving one. Its address gains `favorites`, `minRating` and `book` (the cookbook open, by slug), and the sorts `rating` and `lastMade`; the real list does not yet send the first two to the API.
 - **Cook mode** takes `madeIt`, and its Done offers the made-it sheet.
 
 The owner chose on 12 Dec 2026: the marks by the title, the heart alone on a row, and Done as a sheet with optional extras. The acceptance check, the owner going through the mock on a phone in both themes, is the owner's.

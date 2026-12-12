@@ -204,7 +204,7 @@ function sumOf(profile: string | null, runs: readonly ImportRun[], unread: numbe
  * The report added up: the cook's own reviews first, then each profile the
  * cards were run again with, by name. A name with nothing measured is left out.
  */
-export function summarise(cards: readonly ReportCard[]): ReportSum[] {
+export function summarize(cards: readonly ReportCard[]): ReportSum[] {
   const byProfile = new Map<string, ImportRun[]>();
   for (const run of cards.flatMap((card) => card.comparisons)) {
     if (run.profile !== null) {

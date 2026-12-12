@@ -1,6 +1,6 @@
 /**
- * Divider stock: the five card-stock colours a category can own. A category
- * keeps its colour wherever it appears: its tab, its tiles, its chips.
+ * Divider stock: the five card-stock colors a category can own. A category
+ * keeps its color wherever it appears: its tab, its tiles, its chips.
  */
 export const STOCKS = ["buff", "salmon", "sky", "mint", "lilac"] as const;
 export type Stock = (typeof STOCKS)[number] | "plain";
@@ -15,7 +15,7 @@ export const STOCK_BG: Record<Stock, string> = {
   plain: "bg-stock-plain",
 };
 
-/** The colour of each stock as a CSS value, for the band on a selected divider. */
+/** The color of each stock as a CSS value, for the band on a selected divider. */
 export const STOCK_VAR: Record<Stock, string> = {
   buff: "var(--rf-stock-buff)",
   salmon: "var(--rf-stock-salmon)",
@@ -25,7 +25,7 @@ export const STOCK_VAR: Record<Stock, string> = {
   plain: "var(--rf-stock-plain)",
 };
 
-/** Text on each stock. The five colours take dark ink in both themes; plain follows the theme. */
+/** Text on each stock. The five colors take dark ink in both themes; plain follows the theme. */
 export const STOCK_TEXT: Record<Stock, string> = {
   buff: "text-on-stock",
   salmon: "text-on-stock",
@@ -37,7 +37,7 @@ export const STOCK_TEXT: Record<Stock, string> = {
 
 /**
  * The stock for each category, by its position in the household's list.
- * Colours repeat after five categories.
+ * Colors repeat after five categories.
  */
 export function assignStocks(categoryIds: readonly string[]): Map<string, Stock> {
   const stocks = new Map<string, Stock>();

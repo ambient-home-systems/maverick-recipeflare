@@ -169,7 +169,7 @@ export function queryLibrary(state: ListState): RecipeSummary[] {
         state.tags.every((tag) => slugs(recipe.tags).includes(tag)) &&
         state.tools.every((tool) => slugs(recipe.tools).includes(tool)) &&
         state.foods.every((food) => entry.foods.includes(food)) &&
-        (!state.favourites || recipe.mine.favourite) &&
+        (!state.favorites || recipe.mine.favorite) &&
         (state.minRating === null ||
           (recipe.ratings.average !== null && recipe.ratings.average >= state.minRating))
       );
@@ -223,7 +223,7 @@ export function mockRecipe(slug: string): Recipe | undefined {
   return fixtureRecipes.find((recipe) => recipe.slug === slug);
 }
 
-/** The divider colour of a category, by its slug. */
+/** The divider color of a category, by its slug. */
 export function mockStockFor(categorySlug: string) {
   return mockCategories.find((category) => category.key === categorySlug)?.stock ?? "plain";
 }

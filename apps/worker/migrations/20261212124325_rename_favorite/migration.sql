@@ -1,0 +1,1 @@
+ALTER TABLE `member_recipes` RENAME COLUMN `favourite` TO `favorite`;

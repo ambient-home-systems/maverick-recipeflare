@@ -5,7 +5,7 @@ import type { RecipeDraft } from "./draft";
  * (docs/phase-2-plan.md §9, decision 7), by rule and with no model: a recipe
  * already in English is never sent to be translated.
  *
- * It errs towards "English". Too little text to tell counts as English, so
+ * It errs toward "English". Too little text to tell counts as English, so
  * translation is offered only when the text is plainly in another language.
  */
 

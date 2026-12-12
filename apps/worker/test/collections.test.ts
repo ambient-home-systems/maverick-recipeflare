@@ -75,39 +75,39 @@ const count = async (sql: string, ...values: unknown[]) =>
       .first<{ n: number }>()) ?? { n: 0 }
   ).n;
 
-describe("favourites and ratings", () => {
+describe("favorites and ratings", () => {
   it("are each member's own, and the average counts every member", async () => {
     const dish = await recipe();
 
-    expect(await mark(owner, dish.id, { favourite: true, rating: 5 })).toEqual({
-      mine: { favourite: true, rating: 5 },
+    expect(await mark(owner, dish.id, { favorite: true, rating: 5 })).toEqual({
+      mine: { favorite: true, rating: 5 },
       ratings: { average: 5, count: 1 },
     });
     expect(await mark(friend, dish.id, { rating: 2 })).toEqual({
-      mine: { favourite: false, rating: 2 },
+      mine: { favorite: false, rating: 2 },
       ratings: { average: 3.5, count: 2 },
     });
 
     expect(await read(owner, dish.id)).toMatchObject({
-      mine: { favourite: true, rating: 5 },
+      mine: { favorite: true, rating: 5 },
       ratings: { average: 3.5, count: 2 },
     });
     expect(await read(friend, dish.id)).toMatchObject({
-      mine: { favourite: false, rating: 2 },
+      mine: { favorite: false, rating: 2 },
       ratings: { average: 3.5, count: 2 },
     });
   });
 
   it("change only what is sent, and a null rating takes one away", async () => {
     const dish = await recipe();
-    await mark(owner, dish.id, { favourite: true, rating: 4 });
+    await mark(owner, dish.id, { favorite: true, rating: 4 });
 
-    expect((await mark(owner, dish.id, { favourite: false })).mine).toEqual({
-      favourite: false,
+    expect((await mark(owner, dish.id, { favorite: false })).mine).toEqual({
+      favorite: false,
       rating: 4,
     });
     expect(await mark(owner, dish.id, { rating: null })).toEqual({
-      mine: { favourite: false, rating: null },
+      mine: { favorite: false, rating: null },
       ratings: { average: null, count: 0 },
     });
   });
@@ -125,7 +125,7 @@ describe("favourites and ratings", () => {
 
   it("do not raise the version or touch the recipe, and a save leaves them as they were", async () => {
     const dish = await recipe();
-    await mark(owner, dish.id, { favourite: true, rating: 3 });
+    await mark(owner, dish.id, { favorite: true, rating: 3 });
 
     const after = await read(owner, dish.id);
     expect(after.version).toBe(dish.version);
@@ -138,13 +138,13 @@ describe("favourites and ratings", () => {
     expect(response.status).toBe(200);
     const saved = Recipe.parse(await response.json());
     expect(saved.version).toBe(dish.version + 1);
-    expect(saved.mine).toEqual({ favourite: true, rating: 3 });
+    expect(saved.mine).toEqual({ favorite: true, rating: 3 });
   });
 
   it("are set in one batch", async () => {
     const dish = await recipe();
     const counted = countingDatabase(db);
-    const result = await setMine(counted.db, dish.id, fixtureMember.id, { favourite: true });
+    const result = await setMine(counted.db, dish.id, fixtureMember.id, { favorite: true });
     expect(result.ok).toBe(true);
     expect(counted.counts()).toEqual({ batches: 1, statementsOutsideABatch: 0 });
   });
@@ -152,10 +152,10 @@ describe("favourites and ratings", () => {
   it("refuse a recipe that is not there, an empty change and a rating out of range", async () => {
     const dish = await recipe();
     expect(
-      (await owner.put(`/recipes/0193b6a0-0000-7000-8000-000000000000/mine`, { favourite: true }))
+      (await owner.put(`/recipes/0193b6a0-0000-7000-8000-000000000000/mine`, { favorite: true }))
         .status,
     ).toBe(404);
-    expect((await owner.put(`/recipes/not-an-id/mine`, { favourite: true })).status).toBe(404);
+    expect((await owner.put(`/recipes/not-an-id/mine`, { favorite: true })).status).toBe(404);
     expect((await owner.put(`/recipes/${dish.id}/mine`, {})).status).toBe(400);
     expect((await owner.put(`/recipes/${dish.id}/mine`, { rating: 6 })).status).toBe(400);
     expect((await owner.put(`/recipes/${dish.id}/mine`, { rating: 0 })).status).toBe(400);
@@ -165,18 +165,18 @@ describe("favourites and ratings", () => {
     const dish = await recipe();
     const response = await owner.put(`/recipes/${dish.id}`, {
       ...recipeToUpdate(dish),
-      mine: { favourite: true, rating: 5 },
+      mine: { favorite: true, rating: 5 },
     });
     // Not part of the input: what the save sends of them is not read.
     expect(response.status).toBe(200);
-    expect(Recipe.parse(await response.json()).mine).toEqual({ favourite: false, rating: null });
+    expect(Recipe.parse(await response.json()).mine).toEqual({ favorite: false, rating: null });
   });
 });
 
 describe("the list", () => {
   it("shows the asking member's marks and the household's on each row", async () => {
     const dish = await recipe("Listed Marks Pie");
-    await mark(owner, dish.id, { favourite: true, rating: 4 });
+    await mark(owner, dish.id, { favorite: true, rating: 4 });
     await mark(friend, dish.id, { rating: 2 });
     await madeIt(owner, dish.id, { madeOn: "2026-12-01" });
 
@@ -185,26 +185,26 @@ describe("the list", () => {
     );
     expect(ownList.items[0]).toMatchObject({
       id: dish.id,
-      mine: { favourite: true, rating: 4 },
+      mine: { favorite: true, rating: 4 },
       ratings: { average: 3, count: 2 },
       lastMade: "2026-12-01",
     });
     const theirs = RecipeListResponse.parse(
       await (await friend.get("/recipes?q=Listed%20Marks")).json(),
     );
-    expect(theirs.items[0]?.mine).toEqual({ favourite: false, rating: 2 });
+    expect(theirs.items[0]?.mine).toEqual({ favorite: false, rating: 2 });
   });
 
-  it("filters by favourites and by rating, and sorts by rating and by last made, with paging", async () => {
+  it("filters by favorites and by rating, and sorts by rating and by last made, with paging", async () => {
     const [low, high, none, middle] = [
       await recipe("Ranked Low"),
       await recipe("Ranked High"),
       await recipe("Ranked None"),
       await recipe("Ranked Middle"),
     ];
-    await mark(owner, low.id, { rating: 1, favourite: true });
+    await mark(owner, low.id, { rating: 1, favorite: true });
     await mark(owner, high.id, { rating: 5 });
-    await mark(friend, middle.id, { rating: 3, favourite: true });
+    await mark(friend, middle.id, { rating: 3, favorite: true });
     await madeIt(owner, low.id, { madeOn: "2026-11-02" });
     await madeIt(friend, low.id, { madeOn: "2026-12-10" });
     await madeIt(owner, middle.id, { madeOn: "2026-12-05" });
@@ -212,9 +212,9 @@ describe("the list", () => {
     const titles = async (api: typeof owner, query: string) =>
       RecipeListResponse.parse(await (await api.get(`/recipes?q=Ranked&${query}`)).json());
 
-    // Favourites are the asking member's.
-    expect((await titles(owner, "favourites=1")).items.map((r) => r.id)).toEqual([low.id]);
-    expect((await titles(friend, "favourites=true")).items.map((r) => r.id)).toEqual([middle.id]);
+    // Favorites are the asking member's.
+    expect((await titles(owner, "favorites=1")).items.map((r) => r.id)).toEqual([low.id]);
+    expect((await titles(friend, "favorites=true")).items.map((r) => r.id)).toEqual([middle.id]);
 
     // The household's average.
     expect((await titles(owner, "minRating=3&sort=rating")).items.map((r) => r.id)).toEqual([
@@ -472,7 +472,7 @@ describe("deleting a recipe", () => {
   it("removes its comments, its timeline, everyone's marks and the photos of the dish", async () => {
     const dish = await recipe();
     const picture = await photo();
-    await mark(owner, dish.id, { favourite: true, rating: 4 });
+    await mark(owner, dish.id, { favorite: true, rating: 4 });
     await mark(friend, dish.id, { rating: 2 });
     await owner.post(`/recipes/${dish.id}/comments`, { text: "Gone soon" });
     await madeIt(friend, dish.id, { madeOn: "2026-12-05", photoId: picture.id });
@@ -510,7 +510,7 @@ describe("cookbooks", () => {
       tagIds: [tag?.id, tag?.id],
       toolIds: [tool?.id],
       foodIds: [food?.id],
-      favourites: true,
+      favorites: true,
       minRating: 4,
       sort: "rating",
     });
@@ -524,7 +524,7 @@ describe("cookbooks", () => {
         tags: [{ id: tag?.id, name: tag?.name, slug: tag?.slug }],
         tools: [{ id: tool?.id }],
         foods: [{ id: food?.id, name: food?.name }],
-        favourites: true,
+        favorites: true,
         minRating: 4,
         sort: "rating",
       },

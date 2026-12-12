@@ -77,7 +77,7 @@ function amountOf(text: string): number | null {
  */
 export function readStatedDuration(value: string): number | null {
   let rest = value
-    // "1½" is one and a half, not eleven halves: the half is set apart before it is spelt out.
+    // "1½" is one and a half, not eleven halves: the half is set apart before it is spelled out.
     .replace(/(\d)(\p{No})/gu, "$1 $2")
     // "½" becomes "1⁄2", and that slash an ordinary one.
     .normalize("NFKD")

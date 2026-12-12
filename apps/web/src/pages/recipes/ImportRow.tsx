@@ -102,8 +102,8 @@ export function importStatus(job: ImportJob): string {
       return job.result?.readBy === "hand" ? "Ready to type in" : "Ready to review";
     case "failed":
       return "Could not import";
-    case "cancelled":
-      return "Cancelled";
+    case "canceled":
+      return "Canceled";
     case "completed":
       return "Saved";
     case "compared":
@@ -114,7 +114,7 @@ export function importStatus(job: ImportJob): string {
 
 /**
  * An import, from a link, a video, pasted text or a photographed card, shown above the
- * recipes until a person has dealt with it. It is not a recipe yet: it has no category colour
+ * recipes until a person has dealt with it. It is not a recipe yet: it has no category color
  * and does not open one.
  */
 export function ImportRow({

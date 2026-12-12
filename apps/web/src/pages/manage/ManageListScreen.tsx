@@ -32,7 +32,7 @@ export type ManageEntry = {
   use: number;
   /** A few words shown beside the use: a unit's abbreviation, a food's label. */
   detail?: string;
-  /** A category's own colour. */
+  /** A category's own color. */
   stock?: Stock;
   values: ManageValues;
 };

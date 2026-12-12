@@ -92,8 +92,8 @@ export function useMockHousehold(
     today: FIXTURE_TODAY,
     timeline,
     comments,
-    onFavourite: (favourite) =>
-      answer(() => setMarks((now) => now && { ...now, mine: { ...now.mine, favourite } })),
+    onFavorite: (favorite) =>
+      answer(() => setMarks((now) => now && { ...now, mine: { ...now.mine, favorite } })),
     onRate: (rating) =>
       answer(() =>
         setMarks((now) => {
@@ -177,7 +177,7 @@ export function useMockHousehold(
 /** A recipe's marks. Seen by Alex, the stars and the heart are Alex's: none, in the fixtures. */
 function pick(recipe: Recipe, asHousemate = false): Pick<Recipe, "mine" | "ratings" | "lastMade"> {
   return {
-    mine: asHousemate ? { favourite: false, rating: null } : recipe.mine,
+    mine: asHousemate ? { favorite: false, rating: null } : recipe.mine,
     ratings: recipe.ratings,
     lastMade: recipe.lastMade,
   };

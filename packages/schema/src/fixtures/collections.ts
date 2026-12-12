@@ -13,7 +13,7 @@ import {
 
 /**
  * What a household keeps beside its recipes, for the mock screens of Phase 5:
- * favourites and ratings, the made-it timeline, comments and cookbooks.
+ * favorites and ratings, the made-it timeline, comments and cookbooks.
  * Everything here is invented, the comments and notes included.
  */
 
@@ -44,32 +44,32 @@ type Marks = Pick<Recipe, "mine" | "ratings" | "lastMade">;
  */
 export const fixtureMarks: Record<string, Marks> = {
   [beefChili.slug]: {
-    mine: { favourite: true, rating: 5 },
+    mine: { favorite: true, rating: 5 },
     ratings: { average: 4.5, count: 2 },
     lastMade: "2026-12-07",
   },
   [cardamomCookies.slug]: {
-    mine: { favourite: true, rating: 4 },
+    mine: { favorite: true, rating: 4 },
     ratings: { average: 4.5, count: 2 },
     lastMade: "2026-11-29",
   },
   [roastChicken.slug]: {
-    mine: { favourite: false, rating: 3 },
+    mine: { favorite: false, rating: 3 },
     ratings: { average: 3.5, count: 2 },
     lastMade: "2026-10-18",
   },
   [lentilSoup.slug]: {
-    mine: { favourite: false, rating: null },
+    mine: { favorite: false, rating: null },
     ratings: { average: 4, count: 1 },
     lastMade: "2026-12-10",
   },
   [pancakes.slug]: {
-    mine: { favourite: false, rating: null },
+    mine: { favorite: false, rating: null },
     ratings: { average: null, count: 0 },
     lastMade: "2026-11-30",
   },
   [cardMeatLoaf.slug]: {
-    mine: { favourite: true, rating: null },
+    mine: { favorite: true, rating: null },
     ratings: { average: null, count: 0 },
     lastMade: null,
   },
@@ -192,7 +192,7 @@ const SEARCH: Cookbook["search"] = {
   tags: [],
   tools: [],
   foods: [],
-  favourites: false,
+  favorites: false,
   minRating: null,
   sort: null,
 };
@@ -221,7 +221,7 @@ function cookbook(
 /** The household's cookbooks, in order. The last names a tag that has since been deleted. */
 export const fixtureCookbooks: Cookbook[] = [
   cookbook(1, "Weeknight", { tags: [organizer("tag", "Weeknight")], sort: "rating" }),
-  cookbook(2, "Sam's favourites", { favourites: true }),
+  cookbook(2, "Sam's favorites", { favorites: true }),
   cookbook(3, "Best of the tin", { minRating: 4, sort: "rating" }),
   cookbook(4, "For the freezer", { tags: [organizer("tag", "Freezes well")] }),
   cookbook(5, "Christmas", { category: organizer("category", "Dessert") }, ["Holiday baking"]),

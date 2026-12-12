@@ -1,7 +1,7 @@
 /*
  * Design tokens for Recipeflare: the index-card recipe tin.
  *
- * Colours are hex on purpose: tokens.test.ts reads this file and checks the
+ * Colors are hex on purpose: tokens.test.ts reads this file and checks the
  * WCAG contrast of every text and control pairing in both themes.
  *
  * Light is the daylight kitchen. Dark is the dim evening kitchen, designed for
@@ -10,7 +10,7 @@
 :root {
   color-scheme: light;
 
-  /* Ink: one colour for all text. Hierarchy comes from weight and size. */
+  /* Ink: one color for all text. Hierarchy comes from weight and size. */
   --rf-ink: #14263f;
 
   /* The shell: the tin itself. Raised is the current or hovered item on the rail. */
@@ -38,7 +38,7 @@
   --rf-on-red: #ffffff;
   --rf-red-line: #c8372d;
 
-  /* Divider stock: one colour per category, the same wherever it appears. */
+  /* Divider stock: one color per category, the same wherever it appears. */
   --rf-stock-buff: #edc96b;
   --rf-stock-salmon: #f3a892;
   --rf-stock-sky: #9fc8ea;

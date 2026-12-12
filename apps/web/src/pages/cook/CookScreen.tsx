@@ -33,7 +33,7 @@ type CookScreenProps = {
   /** True once the cook has been told that this browser cannot keep the screen on. */
   wakeNoteSeen: boolean;
   onWakeNoteSeen: () => void;
-  /** The divider colour of the recipe's first category. It runs along the foot of the header. */
+  /** The divider color of the recipe's first category. It runs along the foot of the header. */
   stock?: Stock;
   /** True when the device has no connection. Cook mode works all the same. */
   offline?: boolean;
@@ -223,7 +223,7 @@ export function CookScreen({
             </div>
           ) : null}
         </div>
-        {/* The tin's wayfinding carries into cook mode: the recipe's category colour runs along the header's foot. */}
+        {/* The tin's wayfinding carries into cook mode: the recipe's category color runs along the header's foot. */}
         <div
           aria-hidden="true"
           className={stock === "plain" ? "h-px bg-rule-strong" : `h-[5px] ${STOCK_BG[stock]}`}

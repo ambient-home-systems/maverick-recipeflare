@@ -2,7 +2,7 @@ import type { Asset, MadeIt, RecipeComment } from "@recipeflare/schema";
 
 /**
  * What the household keeps beside a recipe (Phase 5): the asking member's
- * favourite and rating, the made-it timeline and the comments. The recipe
+ * favorite and rating, the made-it timeline and the comments. The recipe
  * view is handed these with the handlers that change them; an action is
  * offered only when its handler is given.
  */
@@ -25,7 +25,7 @@ export type RecipeHousehold = {
   timeline: MadeIt[] | null;
   /** Oldest first. Null while they load. */
   comments: RecipeComment[] | null;
-  onFavourite?: (favourite: boolean) => Promise<Outcome>;
+  onFavorite?: (favorite: boolean) => Promise<Outcome>;
   onRate?: (rating: number | null) => Promise<Outcome>;
   onAddMade?: (draft: MadeItDraft) => Promise<Outcome>;
   onChangeMade?: (entry: MadeIt, draft: MadeItDraft) => Promise<Outcome>;

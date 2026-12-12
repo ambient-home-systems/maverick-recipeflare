@@ -7,7 +7,7 @@ const CHIP =
 
 /**
  * A filter that can be switched on and off. On, it is filled like a primary
- * button and carries a tick, so the state never rests on colour alone.
+ * button and carries a tick, so the state never rests on color alone.
  */
 export function ToggleChip({
   label,

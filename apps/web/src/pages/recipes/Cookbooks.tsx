@@ -14,7 +14,7 @@ export type CookbookLink = { to: "/" | "/mock/list"; search: ListSearch };
 
 /**
  * What the list is handed for the collections (Phase 5). Without it the
- * list shows no cookbooks, no favourite on a row, and none of the filters
+ * list shows no cookbooks, no favorite on a row, and none of the filters
  * and sorts that rest on the household's marks.
  */
 export type ListCollections = {
@@ -36,7 +36,7 @@ export function cookbookState(book: Cookbook): ListState {
     tags: search.tags.map((tag) => tag.slug),
     tools: search.tools.map((tool) => tool.slug),
     foods: search.foods.map((food) => slugify(food.name)),
-    favourites: search.favourites,
+    favorites: search.favorites,
     minRating: search.minRating,
     book: book.slug,
     sort: search.sort,
@@ -135,7 +135,7 @@ export function SaveCookbookSheet({
   onClose,
   shows,
   suggestedName,
-  favourites,
+  favorites,
   onSave,
 }: {
   open: boolean;
@@ -143,8 +143,8 @@ export function SaveCookbookSheet({
   /** What the list shows, part by part: the words searched, the category, each filter, the sort. */
   shows: string[];
   suggestedName: string;
-  /** True when the list shows only favourites, which in a cookbook are whoever opens it's. */
-  favourites: boolean;
+  /** True when the list shows only favorites, which in a cookbook are whoever opens it's. */
+  favorites: boolean;
   onSave: (name: string) => Promise<Outcome>;
 }) {
   const [name, setName] = useState(suggestedName);
@@ -217,7 +217,7 @@ export function SaveCookbookSheet({
           </ul>
           <p className="mt-2 text-sm">
             It is kept for the whole household and stays up to date as recipes are added.
-            {favourites ? " Each of you sees your own favourites in it." : ""}
+            {favorites ? " Each of you sees your own favorites in it." : ""}
           </p>
         </div>
       </div>

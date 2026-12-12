@@ -54,7 +54,7 @@ export function RecipeComments({
     if (!onAdd || tooLong(text)) {
       return;
     }
-    // An empty box is refused under it, rather than greying the button out.
+    // An empty box is refused under it, rather than graying the button out.
     if (text.trim() === "") {
       setEmpty(true);
       return;

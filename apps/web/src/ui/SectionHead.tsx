@@ -11,7 +11,7 @@ export function SectionHead({
   className = "",
 }: {
   title: string;
-  /** For a section that is labelled by its heading. */
+  /** For a section that is labeled by its heading. */
   id?: string;
   children?: ReactNode;
   className?: string;

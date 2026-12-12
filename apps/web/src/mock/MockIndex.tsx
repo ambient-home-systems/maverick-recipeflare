@@ -6,7 +6,7 @@ import { FetcherCheck } from "./FetcherCheck";
 import { ThemeSwitch } from "./ThemeSwitch";
 
 const READY = [
-  { to: "/mock/tokens", name: "Tokens", detail: "Colour, type, space and radius in both themes." },
+  { to: "/mock/tokens", name: "Tokens", detail: "Color, type, space and radius in both themes." },
   {
     to: "/mock/components",
     name: "Components",

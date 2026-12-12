@@ -51,7 +51,7 @@ function Group({
 const RATINGS = [3, 4, 5];
 
 /**
- * Favourites, the household's rating, tags, tools and foods to narrow the list by. Each choice takes effect at
+ * Favorites, the household's rating, tags, tools and foods to narrow the list by. Each choice takes effect at
  * once, so the button at the bottom can say how many recipes are left.
  */
 export function FilterSheet({
@@ -75,7 +75,7 @@ export function FilterSheet({
   foods: ListOption[];
   /** How many recipes match as things stand. Null while that is not known. */
   resultCount: number | null;
-  /** True where the list has the collections: favourites and ratings are offered first. */
+  /** True where the list has the collections: favorites and ratings are offered first. */
   marks?: boolean;
 }) {
   const [find, setFind] = useState("");
@@ -121,9 +121,9 @@ export function FilterSheet({
         <>
           <Group
             legend="Yours"
-            options={[{ key: "favourites", name: "Favourites" }]}
-            selected={state.favourites ? ["favourites"] : []}
-            onToggle={() => onChange({ ...state, favourites: !state.favourites })}
+            options={[{ key: "favorites", name: "Favorites" }]}
+            selected={state.favorites ? ["favorites"] : []}
+            onToggle={() => onChange({ ...state, favorites: !state.favorites })}
           />
           <Group
             legend="Household rating"

@@ -24,7 +24,7 @@ describe("the list's state in the page address", () => {
       tags: ["weeknight", "vegetarian"],
       tools: ["dutch-oven"],
       foods: ["red-lentils"],
-      favourites: true,
+      favorites: true,
       minRating: 4,
       book: "weeknight",
       sort: "title" as const,
@@ -35,7 +35,7 @@ describe("the list's state in the page address", () => {
       tags: "weeknight,vegetarian",
       tools: "dutch-oven",
       foods: "red-lentils",
-      favourites: true,
+      favorites: true,
       minRating: 4,
       book: "weeknight",
       sort: "title",
@@ -103,17 +103,17 @@ describe("narrowing", () => {
 });
 
 describe("the household's marks in the address", () => {
-  it("reads favourites as 1 or true, and a rating only from one to five", () => {
-    expect(parseListSearch({ favourites: true }).favourites).toBe(true);
-    expect(parseListSearch({ favourites: 1 }).favourites).toBe(true);
-    expect(parseListSearch({ favourites: "no" }).favourites).toBe(false);
+  it("reads favorites as 1 or true, and a rating only from one to five", () => {
+    expect(parseListSearch({ favorites: true }).favorites).toBe(true);
+    expect(parseListSearch({ favorites: 1 }).favorites).toBe(true);
+    expect(parseListSearch({ favorites: "no" }).favorites).toBe(false);
     expect(parseListSearch({ minRating: 4 }).minRating).toBe(4);
     expect(parseListSearch({ minRating: 6 }).minRating).toBeNull();
     expect(parseListSearch({ minRating: 3.5 }).minRating).toBeNull();
   });
 
-  it("counts favourites and a rating as filters, and clears them with the rest", () => {
-    const state = { ...EMPTY_LIST_STATE, favourites: true, minRating: 4, tags: ["a"], book: "b" };
+  it("counts favorites and a rating as filters, and clears them with the rest", () => {
+    const state = { ...EMPTY_LIST_STATE, favorites: true, minRating: 4, tags: ["a"], book: "b" };
     expect(filterCount(state)).toBe(3);
     expect(filterCount(withoutFilters(state))).toBe(0);
     expect(withoutFilters(state).book).toBeNull();
@@ -141,6 +141,6 @@ describe("a cookbook that is open", () => {
     const next = changedState(open, { ...open, tags: [] });
     expect(next.book).toBeNull();
     expect(changedState(open, { ...open, q: "soup" }).book).toBeNull();
-    expect(changedState(open, { ...open, favourites: true }).sort).toBe("rating");
+    expect(changedState(open, { ...open, favorites: true }).sort).toBe("rating");
   });
 });

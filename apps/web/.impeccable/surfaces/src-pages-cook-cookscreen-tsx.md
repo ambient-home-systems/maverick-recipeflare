@@ -15,7 +15,7 @@ Constraints: everything in the shell brief (`src-shell-appshell-tsx.md`), and PR
 
 ## Direction contract
 
-This screen extends the shell's contract; it does not open a new one. THESIS, OWN-WORLD and RAISES apply, and one RAISE is this screen's centre: "State on the item: a checked step is marked on the step itself."
+This screen extends the shell's contract; it does not open a new one. THESIS, OWN-WORLD and RAISES apply, and one RAISE is this screen's center: "State on the item: a checked step is marked on the step itself."
 
 STORY: the cook works down the card, ticking as they go, and can always tell at a glance where they are.
 
@@ -31,7 +31,7 @@ DECISIONS:
 - Signed out, offline and "cannot keep the screen on" are bands under the header. None of them stops the cook.
 - The navy header keeps the tin in view on a screen that has no shell.
 
-FINISH: reviewed by the finish reviewer on 23 Nov 2026, verdict "ship after fixes", eight fixes, all made: the notice bands scroll away with the first step; Done is a quiet outline and asks before leaving mid-recipe; a ticked box is an outline with a tick, and the step the cook is on is set heavier; a ticked step goes to the top and the ending comes into view; an unscaled line says "not doubled"; the ingredients bar is taller and survives large text; a phone on its side gets two columns and a one-line header; the header and its empty track are outlined. From the ceiling notes, the recipe's category colour runs along the foot of the header. DESIGN.md is updated for cook mode (header, check row, step sizes, ingredients bar and column).
+FINISH: reviewed by the finish reviewer on 23 Nov 2026, verdict "ship after fixes", eight fixes, all made: the notice bands scroll away with the first step; Done is a quiet outline and asks before leaving mid-recipe; a ticked box is an outline with a tick, and the step the cook is on is set heavier; a ticked step goes to the top and the ending comes into view; an unscaled line says "not doubled"; the ingredients bar is taller and survives large text; a phone on its side gets two columns and a one-line header; the header and its empty track are outlined. From the ceiling notes, the recipe's category color runs along the foot of the header. DESIGN.md is updated for cook mode (header, check row, step sizes, ingredients bar and column).
 
 ## Step details (T2.9)
 

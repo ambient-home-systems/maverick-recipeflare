@@ -152,7 +152,7 @@ describe("signing in through Cloudflare Access", () => {
     expect((await env.DB.prepare("SELECT id FROM household").all()).results).toHaveLength(1);
   });
 
-  it("knows a returning member, however the address is capitalised", async () => {
+  it("knows a returning member, however the address is capitalized", async () => {
     const first = await signedInMember(await ask({ token: await accessToken("ada@example.com") }));
     const again = await signedInMember(await ask({ token: await accessToken("Ada@Example.com") }));
 

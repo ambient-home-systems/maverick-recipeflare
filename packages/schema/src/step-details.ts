@@ -12,7 +12,7 @@ import { readStatedDuration } from "./duration";
  */
 
 const AMOUNT = String.raw`(?:\d+\s+\d+\s*/\s*\d+|\d+\s*/\s*\d+|\d+(?:\.\d+)?)`;
-// Spelt out, or its usual short form. A bare "m" or "s" in a step is not surely a time.
+// Spelled out, or its usual short form. A bare "m" or "s" in a step is not surely a time.
 const UNIT = "(?:hours?|hrs?|minutes?|mins?|seconds?|secs?)";
 const PART = String.raw`${AMOUNT}\s*${UNIT}\b\.?`;
 /** One time, in one or more parts: "45 minutes", "1 hr 30 min", "1 hour and 15 minutes". */
@@ -30,7 +30,7 @@ const EVERY_BEFORE = /\b(?:every|each|per)\s*$/i;
  */
 export function statedStepTime(text: string): number | null {
   const plain = text
-    // "1½" is one and a half: the half is set apart before it is spelt out as 1/2.
+    // "1½" is one and a half: the half is set apart before it is spelled out as 1/2.
     .replace(/(\d)(\p{No})/gu, "$1 $2")
     .normalize("NFKD")
     .replace(/⁄/g, "/");

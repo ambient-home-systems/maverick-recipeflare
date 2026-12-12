@@ -86,7 +86,7 @@ function SortableRow({ id, name, children }: { id: string; name: string; childre
     <li
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      // The lifted row sits over its neighbours on the sunk ground, with stronger rules: no shadow.
+      // The lifted row sits over its neighbors on the sunk ground, with stronger rules: no shadow.
       data-field={`row:${id}`}
       className={`relative flex items-stretch border-t border-rule ${
         isDragging ? "z-[2] border-y border-rule-strong bg-surface-sunk" : "bg-surface"

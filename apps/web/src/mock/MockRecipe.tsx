@@ -78,7 +78,7 @@ export function MockRecipe() {
         <h2 className="text-base font-bold">Mock controls</h2>
         <p className="mt-1 text-sm">
           Not part of the screen. Sample data only; every photo and card is a placeholder drawing.
-          You are Sam, the owner, unless the scene is “As Alex”. Stars, favourites, the timeline and
+          You are Sam, the owner, unless the scene is “As Alex”. Stars, favorites, the timeline and
           comments change on this page only and start again when it is reloaded. Delete only returns
           to the list.
         </p>

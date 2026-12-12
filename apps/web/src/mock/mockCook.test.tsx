@@ -164,7 +164,7 @@ describe("cook mode", () => {
     expect(screen.getByRole("dialog", { name: "I made this" })).toBeTruthy();
   });
 
-  it("carries the recipe's category colour along the foot of the header", async () => {
+  it("carries the recipe's category color along the foot of the header", async () => {
     await renderAt(CHICKEN);
     expect(screen.getByRole("banner").lastElementChild?.className).toContain("bg-stock-salmon");
   });

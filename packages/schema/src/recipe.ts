@@ -125,14 +125,14 @@ function crossFieldIssues(recipe: {
     issues.push({ path: [], message: "Ingredient, step and note IDs must be unique" });
   }
 
-  // Two neighbouring sections with the same title would merge when stored.
+  // Two neighboring sections with the same title would merge when stored.
   for (const key of ["ingredientSections", "stepSections"] as const) {
     const sections = recipe[key];
     for (let i = 1; i < sections.length; i++) {
       if (sections[i]?.title === sections[i - 1]?.title) {
         issues.push({
           path: [key, i, "title"],
-          message: "Neighbouring sections need different titles",
+          message: "Neighboring sections need different titles",
         });
       }
     }
@@ -256,7 +256,7 @@ export const Rating = z.int().min(1).max(5);
 export type Rating = z.infer<typeof Rating>;
 
 /** What the member asking set on a recipe. */
-export const RecipeMine = z.object({ favourite: z.boolean(), rating: Rating.nullable() });
+export const RecipeMine = z.object({ favorite: z.boolean(), rating: Rating.nullable() });
 export type RecipeMine = z.infer<typeof RecipeMine>;
 
 /** What the household's members rated a recipe: the average of those who did, and how many. */
@@ -280,7 +280,7 @@ const marks = {
 /** The marks of a recipe nobody has marked, rated or made. */
 export function unmarked(): Pick<Recipe, "mine" | "ratings" | "lastMade"> {
   return {
-    mine: { favourite: false, rating: null },
+    mine: { favorite: false, rating: null },
     ratings: { average: null, count: 0 },
     lastMade: null,
   };

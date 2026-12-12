@@ -33,7 +33,7 @@ import type { RecipeHousehold } from "./household";
 import { MadeItTimeline } from "./MadeItTimeline";
 import { PhotoViewer, type ViewerPhoto } from "./PhotoViewer";
 import { RecipeComments } from "./RecipeComments";
-import { FavouriteToggle, RecipeMarks, useMarkChanges } from "./RecipeMarks";
+import { FavoriteToggle, RecipeMarks, useMarkChanges } from "./RecipeMarks";
 import {
   isTitleOnly,
   linkHost,
@@ -53,7 +53,7 @@ type RecipeViewScreenProps = {
   onRetry?: () => void;
   scale: Scale;
   onScale: (scale: Scale) => void;
-  /** The divider colour of a category, by its slug. */
+  /** The divider color of a category, by its slug. */
   stockFor: (categorySlug: string) => Stock;
   /** The address of a photo at thumbnail or full size, or of an attachment, which has one size. */
   photoUrl: (asset: Asset, size: "thumb" | "full") => string | undefined;
@@ -71,7 +71,7 @@ type RecipeViewScreenProps = {
   /** True when the delete was refused or never arrived. The recipe is still there. */
   deleteFailed?: boolean;
   /**
-   * What the household keeps beside the recipe: the asking member's favourite
+   * What the household keeps beside the recipe: the asking member's favorite
    * and stars, the made-it timeline and the comments, with the handlers that
    * change them. Left out, none of it is shown.
    */
@@ -292,10 +292,10 @@ export function RecipeViewScreen({
         title={recipe.title}
         asideBeside
         aside={
-          household?.onFavourite ? (
-            <FavouriteToggle
-              favourite={recipe.mine.favourite}
-              onFavourite={household.onFavourite}
+          household?.onFavorite ? (
+            <FavoriteToggle
+              favorite={recipe.mine.favorite}
+              onFavorite={household.onFavorite}
               changes={markChanges}
               offline={offline}
             />

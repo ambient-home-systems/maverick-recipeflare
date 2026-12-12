@@ -4,7 +4,7 @@
  * whole recipe. These functions convert between the two forms.
  *
  * Rows that follow each other with the same `section` value form one section.
- * That is why the recipe schema forbids neighbouring sections with equal titles.
+ * That is why the recipe schema forbids neighboring sections with equal titles.
  */
 
 export type SectionRow<T> = T & { section: string | null; position: number };

@@ -50,7 +50,7 @@ Only the title is required. Everything else can be left empty and added later.
 ### 2.2 Not entered by hand in Phase 1
 
 - **Step durations and the ingredients each step uses.** The data model holds them, and Phase 2's step details fills them. The Phase 1 editor does not show them.
-- **Rating, favourite, last made.** Phase 5.
+- **Rating, favorite, last made.** Phase 5.
 
 ### 2.3 Card walk-through
 
@@ -88,7 +88,7 @@ Three sample cards supplied by the owner on 22 Nov 2026. Every piece of writing 
 | On the card | Goes into | Fits? |
 | --- | --- | --- |
 | "Chocolate Chip Pan Cookies" | Title | Yes |
-| Ingredients in three loose groups with no headings | One untitled list, in reading order | Yes, but the grouping is lost. Sections need a title, and untitled neighbours would merge |
+| Ingredients in three loose groups with no headings | One untitled list, in reading order | Yes, but the grouping is lost. Sections need a title, and untitled neighbors would merge |
 | "2 1/4 C. flour", "1 t. soda", "1 t. vanilla" | Unit cup or teaspoon; foods matched through aliases ("flour", "soda", "vanilla") | Yes, with one rule: a one-letter unit matches in its exact case only, because "t" is a teaspoon and "T" a tablespoon |
 | "3/4 C B. Sugar - Firmly Packed" | Quantity 3/4, unit cup, food brown sugar, note "firmly packed" | Yes, if the household gives brown sugar the alias "B. Sugar"; otherwise it stays free text |
 | A pen line through or under both "3/4 C" amounts | A note saying the marks are unclear and how they were read | Yes. Phase 2's review should flag marks like this, not pick silently |
@@ -124,7 +124,7 @@ How one recipe is shown for reading. Drawn as a mock screen in T0.8.
 
 **Decisions**
 
-- The recipe stands behind its category's divider tab, in that category's colour. The tab leads back to the list at that category, and "All recipes" beside it leads back to the whole list. A recipe in two categories shows both tabs.
+- The recipe stands behind its category's divider tab, in that category's color. The tab leads back to the list at that category, and "All recipes" beside it leads back to the whole list. A recipe in two categories shows both tabs.
 - Order on the page: title; description; "From" and the source link; photos and the original card; times, servings and yield; ingredients; steps; notes; attachments; nutrition; tags and tools; delete.
 - Only what the recipe states is shown. An empty field leaves no heading, no gap and no "none". A recipe that is only a title says so and points to Edit.
 - Times, servings and yield are a row of short facts. With no total time stated, prep and cook are added.
@@ -214,7 +214,7 @@ The cook types a line the way it is written on the card. The rule-based parser (
 - **Proposed:** every selected filter must match, together with the category and the search, so adding a filter always narrows the list. The sheet says so.
 - Filters in use are shown above the list as chips. Pressing a chip removes that filter.
 - Sort: recently changed (the default, shown as "Last changed"), newest, title A to Z. While searching, best match is the default, and it is offered only then.
-- A row shows the recipe's photo, or without one its first letter on its category's colour; the title; and one line with the total time, the category, "From" and up to two tags. The line never wraps. Behind a category's divider it leaves the category out, and on a phone it also does so for a recipe that has a source or tags to show.
+- A row shows the recipe's photo, or without one its first letter on its category's color; the title; and one line with the total time, the category, "From" and up to two tags. The line never wraps. Behind a category's divider it leaves the category out, and on a phone it also does so for a recipe that has a source or tags to show.
 - Search text, filters and sort are in the page address, so the back button and a shared link restore them.
 - The list loads 30 recipes at a time as you scroll. The count beside the title is of every recipe that matches, not of those loaded so far. A "Show more recipes" button at the end of the list does the same for anyone the scrolling does not work for.
 - States: first run ("No recipes yet" with buttons for new recipe and import, and no search box or filters), no results (saying what was asked for, with a button that clears the search and filters), loading, offline, and could not load (saying so, with "Try again"; recipes already on screen stay, with a line saying they may be out of date).
@@ -253,7 +253,7 @@ The cook types a line the way it is written on the card. The rule-based parser (
 - Progress is shown three ways: a count and a bar in the header ("3 of 7 steps done"), a count on each section title, and a line when every step is done.
 - Section titles are shown. A checked step steps back and is not hidden: it takes a quieter ground and the ordinary text size, and stays readable, because a cook often looks back at the step before. The steps still to do stay large, and the step the cook is on, the first not ticked, is set heavier.
 - Ticking a step moves it to the top of the screen, so the next one sits directly under it with one step to look back at. Ticking the last brings the ending into view.
-- The recipe's category colour runs along the foot of the header.
+- The recipe's category color runs along the foot of the header.
 - Cook mode reads from the device's copy of the recipe, so it works offline and with an expired session. Each is said in a band above the first step, which scrolls away with it; a signed-out cook is offered "Sign in again" and can carry on without it.
 - No timers. Since Phase 2's step details (T2.9, [section 12](#12-import-with-ai-phase-2)) a step shows, under its words, the ingredients it uses at the scale being cooked at, and the time it states. Nothing counts the time down.
 
@@ -302,7 +302,7 @@ Listed so that gate testing does not record these as workarounds.
 - Import from photos or pasted text; AI of any kind. (Pasted text has since been built, in Phase 2: [section 12](#12-import-with-ai-phase-2).)
 - Step durations, per-step ingredients and timers.
 - Meal planning, shopping lists, Home Assistant.
-- Favourites, ratings, comments, cookbooks, the made-it timeline.
+- Favorites, ratings, comments, cookbooks, the made-it timeline.
 - Unit conversion, print view, public share links.
 - Editing offline.
 - Trash, undo and version history.
@@ -389,15 +389,15 @@ Designed in T5.2 and drawn on the mock screens (`/mock/recipe/<slug>`, `/mock/li
 
 **Decisions**
 
-- **The marks sit by the title.** A heart at the right of the title, on the red rule, is the member's favourite. Under the rule, "Your rating" and five stars; pressing the chosen star again clears it. Under them, in small type, what the household did: "Household 4.5 from 2 ratings · Last made 7 Dec". A recipe nobody rated or made has no such line. The heart and the stars are each member's own.
+- **The marks sit by the title.** A heart at the right of the title, on the red rule, is the member's favorite. Under the rule, "Your rating" and five stars; pressing the chosen star again clears it. Under them, in small type, what the household did: "Household 4.5 from 2 ratings · Last made 7 Dec". A recipe nobody rated or made has no such line. The heart and the stars are each member's own.
 - **Made it and Comments come after the recipe's own content**, after its tags and tools and before Delete, because they are about the recipe and not part of it.
 - **Made it** lists the times it was made, newest first, three and then "Show all 7 times". Each is the day, who, an optional note and an optional photo of the dish, which opens full screen. "I made this" opens a sheet with today's day, a note and a photo, all but the day optional; nothing is added until Save. A member changes or deletes their own entries; the owner may delete anyone's.
 - **A photo of the dish is the entry's**, not the recipe's: it shows on the timeline, and the sheet says so. Deleting the recipe deletes its entries and their photos, and the recipe's Delete sheet says so.
 - **Comments** are listed oldest first, as a conversation reads, with "changed" on one that was. The box to add one is under them. A member changes or deletes their own; the owner may delete anyone's.
-- **A list row shows the heart only**, at its right, when the recipe is the member's favourite. Ratings are not drawn on rows; the list sorts and filters by them.
+- **A list row shows the heart only**, at its right, when the recipe is the member's favorite. Ratings are not drawn on rows; the list sorts and filters by them.
 - **Cookbooks are a line of chips above the list**, which scrolls sideways, shown when the list is not narrowed or when a cookbook is open. Pressing one opens the list at its search, under its name; the open one is filled, and pressing it again closes it. Changing its search makes it the list's own search again; changing only its sort keeps it open.
 - **"Save as a cookbook"** is offered where the list is narrowed, at the end of the filters in use. A sheet asks for a name, says in words what it will show, and saves it for the whole household. A name that is taken is said in the sheet.
 - **A cookbook that lost a tag or a category to a delete** shows the rest of its search and says which it lost, in a band under the line of cookbooks.
-- **The filter sheet** starts with Favourites and the household's rating ("Rated 3 and up", "Rated 4 and up", "Rated 5": the average of everyone's stars). The sort adds "Best rated" and "Last made"; a recipe nobody rated, or nobody made, comes last.
+- **The filter sheet** starts with Favorites and the household's rating ("Rated 3 and up", "Rated 4 and up", "Rated 5": the average of everyone's stars). The sort adds "Best rated" and "Last made"; a recipe nobody rated, or nobody made, comes last.
 - **Cook mode's Done** after the last step opens "I made this", with "Just close" and "Save and close": either leaves cook mode, and nothing is added unless Save is pressed. Closing the sheet any other way goes back to the cooking, ticks and all. In the middle of a recipe, "Finish cooking?" also offers "I made this". With nothing ticked, Done leaves at once.
 - **Offline**, the marks, the timeline and the comments are shown from the device and cannot be changed; the heart and stars are dimmed, "I made this" says it needs a connection, and the comment box is replaced by "Comments need a connection." A refusal from the server is said in a band, and the mark stays as it was.

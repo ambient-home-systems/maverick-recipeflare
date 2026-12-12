@@ -6,23 +6,23 @@ import { Rating, RecipeMine, RecipeRatings } from "./recipe";
 
 /**
  * What a household keeps beside its recipes (Phase 5): each member's
- * favourites and ratings, cookbooks, comments and the made-it timeline.
+ * favorites and ratings, cookbooks, comments and the made-it timeline.
  */
 
 /** A member as another member sees them: a name, never an email. */
 export const MemberName = z.object({ id: Id, displayName: z.string() });
 export type MemberName = z.infer<typeof MemberName>;
 
-// --- Favourites and ratings ---
+// --- Favorites and ratings ---
 
 /** Body of `PUT /recipes/{id}/mine`: either, or both. A null rating takes the member's away. */
 export const MineInput = z
   .object({
-    favourite: z.boolean().optional(),
+    favorite: z.boolean().optional(),
     rating: Rating.nullable().optional(),
   })
-  .refine((input) => input.favourite !== undefined || input.rating !== undefined, {
-    message: "Say whether it is a favourite, or its rating",
+  .refine((input) => input.favorite !== undefined || input.rating !== undefined, {
+    message: "Say whether it is a favorite, or its rating",
   });
 export type MineInput = z.infer<typeof MineInput>;
 
@@ -91,7 +91,7 @@ const ids = z
 
 /**
  * The search a cookbook keeps, as a save sends it: what the list shows,
- * with organizers and foods by ID. `favourites` means the favourites of
+ * with organizers and foods by ID. `favorites` means the favorites of
  * whoever opens the cookbook.
  */
 export const CookbookSearchInput = z.object({
@@ -100,7 +100,7 @@ export const CookbookSearchInput = z.object({
   tagIds: ids,
   toolIds: ids,
   foodIds: ids,
-  favourites: z.boolean().default(false),
+  favorites: z.boolean().default(false),
   minRating: Rating.nullable().default(null),
   sort: RecipeSort.nullable().default(null),
 });
@@ -124,7 +124,7 @@ export const CookbookSearch = z.object({
   tags: z.array(OrganizerRef),
   tools: z.array(OrganizerRef),
   foods: z.array(FoodName),
-  favourites: z.boolean(),
+  favorites: z.boolean(),
   minRating: Rating.nullable(),
   sort: RecipeSort.nullable(),
 });

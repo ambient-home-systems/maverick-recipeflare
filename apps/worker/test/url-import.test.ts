@@ -280,7 +280,7 @@ describe("fetching the page", () => {
     const draft = RecipeDraft.parse(await run(fetcher));
 
     expect(draft.imageUrl).toBe("https://www.example.org/pictures/corn-cakes-wide.jpg");
-    // The link is kept as it was given, so the same link pasted again is recognised.
+    // The link is kept as it was given, so the same link pasted again is recognized.
     expect(draft.sourceUrl).toBe(url);
   });
 

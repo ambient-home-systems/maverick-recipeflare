@@ -6,7 +6,7 @@ on:
     branches: [main]
 
 # A newer push to a pull request replaces the run in progress. Runs on main are
-# never cancelled, because they deploy.
+# never canceled, because they deploy.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

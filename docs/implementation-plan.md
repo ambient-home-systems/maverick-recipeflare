@@ -68,7 +68,7 @@ Made by the owner on 22 Nov 2026 in answer to this plan's open questions, with l
 | Ingredient parser | The rule-based half moves from Phase 2 to Phase 1. The AI fallback stays in Phase 2 | New task T1.5; about 5 hours move from Phase 2's budget to Phase 1's ([§5.1](#51-rule-based-ingredient-parser)) |
 | Core screens | List and search, recipe view, editor with review mode, cook mode, as a starting set | [§2.2](#22-the-four-core-screens) stands; the gate review can add a screen |
 | "From" field | Recipes get an optional source name, for a relative, a cookbook or a social-media account | New `recipes.source_name` column and `sourceName` in the schema; searchable |
-| Visual direction | "Recipe tin", chosen by the owner from three sketches: the index-card recipe tin, with categories as coloured divider tabs | Recorded in `apps/web/DESIGN.md`; every screen is built from its tokens and components |
+| Visual direction | "Recipe tin", chosen by the owner from three sketches: the index-card recipe tin, with categories as colored divider tabs | Recorded in `apps/web/DESIGN.md`; every screen is built from its tokens and components |
 | Public library | The owner wants the option to make the recipe library public | Not designed yet; see [§10](#10-open-questions). It touches auth, because Cloudflare Access sits in front of everything today |
 | Drizzle | Start on 1.0 (currently a release candidate) | Folder-per-migration layout with Wrangler's `migrations_pattern` ([§8.3](#83-d1-migrations)) |
 | Members (23 Nov 2026) | Anyone Cloudflare Access admits becomes a member by themselves on first sign-in | Closes open question 2 in [§10](#10-open-questions). Nothing to build: it is the default since T0.12 |
@@ -83,6 +83,7 @@ Made by the owner on 22 Nov 2026 in answer to this plan's open questions, with l
 | The ways in, checked later (3 Dec 2026) | The checks of the three ways a link arrives besides Add, the Android share sheet (T3.7), the iPhone Shortcut (T3.8) and email (T3.9), are taken out of the Phase 3 gate and run when Cloudflare Access is replaced by the app's own sign-in, which the owner is evaluating (the build plan has it as Phase 6's passkey login). The owner did not want to run them now. The Shortcut signs in with an Access service token, so replacing Access changes it anyway; the share sheet and email do not depend on Access, and are kept with it by the owner's choice | Phase 3's decision 8 is amended: the gate's links may all be pasted on Add. The three are built and tested, not run on a phone or on production. The work that replaces Access runs these checks, and gives the Shortcut a way to sign in that does not need Access |
 | Planning and shopping (3 Dec 2026) | Phase 4 (meal planner, shopping lists, and the Home Assistant API, which exists mostly to show those) moves to the end of the roadmap as a decision point: built only if the owner decides to, after Phase 6. The owner would not use it in their own household and does not want to commit time to it now | The build plan's summary, scope and roadmap are edited. Phase numbers are kept: Phase 5 follows Phase 3. Nothing built so far changes; the reserved bare `/api/...` paths stay reserved |
 | The Phase 5 plan (12 Dec 2026) | The owner approved the [Phase 5 plan](phase-5-plan.md) with every default. Two of its defaults touch this plan: share links make one recipe at a time public, under a public path Access lets through, and a public library is not in Phase 5 (open question 1); and drafts read from a file with no model and nothing for review to list may be confirmed together, by a person, from their batch in the list (its decision 6) | Amends the rule that nothing an importer produces is saved until a person confirms it on the review screen, for those drafts alone, when T5.10 builds it. Anything a model wrote is still reviewed one by one |
+| American spelling (12 Dec 2026) | The owner is in the US: the app, its code and its documents use American spelling ("favorite", "color", "behavior", "recognize") | Every document, comment, name and word on screen was changed. Three things that were stored were renamed by migrations: the column `member_recipes.favourite` (now `favorite`), the key `favourites` in a cookbook's kept search (now `favorites`) and the import status `cancelled` (now `canceled`). Migrations already applied keep their words, because an applied migration is never edited, and a British spelling the app must recognize in a recipe ("litre", "yoghurt", "chilli") stays as an alias. One step is left: see [§8.3](#83-d1-migrations) |
 
 ## 1. Frontend framework
 
@@ -128,9 +129,9 @@ Svelte 5 is the choice if you expect to write much of the UI by hand, or if old,
 2. **Recipe content.** Every field, with examples from three real family cards: title, description, yield and servings, times, ingredient sections, instruction sections, notes, nutrition, source, photos, the original card photo, attachments. What is required (only the title).
 3. **Entering ingredients.** How a line is typed: structured fields, free-text fallback, how units and foods are picked or created inline, how sections are added and reordered. The cook types a line and the rule-based parser fills the structured fields ([§5.1](#51-rule-based-ingredient-parser)); this section decides how the result is shown and corrected.
 4. **Organizers.** Categories, tags and tools; foods, units and labels; creating inline, renaming, deleting something in use.
-5. **Finding recipes.** Search behaviour, filters and how they combine, sorts, empty and no-result states.
+5. **Finding recipes.** Search behavior, filters and how they combine, sorts, empty and no-result states.
 6. **Import from a URL.** Entry point, progress, the review step, failure messages, duplicates.
-7. **Cook mode.** Layout, checkboxes, scaling, screen-on behaviour, what happens on reload or a locked phone.
+7. **Cook mode.** Layout, checkboxes, scaling, screen-on behavior, what happens on reload or a locked phone.
 8. **Offline.** Which recipes and images are available offline, and what the app shows when the session has expired. Proposed default: every recipe's data syncs to the device in the background; images are cached once viewed.
 9. **Deleting and undoing.** Proposed default: delete is permanent after a confirmation; no trash in Phase 1.
 10. **Accessibility and sizing.** Touch target minimum, text scaling, contrast, one-handed reach, landscape.
@@ -147,9 +148,9 @@ Each mockup is a real route in the web app (`/mock/...`), rendered from fixture 
 | **1. Recipe list and search** | Search box with live results; filter chips for category, tag, tool and food, and how several combine; sort control; recipe cards with thumbnail, title, total time and tags; entry points for "new recipe" and "import from URL"; an import in progress; states for loading, first run with no recipes, no results, and offline |
 | **2. Recipe view** | Cover photo; title and description; times, servings and yield; scaling control and its effect on quantities; ingredients grouped by section, including an unparsed free-text line next to parsed ones; steps grouped by section; notes; nutrition; organizers; source link; the original card photo and how it opens; actions for cook, edit and delete; a long recipe (25 ingredients, 15 steps) and a minimal one (title only) |
 | **3. Recipe editor** | Every field from spec section 2; the ingredient line editor: a typed line, what the parser made of it, and how to correct a field or leave the line as free text; adding, renaming and reordering sections and lines by touch; unit and food pickers with create-inline; organizer pickers; photo upload and cover choice; field-level validation errors; the unsaved-changes guard; the "someone else changed this recipe" message; **review mode** after a URL import, with flagged fields, and how the same layout will put the original photo beside the draft in Phase 2 (toggle on phones, side by side on tablets) |
-| **4. Cook mode** | Large-type steps with checkboxes; ingredient checklist and how it is reached from a step; scaling; the screen-on indicator; progress through sections; phone portrait and tablet landscape; behaviour when offline or when the session has expired |
+| **4. Cook mode** | Large-type steps with checkboxes; ingredient checklist and how it is reached from a step; scaling; the screen-on indicator; progress through sections; phone portrait and tablet landscape; behavior when offline or when the session has expired |
 
-Alongside the screens, T0.6 fixes the design tokens (colour in light and dark, type scale, spacing, radius), a placeholder icon that stays clear of Cloudflare's flare shapes, and the app shell (navigation and page frame).
+Alongside the screens, T0.6 fixes the design tokens (color in light and dark, type scale, spacing, radius), a placeholder icon that stays clear of Cloudflare's flare shapes, and the app shell (navigation and page frame).
 
 ### 2.3 Phase 0 gate
 
@@ -167,7 +168,7 @@ Four defaults were put to the owner at the gate and drew no objection, so they s
 **Gate record, schema half (T0.13, 23 Nov 2026).**
 
 - *The cards.* Each row of the feature spec's card walk-through was followed from the card's fixture to a column: title, the ingredient lines in the card's order with their text as written, steps, cook time, the stated yield, the note about the unclear pen marks, the category and the original-card photo. Nothing on a card lacks a column. Two things are knowingly not kept as data, and the photo keeps both: a card's filing letter, and ingredient groups that have no heading.
-- *The aiomealie mapping.* Every field of every model in aiomealie 2.1.4 was listed again from its source and set against §4.7. Every table and column the mapping names exists in the applied migration, and every field the library requires as a string comes from a column that cannot be null. Two models the table did not list, the group and household summaries, are added; both read the `household` row. One thing for Phase 6 is noted on `UserInfo`. Models for meal plans, shopping lists, ratings and favourites belong to the later tables listed under the mapping.
+- *The aiomealie mapping.* Every field of every model in aiomealie 2.1.4 was listed again from its source and set against §4.7. Every table and column the mapping names exists in the applied migration, and every field the library requires as a string comes from a column that cannot be null. Two models the table did not list, the group and household summaries, are added; both read the `household` row. One thing for Phase 6 is noted on `UserInfo`. Models for meal plans, shopping lists, ratings and favorites belong to the later tables listed under the mapping.
 - *The migrations* applied to the staging database on 23 Nov 2026: four migrations, and the deploy log shows each one marked done.
 
 ## 3. Repository layout
@@ -332,7 +333,7 @@ Index: `UNIQUE(recipe_id, position)`. The shared schema rejects a reference to a
 
 Index: `UNIQUE(recipe_id, position)`.
 
-**`organizers`** — categories, tags and tools in one table, because their shape and behaviour are identical.
+**`organizers`** — categories, tags and tools in one table, because their shape and behavior are identical.
 
 | Column | Type | Null | Notes |
 | --- | --- | --- | --- |
@@ -340,7 +341,7 @@ Index: `UNIQUE(recipe_id, position)`.
 | `kind` | TEXT | no | `category`, `tag` or `tool`; a closed set, so `CHECK` is used |
 | `name` | TEXT | no | |
 | `slug` | TEXT | no | |
-| `color` | TEXT | yes | For a category: its divider stock, one of `buff`, `salmon`, `sky`, `mint`, `lilac`. Set when the category is created, taking the least-used stock, so a category keeps its colour when another is deleted. Null for tags and tools. `color` on the shared `Organizer` shape since T1.3 |
+| `color` | TEXT | yes | For a category: its divider stock, one of `buff`, `salmon`, `sky`, `mint`, `lilac`. Set when the category is created, taking the least-used stock, so a category keeps its color when another is deleted. Null for tags and tools. `color` on the shared `Organizer` shape since T1.3 |
 | `created_at`, `updated_at` | TEXT | no | |
 
 Index: `UNIQUE(kind, slug)`.
@@ -440,7 +441,7 @@ An asset uploaded during an import belongs to the job until the cook confirms, w
 | --- | --- | --- | --- |
 | `id` | TEXT | no | Primary key |
 | `kind` | TEXT | no | `url` in Phase 1; `photo`, `text`, `video` later |
-| `status` | TEXT | no | `queued`, `running`, `needs_review`, `completed`, `failed`, `cancelled` |
+| `status` | TEXT | no | `queued`, `running`, `needs_review`, `completed`, `failed`, `canceled` |
 | `stage` | TEXT | yes | Current pipeline stage, for progress and resumption |
 | `source_url` | TEXT | yes | Canonicalized as in `recipes` |
 | `input` | TEXT | no | JSON: kind-specific input and options |
@@ -462,7 +463,7 @@ Indexes: `(status, created_at)`, `(created_at)`, `(source_url)`.
 | --- | --- | --- | --- |
 | `member_id` | TEXT | no | FK `members`, cascade |
 | `recipe_id` | TEXT | no | FK `recipes`, cascade |
-| `favourite` | INTEGER | no | Default 0 |
+| `favorite` | INTEGER | no | Default 0 |
 | `rating` | INTEGER | yes | 1 to 5, checked by the shared schema |
 | `updated_at` | TEXT | no | |
 
@@ -475,7 +476,7 @@ Primary key `(member_id, recipe_id)`; index `(recipe_id)`.
 | `id` | TEXT | no | Primary key |
 | `name` | TEXT | no | |
 | `slug` | TEXT | no | `UNIQUE`; from the name, as an organizer's is |
-| `search` | TEXT | no | JSON: the words searched, the category, tags, tools and foods each by ID and by the name it had when saved, favourites, the least rating and the sort. Named `search` rather than the plan's `query`: it is not a `RecipeListQuery`, since it keeps names beside IDs to say what a deleted one was |
+| `search` | TEXT | no | JSON: the words searched, the category, tags, tools and foods each by ID and by the name it had when saved, favorites, the least rating and the sort. Named `search` rather than the plan's `query`: it is not a `RecipeListQuery`, since it keeps names beside IDs to say what a deleted one was |
 | `position` | INTEGER | no | Default 0; the household's order, from nought |
 | `created_by` | TEXT | no | FK `members` |
 | `created_at`, `updated_at` | TEXT | no | |
@@ -507,7 +508,7 @@ Index `(recipe_id, made_on)`. A photo of the dish is an `assets` row with `made_
 
 **As built in T5.1** (`apps/worker/src/db/collections.ts`, `apps/worker/src/db/marks.ts`).
 
-- **Marks are read with the recipe, never saved with it.** `Recipe` and `RecipeSummary` carry `mine` (`{ favourite, rating }`, the asking member's), `ratings` (`{ average, count }`, every member's, the average to one decimal place) and `lastMade`. They are outside `RecipeInput`. `marksColumns()` reads them as subqueries in one select, so `loadRecipe()` gains a seventh statement in its one batch and no round trip, and the list reads them as columns of its page. `loadRecipe()` takes the asking member; a comparison run by the queue passes none.
+- **Marks are read with the recipe, never saved with it.** `Recipe` and `RecipeSummary` carry `mine` (`{ favorite, rating }`, the asking member's), `ratings` (`{ average, count }`, every member's, the average to one decimal place) and `lastMade`. They are outside `RecipeInput`. `marksColumns()` reads them as subqueries in one select, so `loadRecipe()` gains a seventh statement in its one batch and no round trip, and the list reads them as columns of its page. `loadRecipe()` takes the asking member; a comparison run by the queue passes none.
 - **A recipe's save leaves a made-it photo alone.** Its read of the assets it may place, its placing `UPDATE` and its `DELETE` of assets left out all pass over role `made`, and `AssetPlacement` refuses that role, so a save can neither name such a photo nor take it away. A recipe's `assets` never hold one.
 - **Setting a mark is one batch**: an upsert of the member's row that sets only what was sent, and a read of the marks back. The recipe's row is not touched, so its version and `updated_at` stay as they were.
 - **A made-it photo** is uploaded first with the role `made` and named by `photoId`. It must be a photo of the dish that nothing has yet, or that this entry already has; otherwise the answer is 400 at `photoId`. A photo an entry lets go of, or that goes with a deleted entry, is deleted, row first and file after.
@@ -665,9 +666,9 @@ Checked against the models in aiomealie 2.1.4. "Required" means the model has no
 | `HouseholdSummary`: `id`, `groupId`, `name`, `slug`, `group` | yes | The `household` row again; `group` is its name |
 | `Statistics` counts | yes | `COUNT(*)` queries |
 
-Behaviour the Phase 4 facade needs that Phase 1 already allows: a recipe with only a title is valid (Home Assistant creates recipes by name alone); recipes resolve by ID or slug on the same path; lists take `page` and `perPage`, with `perPage=-1` meaning all; and import handlers are plain functions, so `recipes/create/url` can run one inline and return a slug within aiomealie's 10-second timeout instead of going through review.
+Behavior the Phase 4 facade needs that Phase 1 already allows: a recipe with only a title is valid (Home Assistant creates recipes by name alone); recipes resolve by ID or slug on the same path; lists take `page` and `perPage`, with `perPage=-1` meaning all; and import handlers are plain functions, so `recipes/create/url` can run one inline and return a slug within aiomealie's 10-second timeout instead of going through review.
 
-Later tables with no Phase 1 footprint: meal plans (integer key, see [Conflicts](#conflicts-with-the-build-plan)), shopping lists and items, per-member ratings and favourites, and API tokens.
+Later tables with no Phase 1 footprint: meal plans (integer key, see [Conflicts](#conflicts-with-the-build-plan)), shopping lists and items, per-member ratings and favorites, and API tokens.
 
 ## 5. Shared recipe schema
 
@@ -732,7 +733,7 @@ The three sample cards in the feature spec supply lines the parser's test corpus
 - **Amounts** also include "1-1/2", ".5", the words one to twelve, and "a" or "an" in front of a unit ("a pinch of salt"). "About" and a leading bullet are skipped.
 - **Packages.** "1 (15-ounce) can black beans", "1 15-ounce can", "2 x 400 g cans" and "1 - (15 1/2 oz can)" read as a number of cans with the size as a note. "1 - 12 oz chocolate chips", with no container, reads as 12 ounces. A dash between two numbers is a range only when the second is larger and at most three times the first.
 - **Food.** The words up to a comma, a semicolon or a spaced dash. They are tried as they stand first, so "cooked rice" and "crushed tomatoes" are foods when the household says so; then without the words that say how the food is prepared or how big it is ("minced onions", "butter melted", "2 large eggs"); then without "fresh" and "ripe". Those words go to the note. A plural is tried in the singular.
-- **A food inside another food's name is never taken.** "Peanut butter" is not butter and "chicken broth" is not chicken: the whole name is offered as a new food. The one exception is a brand of at least two capitalised words in front of a food written small ("Chef Boy-ar-Dee spaghetti sauce"); one capitalised word is as likely "Greek yogurt", so it is not treated as a brand.
+- **A food inside another food's name is never taken.** "Peanut butter" is not butter and "chicken broth" is not chicken: the whole name is offered as a new food. The one exception is a brand of at least two capitalized words in front of a food written small ("Chef Boy-ar-Dee spaghetti sauce"); one capitalized word is as likely "Greek yogurt", so it is not treated as a brand.
 - **After the food.** "To taste", "for serving", "plus more for dusting", "or margarine" and anything in brackets go to the note.
 - **A line with no amount and no unit** is read only when it is exactly one of the household's foods ("Salt"). Otherwise it stays as written, so a heading or a sentence never becomes a food.
 - **Units.** A symbol of one or two letters ("g", "oz", "T") counts as a unit only after an amount.
@@ -755,12 +756,12 @@ Everything is under `/api/v1` and, except health, needs a member. Request bodies
 | `GET /health` | Open to anyone | `{ status }` |
 | `GET /me` | Who is signed in | `{ member }` |
 | `GET /auth/refresh?return=/path` | Where "Sign in again" leads. Behind sign-in like every route, which is what brings the Access sign-in page up; once through, it redirects to `return`. Only a path within the app is accepted; anything else becomes `/` | 302 |
-| `GET /recipes` | One page of the list. `q` is the search text. `category` (one slug), `tags` and `tools` (slugs, comma-separated) and `foods` (IDs, comma-separated) are filters, and every one given must match. `favourites` (`1` or `true`) keeps the asking member's favourites only, and `minRating` (1 to 5) the recipes the household rated at least that on average (Phase 5, T5.1). `sort` is `match`, `changed`, `newest`, `title`, `rating` (the household's average, highest first) or `lastMade` (most recent first); by rating or last made, a recipe with none comes last. Left out it is best match while searching and last changed otherwise. `page` (from 1), `perPage` (1 to 100, default 30) | `{ items, page, perPage, total, libraryTotal }`; each item is a `RecipeSummary` with its cover, categories and tags, and the marks of [§4.3](#43-tables) (`mine`, `ratings`, `lastMade`), `total` counts everything that matched, and `libraryTotal` counts every recipe the household has, so the list can tell "nothing matches" from "no recipes yet" |
+| `GET /recipes` | One page of the list. `q` is the search text. `category` (one slug), `tags` and `tools` (slugs, comma-separated) and `foods` (IDs, comma-separated) are filters, and every one given must match. `favorites` (`1` or `true`) keeps the asking member's favorites only, and `minRating` (1 to 5) the recipes the household rated at least that on average (Phase 5, T5.1). `sort` is `match`, `changed`, `newest`, `title`, `rating` (the household's average, highest first) or `lastMade` (most recent first); by rating or last made, a recipe with none comes last. Left out it is best match while searching and last changed otherwise. `page` (from 1), `perPage` (1 to 100, default 30) | `{ items, page, perPage, total, libraryTotal }`; each item is a `RecipeSummary` with its cover, categories and tags, and the marks of [§4.3](#43-tables) (`mine`, `ratings`, `lastMade`), `total` counts everything that matched, and `libraryTotal` counts every recipe the household has, so the list can tell "nothing matches" from "no recipes yet" |
 | `POST /recipes` | Create from a `RecipeCreate` body. `assets`, when given, is the recipe's photos and attachments in order, each `{ id, role }`. With an `importJobId` the same save confirms that import: its assets become the recipe's and the job is marked `completed` | 201 with the `Recipe`; 400 at `importJobId` unless that import is waiting for review |
 | `GET /recipes/{idOrSlug}` | One recipe, by ID first and then by slug. With the asking member's marks and the household's (`mine`, `ratings`, `lastMade`) | The `Recipe`, or 404 |
 | `PUT /recipes/{id}` | Save over the copy the editor loaded; the `RecipeUpdate` body carries that copy's `version`. `assets`, when given, replaces the recipe's list: one left out is deleted | The `Recipe`; 409 `version_conflict` with `current`, the recipe as it is now; 404 |
 | `DELETE /recipes/{id}` | Delete, with its photos and their files, its comments, its timeline and the photos of its dishes, and every member's marks on it | 204, or 404 |
-| `PUT /recipes/{id}/mine` | Phase 5, T5.1. `{ favourite?, rating? }`, at least one; a null rating takes the member's away. The asking member's own, and nothing else: the recipe's version does not change | `{ mine, ratings }`; 404 |
+| `PUT /recipes/{id}/mine` | Phase 5, T5.1. `{ favorite?, rating? }`, at least one; a null rating takes the member's away. The asking member's own, and nothing else: the recipe's version does not change | `{ mine, ratings }`; 404 |
 | `GET /recipes/{id}/comments`, `POST /recipes/{id}/comments` | A recipe's comments, oldest first, each with its writer's `{ id, displayName }`; add one from `{ text }`, up to 2,000 characters | `{ items }`, or 201 with the `RecipeComment`; 404 |
 | `PUT /comments/{id}`, `DELETE /comments/{id}` | Change a comment's words, by its writer only; delete one, by its writer or the owner | The `RecipeComment`, or 204; 403 `forbidden`; 404 |
 | `GET /recipes/{id}/made`, `POST /recipes/{id}/made` | The made-it timeline, newest first; add an entry from `{ madeOn, note?, photoId? }`, the photo an upload with the role `made` | `{ items }` of `MadeIt`, or 201 with the entry; 400 at `photoId` for a photo that is not of a dish or that something else has; 404 |
@@ -792,7 +793,7 @@ Everything is under `/api/v1` and, except health, needs a member. Request bodies
 | `POST /ai/ingredients` | Reads ingredient lines the rules cannot, when the cook asks in the editor. `{ lines }`, up to 30, each as written. A line the rules read is not sent to a model | `{ lines }`, one entry for each line asked about: `{ quantity, unitName, foodName, note }` with only what the line itself bears out, or null where there is nothing to add. 503 `ai_unavailable`, 429 `ai_limit`, or 502 `ai_answer` or `ai_setup` when the model gave no answer |
 | `POST /ai/check` | For the owner. Puts one small question, with nothing of the household's in it, to a model through the model runner. `task` (`read`, `build`, `details` or `translate`; `build` when left out) picks the model the profile names for it; `model` asks one model by its ID in its place | 200 either way: `{ ok: true, profile, task, requested, model, milliseconds, usage, logId, tries }`, or `{ ok: false, profile, task, requested, reason, retryable, message }`; 403 `forbidden` for a member who is not the owner |
 | `POST /fetcher/check` | For the owner (403 otherwise). `{ url }`, an http or https link. Asks the video fetcher what it can see of the post, and the platform's oEmbed what it says of it, without downloading anything, starting the fetcher's Container if it is asleep, and keeps nothing (Phase 3 plan, T3.1) | `{ probe, startedIn, oembed }`: the fetcher's `FetcherProbe` (the post, or why it could not be had, with yt-dlp's version and time); how long the Container took to start, or null; and what the platform's oEmbed said (`OembedCheck`), asked from the Worker beside the fetcher, or null for a link on no platform it knows. With no fetcher on the install, a probe whose reason is `unavailable` |
-| `POST /labels`, `PUT /labels/{id}`, `DELETE /labels/{id}` | Create, change (name, colour, order) or delete. Deleting takes the label off its foods | The entry or 204; 409 `duplicate` |
+| `POST /labels`, `PUT /labels/{id}`, `DELETE /labels/{id}` | Create, change (name, color, order) or delete. Deleting takes the label off its foods | The entry or 204; 409 `duplicate` |
 
 - A body larger than 2 MB is a 413 `too_large`; a recipe at every size cap is under 1 MB.
 - A body that is not the JSON it claims to be is a 400 `bad_request`.
@@ -800,7 +801,7 @@ Everything is under `/api/v1` and, except health, needs a member. Request bodies
 - A name is a duplicate when it matches another ignoring capitals and spacing: by slug within a kind for organizers, by name key for foods, units and labels. The 409 names the entry that has it, so a picker can select that one, as the feature spec asks.
 - Renaming or deleting an organizer, or renaming a food, rewrites the search text of the recipes that use it in the same batch as the change, through `buildSearchText()`. The names are read just before, so a recipe saved in that instant can keep stale search text until it is next saved; the plan accepts the same gap for the save.
 - "Asks first" for a delete is the screen's job (T1.9). The list tells it how many recipes or foods are affected.
-- **The web app's side, as built in T1.6** (`apps/web/src/api`). `api()` in `client.ts` makes every request and checks the answer against the shared schema. It does not import the Worker's route types: those need the Workers runtime's global types, which clash with the browser's in one TypeScript program, and the shared schemas already give the web app every shape. Requests are made with `redirect: "manual"`: when the session runs out, Access answers with a redirect to its sign-in page on another origin, which followed looks like a dropped connection and unfollowed can be recognised. That, or a 401, raises `SignedOutError`; a request that never arrives raises `UnreachableError`; a refusal raises `ApiError` with the code, the issues and the whole body. `queries.ts` holds the TanStack Query hooks. A refusal or a signed-out answer is not retried; an unreachable server is tried once more. The cache's recipes and lists are kept on the device ([§6.2](#62-cloudflare-access), as built in T1.13).
+- **The web app's side, as built in T1.6** (`apps/web/src/api`). `api()` in `client.ts` makes every request and checks the answer against the shared schema. It does not import the Worker's route types: those need the Workers runtime's global types, which clash with the browser's in one TypeScript program, and the shared schemas already give the web app every shape. Requests are made with `redirect: "manual"`: when the session runs out, Access answers with a redirect to its sign-in page on another origin, which followed looks like a dropped connection and unfollowed can be recognized. That, or a 401, raises `SignedOutError`; a request that never arrives raises `UnreachableError`; a refusal raises `ApiError` with the code, the issues and the whole body. `queries.ts` holds the TanStack Query hooks. A refusal or a signed-out answer is not retried; an unreachable server is tried once more. The cache's recipes and lists are kept on the device ([§6.2](#62-cloudflare-access), as built in T1.13).
 - **Saving from the editor, as built in T1.8** (`apps/web/src/api/saveRecipe.ts`). A unit or organizer made in a picker, and a food the household lacks, exist only in the editor until Save. The save then creates the ones the recipe still uses through their own endpoints, as [§4.6](#46-one-batch-recipe-save) says, and saves the recipe with the server's IDs in place of the editor's. A name taken in the meantime answers 409 with the entry that has it, and the save uses that entry, so a save that failed part-way can simply be pressed again. If the recipe itself is then refused, the new units, organizers and foods remain; they are the household's now, and harmless.
 - The Worker's routes are also typed for a client: `AppType` is exported from `@recipeflare/worker`, and a test drives the API through `hono/client` so a route that drifts from its client stops compiling.
 
@@ -822,7 +823,7 @@ The middleware runs an ordered list of identity providers. Each inspects the req
 
 A list in configuration (`AUTH_PROVIDERS`) says which providers are on: `access` for our install now, `passkey,token` for a Deploy-button install later. Unset means `access`. The dev provider is not in the list; it switches itself on ([§6.3](#63-local-development-without-access)). Providers receive the whole request, so Phase 4 can accept only API tokens on the Home Assistant hostname.
 
-A provider that recognises a request but finds it wrong refuses it, and the request does not fall through to the next provider. A bad Access token is a 401 even where the dev provider is on.
+A provider that recognizes a request but finds it wrong refuses it, and the request does not fall through to the next provider. A bad Access token is a 401 even where the dev provider is on.
 
 Identity then becomes a member:
 
@@ -935,7 +936,7 @@ One table (`import_jobs`, [§4.3](#43-tables)) and one mechanism (Queues) for ev
 - **A page can be sent by the cook's own browser instead of fetched** (the "Send to Recipeflare" bookmark, `apps/web/src/api/sentPage.ts`). The browser headers did not get past the site that prompted them: a Worker's requests come from Cloudflare's network, carry a `CF-Worker` header naming the zone, and have a Worker's own connection signature, none of which a Worker can change. A person's browser is answered. The bookmark is a line of script made on the Add page from the app's own address, so no install's address is in the code. Run on a recipe's page, it gathers the page's address, its `og:site_name` and the JSON-LD blocks that mention a recipe, and opens `/add#page=…` with them, base64url-encoded after the `#`, where they are never sent to a server by the browser. The Add page reads them (`readSentPage()`), says what it found with the shared `findRecipe()`, and **asks before importing, because any site could open such an address**. The import is an ordinary `url` job whose input carries `page`; the handler then maps those blocks and does not fetch the page. The picture is still fetched by the Worker, and a refusal costs only the picture. Limits: 40 blocks, 400,000 characters a block, 600,000 in all (`SENT_PAGE_LIMITS`).
 - The recipe is the first node typed `Recipe` in any JSON-LD block: at the top, in a list, in `@graph`, or as a page's `mainEntity`. A block that is not valid JSON is passed over, after one more try with its line breaks as spaces, which mends the commonest mistake.
 - Text is taken as a person would read it: tags removed and entities decoded. Nothing is inferred. The yield is servings when the page gives a bare number or names servings, and an amount of something otherwise ("Makes 24 cookies"). The source name is the author, then the publisher, then the page's `og:site_name`.
-- The draft keeps the link as it was given, so the same link pasted twice is recognised; addresses on the page are completed from where the page was finally found.
+- The draft keeps the link as it was given, so the same link pasted twice is recognized; addresses on the page are completed from where the page was finally found.
 - **The image** is fetched by the runner, not the handler (`imports/picture.ts`), once a handler has returned a draft with an `imageUrl`: through the same checked fetch as the page, capped at 15 MB, and stored as a cover that belongs to the job. A job that runs again replaces what its last attempt stored. A picture that cannot be had is done without; the import still lands in review. Review shows it as the cover and as the original, and the save hands it to the recipe or, if the cook removed it, deletes it. (Built in T1.10.)
 - The duplicate warning is `duplicate` on `GET /imports/{id}`: the oldest recipe whose stored link equals the job's, both in canonical form. It warns and does not refuse.
 - Review is the editor in review mode at `/imports/<id>/review`. `prepareReview()` turns the draft into the editor's value and the list of things to check, and is what the mock review uses too. Save sends the recipe with the import's ID. Discard asks, removes the import and returns to the list. Going elsewhere with corrections unsaved asks a different question, and leaves the import in the list as it was read.
@@ -1023,6 +1024,8 @@ A red check blocks merge. The end-to-end run is the last step of the same job, a
 - **Generated files are left alone.** Biome does not format the migrations folder, and a generated `migration.sql` or `snapshot.json` is never edited by hand.
 
 The folder layout is fixed for good once the first migration is applied, because Wrangler records each migration by its path. Drizzle 1.0 is still a release candidate: `drizzle-orm` and `drizzle-kit` are pinned to exactly `1.0.0-rc.6`, the newest on 23 Nov 2026. T0.11 confirmed that Wrangler 4.166 and the test plugin's `readD1Migrations()` both read the layout, and that migrations whose trigger bodies run from `BEGIN` to `END` apply whole through both.
+
+**Still to drop: `member_recipes.favourite`.** Renaming the column to `favorite` (migration `rename_favorite`) would have broken the code still live while a deploy runs, because it reads the column whenever a recipe opens. The migration after it (`american_spelling_stored`) adds `favourite` back as a read-only generated copy of `favorite`, which no code of this release reads or writes. Once that release is live on production, a migration of its own drops the copy (`ALTER TABLE member_recipes DROP COLUMN favourite`). Do not drop it in the same release.
 
 One thing the generated SQL does not do: SQLite lets a text primary key be null unless the column also says `NOT NULL`, and Drizzle does not write that for a primary key. Every ID is made by the Worker and typed as required, so a null ID would be a bug in our own code, and the tables do not guard against it.
 

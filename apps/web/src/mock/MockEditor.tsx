@@ -161,7 +161,7 @@ function useMockLists() {
           kind,
           name,
           slug: slugify(name),
-          // The mock colours categories by their place in the list, as before.
+          // The mock colors categories by their place in the list, as before.
           color: null,
           createdAt: FIXTURE_TIME,
           updatedAt: FIXTURE_TIME,
