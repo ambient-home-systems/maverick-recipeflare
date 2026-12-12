@@ -201,7 +201,9 @@ describe("the recipe view", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Delete recipe" }));
     const sheet = within(screen.getByRole("dialog", { name: "Delete this recipe?" }));
-    expect(sheet.getByText(/and its photos will be deleted/)).toBeTruthy();
+    expect(
+      sheet.getByText(/, its photos, the times it was made and its comments will be deleted/),
+    ).toBeTruthy();
     expect(sheet.getByText("Cardamom Sugar Cookies")).toBeTruthy();
 
     fireEvent.click(sheet.getByRole("button", { name: "Keep it" }));

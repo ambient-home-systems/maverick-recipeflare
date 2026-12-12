@@ -38,6 +38,11 @@ FINISH: reviewed by the finish reviewer on 22 Nov 2026, verdict "ship after fixe
 
 Drawn at `/mock/list?scene=videos`. A video's row is an import row like the rest, with the clapperboard tile. Until it has a title it is called by its platform ("YouTube video"). While it runs it says which stage it is at, in the words the Phase 3 plan gives: "Reading the post", "Fetching the video", "Listening to the video", "Reading the words on screen", "Writing it up". A video's audio is heard a piece at a time, but the row does not count pieces: the list says only what is happening, not how far along it is.
 
+
+## Cookbooks, favourites and ratings (T5.2)
+
+Drawn at `/mock/list`. A cookbook is a saved search, so it is a way into the list: a line of chips under the title rule that scrolls sideways, shown when the list is not narrowed or a cookbook is open. The open cookbook names the stack and is a filled chip with a cross. Its search shows as the usual chips in use. A cookbook that lost a tag says so in a band. "Save as a cookbook" ends the chips in use where the list is narrowed, and opens a sheet that says what it will show. A row shows only the member's heart, at its right (the owner's choice); ratings are a filter group ("Household rating") and a sort ("Best rated"), with "Last made" beside it.
+
 ## Unresolved
 
 - Whether the search field should stay in view while the list scrolls.

@@ -1,3 +1,4 @@
+import { FIXTURE_TODAY } from "@recipeflare/schema/fixtures";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { CookScreen } from "../pages/cook/CookScreen";
 import { useCookSession, useWakeNote } from "../pages/cook/cookSession";
@@ -5,7 +6,7 @@ import { useWakeLock } from "../pages/cook/useWakeLock";
 import { parseScale } from "../pages/recipe/recipeFacts";
 import { EmptyState } from "../ui/Notice";
 import { Page } from "../ui/Page";
-import { mockRecipe, mockStockFor } from "./mockLibrary";
+import { mockRecipe, mockStockFor, placeholderPhoto } from "./mockLibrary";
 import { COOK_SCENE_LABELS, COOK_SCENES, type CookScene } from "./scenes";
 
 const route = getRouteApi("/mock/cook/$slug");
@@ -93,6 +94,12 @@ function Cooking({
       stock={mockStockFor(recipe.categories[0]?.slug ?? "")}
       offline={scene === "offline"}
       signedOut={scene === "signed-out"}
+      madeIt={{
+        today: FIXTURE_TODAY,
+        // Nothing is kept: the mock recipe's timeline starts from its sample entries again.
+        onSave: () => new Promise((resolve) => setTimeout(() => resolve({ ok: true }), 350)),
+        photoUrl: (asset) => placeholderPhoto(recipe, asset),
+      }}
       after={
         <aside
           aria-label="Mock controls"
@@ -102,7 +109,8 @@ function Cooking({
           <p className="mt-1 text-sm">
             Not part of the screen. Sample data only. Ticks and the scale are kept on this device
             and survive a reload, as they will in the real app; Done clears them. “Screen stays on”
-            is this browser's real answer.
+            is this browser's real answer. Tick every step and press Done to be offered “I made
+            this”; what is saved there is not kept.
           </p>
           <ul className="mt-3 flex flex-wrap gap-2">
             {COOK_SCENES.map((option) => (

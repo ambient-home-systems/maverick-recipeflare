@@ -1,6 +1,7 @@
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { RecipeViewScreen } from "../pages/recipe/RecipeViewScreen";
 import { parseScale, type Scale } from "../pages/recipe/recipeFacts";
+import { useMockHousehold } from "./mockHousehold";
 import { mockRecipe, mockStockFor, placeholderPhoto } from "./mockLibrary";
 import { RECIPE_SCENE_LABELS, RECIPE_SCENES, type RecipeScene } from "./scenes";
 
@@ -30,6 +31,10 @@ export function MockRecipe() {
   const scale = parseScale(search.scale);
   const found = mockRecipe(slug);
   const waiting = scene === "loading" || scene === "error";
+  const { recipe, household, chosenPhoto } = useMockHousehold(found, {
+    asHousemate: scene === "member",
+    refused: scene === "refused",
+  });
 
   const setScale = (next: Scale) =>
     navigate({
@@ -41,13 +46,16 @@ export function MockRecipe() {
   return (
     <>
       <RecipeViewScreen
-        recipe={waiting ? null : (found ?? null)}
+        recipe={waiting ? null : (recipe ?? null)}
         problem={scene === "error" ? "error" : !waiting && !found ? "missing" : undefined}
         onRetry={() => navigate({ params: { slug }, search: {} })}
         scale={scale}
         onScale={setScale}
         stockFor={mockStockFor}
-        photoUrl={(asset) => (found ? placeholderPhoto(found, asset) : undefined)}
+        photoUrl={(asset) =>
+          chosenPhoto(asset) ?? (found ? placeholderPhoto(found, asset) : undefined)
+        }
+        household={household}
         offline={scene === "offline"}
         listTo="/mock/list"
         onCook={(recipe) =>
@@ -70,7 +78,9 @@ export function MockRecipe() {
         <h2 className="text-base font-bold">Mock controls</h2>
         <p className="mt-1 text-sm">
           Not part of the screen. Sample data only; every photo and card is a placeholder drawing.
-          Delete only returns to the list.
+          You are Sam, the owner, unless the scene is “As Alex”. Stars, favourites, the timeline and
+          comments change on this page only and start again when it is reloaded. Delete only returns
+          to the list.
         </p>
         <ul className="mt-3 flex flex-wrap gap-2">
           {RECIPE_SCENES.map((option) => (

@@ -12,6 +12,13 @@ const VARIANTS: Record<Variant, string> = {
     "bg-surface text-ink border border-rule-strong hover:bg-surface-sunk active:bg-surface-sunk",
 };
 
+/**
+ * A quiet button at label size, for an action inside a row or a block: Up,
+ * Down, Delete, Add a note. Still a full 44-pixel target.
+ */
+export const SMALL_BUTTON_CLASS =
+  "transition-rf inline-flex min-h-touch items-center justify-center gap-1.5 rounded-md border border-rule-strong bg-surface px-3 text-sm font-semibold text-ink hover:bg-surface-sunk disabled:cursor-not-allowed disabled:opacity-55";
+
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: Variant;
   icon?: ReactNode;

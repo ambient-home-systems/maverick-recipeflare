@@ -49,6 +49,11 @@ DECISIONS:
 
 FINISH (step details): reviewed by the finish reviewer on 24 Nov 2026, verdict "fix". The cook-mode treatment was kept as built; one fix was made here: every detail line has one fixed line box, so that a column of "not doubled" marks keeps an even pitch and the marks stay apart.
 
+
+## Done and "I made this" (T5.2)
+
+Drawn at `/mock/cook/<slug>`. After the last step, Done opens the made-it sheet from the recipe view, with a sentence above its boxes and "Just close" and "Save and close": either leaves cook mode, and nothing is added unless Save is pressed (the owner's choice). In the middle of a recipe, "Finish cooking?" keeps "Keep cooking" as its primary button and adds a quiet "I made this" in its body. The sheet is at the app's ordinary size, not cook mode's: it is filled in once the cooking is over.
+
 ## Unresolved
 
 - On a step the cook is not on, a line with no amount ("a bay leaf") differs from the step's words by size and a small gap only. If it blurs at the stove, the gap above the details wants to grow.

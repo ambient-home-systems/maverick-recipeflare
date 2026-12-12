@@ -319,3 +319,110 @@ describe("adding a recipe", () => {
     );
   });
 });
+
+describe("the collections on the list", () => {
+  const books = () => within(screen.getByRole("navigation", { name: "Cookbooks" }));
+
+  it("shows the cookbooks above an unnarrowed list, and opens the list at one's search", async () => {
+    const { router } = await renderAt("/mock/list");
+    fireEvent.click(books().getByRole("link", { name: "Weeknight" }));
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Weeknight"),
+    );
+    expect(router.state.location.search).toMatchObject({
+      book: "weeknight",
+      tags: "weeknight",
+      sort: "rating",
+    });
+    expect(
+      books().getByRole("link", { name: "Close cookbook: Weeknight" }).getAttribute("aria-current"),
+    ).toBe("page");
+  });
+
+  it("closes a cookbook when its search is changed, and keeps what the list shows", async () => {
+    const { router } = await renderAt("/mock/list?book=weeknight&tags=weeknight&sort=rating");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Weeknight");
+    fireEvent.click(screen.getByRole("button", { name: "Remove filter: Weeknight" }));
+    await waitFor(() => expect(router.state.location.search).not.toHaveProperty("book"));
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("All recipes");
+  });
+
+  it("says what a cookbook lost when a tag it asked for was deleted", async () => {
+    await renderAt("/mock/list?book=christmas&category=dessert");
+    expect(screen.getByText(/“Holiday baking” was deleted/)).toBeTruthy();
+  });
+
+  it("marks the member's favourites on their rows", async () => {
+    await renderAt("/mock/list");
+    const row = screen.getByText("Meat Loaf").closest("li") as HTMLElement;
+    expect(within(row).getByText("Favourite")).toBeTruthy();
+    const plain = screen.getByText("Cinnamon Toast").closest("li") as HTMLElement;
+    expect(within(plain).queryByText("Favourite")).toBeNull();
+  });
+
+  it("filters by favourites and by the household's rating, and sorts by both marks", async () => {
+    await renderAt("/mock/list");
+    openFilters();
+    fireEvent.click(sheet().getByRole("button", { name: "Favourites" }));
+    await waitFor(() =>
+      expect(sheet().getByRole("button", { name: "Favourites" }).getAttribute("aria-pressed")).toBe(
+        "true",
+      ),
+    );
+    fireEvent.click(sheet().getByRole("button", { name: "Rated 4 and up" }));
+    fireEvent.click(sheet().getByRole("button", { name: /^Show/ }));
+    await waitFor(() =>
+      expect(titles()).toEqual(["Sunday Beef and Bean Chili", "Cardamom Sugar Cookies"]),
+    );
+    expect(screen.getByRole("button", { name: "Remove filter: Favourites" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Remove filter: Rated 4 and up" })).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("Sort by"), { target: { value: "rating" } });
+    await waitFor(() =>
+      expect(titles()).toEqual(["Cardamom Sugar Cookies", "Sunday Beef and Bean Chili"]),
+    );
+  });
+
+  it("puts the best rated first, then the unrated", () => {
+    const rated = queryLibrary({ ...EMPTY_LIST_STATE, sort: "rating" }).map((r) => r.title);
+    expect(rated.slice(0, 4)).toEqual([
+      "Cardamom Sugar Cookies",
+      "Sunday Beef and Bean Chili",
+      "Lemony Red Lentil Soup",
+      "Roast Chicken with Lemon and Thyme",
+    ]);
+  });
+
+  it("puts the most recently made first", () => {
+    const made = queryLibrary({ ...EMPTY_LIST_STATE, sort: "lastMade" }).map((r) => r.title);
+    expect(made.slice(0, 2)).toEqual(["Lemony Red Lentil Soup", "Sunday Beef and Bean Chili"]);
+  });
+
+  it("says so when the member has no favourites where they look", async () => {
+    await renderAt("/mock/list?favourites=true&category=breakfast");
+    expect(screen.getByText(/You have no favourites under Breakfast yet/)).toBeTruthy();
+  });
+
+  it("saves what the list shows as a cookbook, and opens it", async () => {
+    const { router } = await renderAt("/mock/list?tags=freezes-well&minRating=4");
+    expect(screen.queryByRole("navigation", { name: "Cookbooks" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Save as a cookbook" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Save as a cookbook" }));
+    expect((dialog.getByLabelText("Name") as HTMLInputElement).value).toBe("Freezes well");
+    expect(dialog.getByText(/Rated 4 and up/)).toBeTruthy();
+    fireEvent.change(dialog.getByLabelText("Name"), { target: { value: "Good to freeze" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Save cookbook" }));
+    await waitFor(() =>
+      expect(router.state.location.search).toMatchObject({ book: "good-to-freeze" }),
+    );
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Good to freeze");
+  });
+
+  it("refuses a cookbook name that is taken, in the sheet", async () => {
+    await renderAt("/mock/list?tags=weeknight");
+    fireEvent.click(screen.getByRole("button", { name: "Save as a cookbook" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Save as a cookbook" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Save cookbook" }));
+    expect(await dialog.findByText("There is already a cookbook called Weeknight.")).toBeTruthy();
+  });
+});

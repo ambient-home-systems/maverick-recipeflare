@@ -2,7 +2,7 @@
 
 12 Dec 2026. Companion to the [build plan](build-plan.md), which stays the source of truth for scope, architecture, roadmap and decisions except where this plan records the owner amending one; to the [implementation plan for Phases 0 and 1](implementation-plan.md), whose data model, API, auth, import jobs and rules this builds on; and to the [Phase 2](phase-2-plan.md) and [Phase 3](phase-3-plan.md) plans, whose staged imports and rules for every AI step carry over unchanged. This document turns Phase 5 into buildable work.
 
-**Status. The owner approved this plan on 12 Dec 2026, with every default of [section 10](#10-decisions-for-the-owner) standing.** T5.1, the collections in the API, is built (see [As built](#as-built)); the screens come with T5.2 to T5.4. Phase 3's gate passed the same day. Phase 5 follows Phase 3 because the owner moved Phase 4 (planning and shopping) to the end of the roadmap on 3 Dec 2026. Nothing here depends on Phase 4. The checks of T3.7, T3.8 and T3.9 (the Android share sheet, the iPhone Shortcut and email) stay where Phase 3 left them, for when Access is replaced; they are not part of this phase.
+**Status. The owner approved this plan on 12 Dec 2026, with every default of [section 10](#10-decisions-for-the-owner) standing.** T5.1, the collections in the API, is built, and T5.2 has designed them on the mock screens (see [As built](#as-built)); T5.3 and T5.4 connect them. Phase 3's gate passed the same day. Phase 5 follows Phase 3 because the owner moved Phase 4 (planning and shopping) to the end of the roadmap on 3 Dec 2026. Nothing here depends on Phase 4. The checks of T3.7, T3.8 and T3.9 (the Android share sheet, the iPhone Shortcut and email) stay where Phase 3 left them, for when Access is replaced; they are not part of this phase.
 
 ## Contents
 
@@ -283,3 +283,13 @@ The four tables, the asset role `made` and `assets.made_it_id` are one migration
 - **Nothing is on screen yet.** The web app's recipe and list shapes carry the fields; T5.2 designs where they show and T5.3 and T5.4 connect them.
 
 The acceptance checks are Worker tests in `apps/worker/test/collections.test.ts`: marks a member's own and an average of everyone's; no change of version or `updated_at`, and a save that keeps them; the mark set in one batch; a recipe's save that removes its own photo and leaves the dish's, and that may not name it as `made` or as `photo`; a recipe's delete that takes its comments, entries, marks and the dish's photos, rows and files; comments changed only by their writer and deleted by the writer or the owner; and the list filtered by favourites and by rating and sorted by rating and by last made, with the unrated and the never made last, across pages.
+
+### T5.2 The design for the collections
+
+Built as real components given their data as props, and drawn on the mock screens from fixtures (`packages/schema/src/fixtures/collections.ts`: Sam's and Alex's marks, a timeline of seven on the chili, comments, five cookbooks, one that lost a tag). Nothing is connected: the real recipe view, list and cook mode are not handed the new props, so they show none of it until T5.3 and T5.4. The feature spec, section 13, says what each screen does; `apps/web/DESIGN.md` has the components.
+
+- **The recipe view** takes `household` (`pages/recipe/household.ts`): the member, today, the timeline, the comments and a handler for each change, each returning an outcome. `RecipeMarks.tsx` (the heart by the title, the stars, the household's line), `MadeItTimeline.tsx`, `MadeItSheet.tsx` and `RecipeComments.tsx` draw it. The mock's scenes add "As Alex" (a member, not the owner) and "Changes refused".
+- **The list** takes `collections` (`pages/recipes/Cookbooks.tsx`): the cookbooks, where each leads, and saving one. Its address gains `favourites`, `minRating` and `book` (the cookbook open, by slug), and the sorts `rating` and `lastMade`; the real list does not yet send the first two to the API.
+- **Cook mode** takes `madeIt`, and its Done offers the made-it sheet.
+
+The owner chose on 12 Dec 2026: the marks by the title, the heart alone on a row, and Done as a sheet with optional extras. The acceptance check, the owner going through the mock on a phone in both themes, is the owner's.

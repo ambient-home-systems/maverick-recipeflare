@@ -258,6 +258,86 @@ const screens: { name: string; open: (page: Page) => Promise<void> }[] = [
       await expect(page.getByText("Reading it again")).toBeVisible();
     },
   },
+  // Phase 5's collections, as the mock draws them until T5.3 and T5.4 connect them.
+  {
+    name: "a recipe's marks, timeline and comments",
+    open: async (page) => {
+      await page.goto("/mock/recipe/sunday-beef-and-bean-chili");
+      await expect(page.getByRole("radiogroup", { name: "Your rating" })).toBeVisible();
+      await expect(page.getByRole("list", { name: "Times it was made" })).toBeVisible();
+    },
+  },
+  {
+    name: "a recipe's marks, refused",
+    open: async (page) => {
+      await page.goto("/mock/recipe/sunday-beef-and-bean-chili?scene=refused");
+      await page.getByRole("button", { name: "Favourite" }).click();
+      await expect(page.getByText(/That could not be saved/)).toBeVisible();
+    },
+  },
+  {
+    name: "a recipe nobody has rated, made or commented on",
+    open: async (page) => {
+      await page.goto("/mock/recipe/cinnamon-toast");
+      await expect(page.getByText(/Nobody has marked it as made yet/)).toBeVisible();
+    },
+  },
+  {
+    name: "the made-it sheet, changing an entry with a photo",
+    open: async (page) => {
+      await page.goto("/mock/recipe/sunday-beef-and-bean-chili");
+      await page
+        .getByRole("list", { name: "Times it was made" })
+        .getByRole("button", { name: /Change/ })
+        .first()
+        .click();
+      await expect(page.getByRole("button", { name: "Remove photo" })).toBeVisible();
+    },
+  },
+  {
+    name: "the list with cookbooks and favourites",
+    open: async (page) => {
+      await page.goto("/mock/list");
+      await expect(page.getByRole("navigation", { name: "Cookbooks" })).toBeVisible();
+    },
+  },
+  {
+    name: "a cookbook that lost a tag",
+    open: async (page) => {
+      await page.goto("/mock/list?book=christmas&category=dessert");
+      await expect(page.getByText(/“Holiday baking” was deleted/)).toBeVisible();
+    },
+  },
+  {
+    name: "the filters, with favourites and ratings",
+    open: async (page) => {
+      await page.goto("/mock/list?favourites=true");
+      await page.getByRole("button", { name: /^Filters/ }).click();
+      await expect(page.getByRole("button", { name: "Rated 4 and up" })).toBeVisible();
+    },
+  },
+  {
+    name: "saving a cookbook",
+    open: async (page) => {
+      await page.goto("/mock/list?tags=weeknight&minRating=4");
+      await page.getByRole("button", { name: "Save as a cookbook" }).click();
+      await expect(page.getByRole("dialog", { name: "Save as a cookbook" })).toBeVisible();
+    },
+  },
+  {
+    name: "cook mode's Done, offering I made this",
+    open: async (page) => {
+      await page.goto("/mock/cook/pancakes");
+      // The mock screen loads on demand: wait for the steps before ticking them.
+      await expect(page.getByRole("checkbox", { name: /^Step 1\b/ })).toBeAttached();
+      for (const box of await page.getByRole("checkbox", { name: /^Step/ }).all()) {
+        // The box is hidden inside its row, which takes the press.
+        await box.check({ force: true });
+      }
+      await page.getByRole("button", { name: "Done" }).first().click();
+      await expect(page.getByRole("button", { name: "Save and close" })).toBeVisible();
+    },
+  },
 ];
 
 for (const theme of ["light", "dark"] as const) {

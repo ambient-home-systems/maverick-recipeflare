@@ -1,10 +1,10 @@
 import { ArrowDown, ArrowUp, Check, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
+import { SMALL_BUTTON_CLASS } from "../../ui/Button";
 import { FieldProblem, Mark, TextField } from "../../ui/Field";
 import type { DividerRow } from "./editorState";
 
-const SMALL =
-  "transition-rf inline-flex min-h-touch items-center justify-center gap-1.5 rounded-md border border-rule-strong bg-surface px-3 text-sm font-semibold text-ink hover:bg-surface-sunk disabled:cursor-not-allowed disabled:opacity-55";
+const SMALL = SMALL_BUTTON_CLASS;
 
 /**
  * What can be done to the row that is open: move it one place, delete it, or
