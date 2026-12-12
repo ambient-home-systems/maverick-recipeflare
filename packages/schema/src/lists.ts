@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { StandardUnit, UnitSystem } from "./convert";
 import { Id, Name, PositiveNumber, Slug, Timestamp } from "./primitives";
 
 // --- Organizers: categories, tags and tools share one shape. ---
@@ -104,7 +105,9 @@ export type UnitRef = z.infer<typeof UnitRef>;
 export const Unit = UnitRef.extend({
   description: z.string(),
   aliases: z.array(z.string()),
-  /** With `standardUnit`, the conversion to a base unit. Used from Phase 5. */
+  /** The measures the unit belongs to; a line already in the measures chosen is not converted. */
+  system: UnitSystem.nullable(),
+  /** With `standardUnit`, how much one of the unit is: milliliters or grams. */
   standardQuantity: z.number().nullable(),
   standardUnit: z.string().nullable(),
   createdAt: Timestamp,
@@ -121,8 +124,9 @@ export const UnitInput = z.object({
   fraction: z.boolean().default(true),
   description: z.string().max(500).default(""),
   aliases: Aliases.default([]),
+  system: UnitSystem.nullable().default(null),
   standardQuantity: PositiveNumber.nullable().default(null),
-  standardUnit: Name.nullable().default(null),
+  standardUnit: StandardUnit.nullable().default(null),
 });
 export type UnitInput = z.infer<typeof UnitInput>;
 

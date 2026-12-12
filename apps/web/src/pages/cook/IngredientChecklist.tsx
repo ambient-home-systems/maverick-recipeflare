@@ -1,14 +1,15 @@
-import {
-  formatIngredient,
-  formatQuantity,
-  type Ingredient,
-  ingredientAmount,
-  isScalable,
-  type Recipe,
-} from "@recipeflare/schema";
+import { formatQuantity, isScalable, type Recipe, type UnitSystem } from "@recipeflare/schema";
 import { useEffect, useState } from "react";
 import { Mark, TextField } from "../../ui/Field";
 import { readQuantity } from "../editor/editorState";
+import {
+  IngredientText,
+  type Measures,
+  MeasuresDone,
+  MeasuresMark,
+  UnitsControl,
+  writtenCount,
+} from "../recipe/measures";
 import { notScaledLabel, SCALE_DONE, SCALES } from "../recipe/recipeFacts";
 import { ScaleControl } from "../recipe/ScaleControl";
 import { CheckRow } from "./CheckRow";
@@ -18,18 +19,6 @@ import type { CookSession } from "./cookSession";
 function scaleDone(scale: number): string {
   const named = SCALES.find((value) => value === scale);
   return named ? SCALE_DONE[named] : `Scaled to ${formatQuantity(scale)} times`;
-}
-
-/** An ingredient at the scale it is being cooked at, with its amount set heavier. */
-export function IngredientText({ item, scale }: { item: Ingredient; scale: number }) {
-  const text = formatIngredient(item, { scale });
-  const amount = ingredientAmount(item, { scale });
-  return (
-    <>
-      {amount ? <span className="font-semibold">{amount}</span> : null}
-      {text.slice(amount.length)}
-    </>
-  );
 }
 
 /**
@@ -42,11 +31,19 @@ export function IngredientChecklist({
   session,
   onToggle,
   onScale,
+  measures,
+  units,
+  onUnits,
 }: {
   recipe: Recipe;
   session: CookSession;
   onToggle: (ingredientId: string) => void;
   onScale: (scale: number) => void;
+  /** The measures the lines are shown in; none is as written. */
+  measures?: Measures;
+  /** With it, the switch between as written, US and metric sits beside the scale. */
+  units?: UnitSystem;
+  onUnits?: (units: UnitSystem | undefined) => void;
 }) {
   const { scale } = session;
   const servings = recipe.servings;
@@ -72,6 +69,7 @@ export function IngredientChecklist({
     <div>
       <div className="flex flex-wrap items-end gap-x-4 gap-y-3 border-b border-rule px-4 py-3">
         <ScaleControl scale={scale} onScale={onScale} />
+        {onUnits ? <UnitsControl units={units} onUnits={onUnits} /> : null}
         {servings !== null ? (
           <TextField
             className="w-[6.5rem]"
@@ -98,6 +96,13 @@ export function IngredientChecklist({
           Amounts written in the steps are not changed.
         </p>
       ) : null}
+      {measures ? (
+        <MeasuresDone
+          className="border-b border-rule"
+          measures={measures}
+          written={writtenCount(lines, scale, measures)}
+        />
+      ) : null}
 
       {recipe.ingredientSections.map((section, index) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: sections have no ID and do not reorder here
@@ -115,8 +120,9 @@ export function IngredientChecklist({
                   <CheckRow checked={done} onChange={() => onToggle(item.id)}>
                     <span className="flex flex-wrap items-baseline gap-x-2 text-lg">
                       <span>
-                        <IngredientText item={item} scale={scale} />
+                        <IngredientText item={item} scale={scale} measures={measures} />
                       </span>
+                      <MeasuresMark item={item} scale={scale} measures={measures} large />
                       {scale !== 1 && !isScalable(item) ? (
                         <Mark large>{notScaledLabel(scale)}</Mark>
                       ) : null}

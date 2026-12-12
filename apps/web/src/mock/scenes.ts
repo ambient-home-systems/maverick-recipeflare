@@ -1,4 +1,4 @@
-import { parseScale } from "../pages/recipe/recipeFacts";
+import { parseScale, parseUnits } from "../pages/recipe/recipeFacts";
 import { type ListSearch, parseListSearch, toListSearch } from "../pages/recipes/listState";
 
 /**
@@ -51,7 +51,11 @@ export const RECIPE_SCENE_LABELS: Record<RecipeScene, string> = {
   error: "Could not load",
 };
 
-export type MockRecipeSearch = { scale?: 0.5 | 2 | 3; scene?: Exclude<RecipeScene, "view"> };
+export type MockRecipeSearch = {
+  scale?: 0.5 | 2 | 3;
+  units?: "us" | "metric";
+  scene?: Exclude<RecipeScene, "view">;
+};
 
 /** Tidies the address of a mock recipe: the scale, and the scene, when they are not the defaults. */
 export function validateMockRecipeSearch(raw: Record<string, unknown>): MockRecipeSearch {
@@ -61,6 +65,7 @@ export function validateMockRecipeSearch(raw: Record<string, unknown>): MockReci
     : "view";
   return {
     ...(scale === 1 ? {} : { scale }),
+    ...(parseUnits(raw.units) ? { units: parseUnits(raw.units) } : {}),
     ...(scene === "view" ? {} : { scene }),
   };
 }
@@ -131,7 +136,11 @@ export const COOK_SCENE_LABELS: Record<CookScene, string> = {
   "no-screen-lock": "Screen cannot stay on",
 };
 
-export type MockCookSearch = { scale?: 0.5 | 2 | 3; scene?: Exclude<CookScene, "cooking"> };
+export type MockCookSearch = {
+  scale?: 0.5 | 2 | 3;
+  units?: "us" | "metric";
+  scene?: Exclude<CookScene, "cooking">;
+};
 
 export function validateMockCookSearch(raw: Record<string, unknown>): MockCookSearch {
   const scale = parseScale(raw.scale);
@@ -140,6 +149,7 @@ export function validateMockCookSearch(raw: Record<string, unknown>): MockCookSe
     : "cooking";
   return {
     ...(scale === 1 ? {} : { scale }),
+    ...(parseUnits(raw.units) ? { units: parseUnits(raw.units) } : {}),
     ...(scene === "cooking" ? {} : { scene }),
   };
 }

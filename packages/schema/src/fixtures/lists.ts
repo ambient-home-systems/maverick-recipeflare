@@ -1,3 +1,4 @@
+import { MEASURES } from "../convert";
 import {
   type Food,
   type Label,
@@ -54,6 +55,17 @@ const UNIT_ROWS: UnitRow[] = [
   ["sprig", "sprigs", null, null, false, true, []],
 ];
 
+/** The systems and standards a new install's units start with, as the seed migration gives them. */
+const STANDARDS: Record<string, Pick<Unit, "system" | "standardQuantity" | "standardUnit">> = {
+  teaspoon: { system: "us", standardQuantity: MEASURES.teaspoon, standardUnit: "ml" },
+  tablespoon: { system: "us", standardQuantity: MEASURES.tablespoon, standardUnit: "ml" },
+  cup: { system: "us", standardQuantity: MEASURES.cup, standardUnit: "ml" },
+  ounce: { system: "us", standardQuantity: MEASURES.ounce, standardUnit: "g" },
+  pound: { system: "us", standardQuantity: MEASURES.pound, standardUnit: "g" },
+  gram: { system: "metric", standardQuantity: 1, standardUnit: "g" },
+  milliliter: { system: "metric", standardQuantity: 1, standardUnit: "ml" },
+};
+
 export const fixtureUnits: Unit[] = UNIT_ROWS.map(
   (
     [name, pluralName, abbreviation, pluralAbbreviation, useAbbreviation, fraction, aliases],
@@ -68,8 +80,7 @@ export const fixtureUnits: Unit[] = UNIT_ROWS.map(
     fraction,
     description: "",
     aliases,
-    standardQuantity: null,
-    standardUnit: null,
+    ...(STANDARDS[name] ?? { system: null, standardQuantity: null, standardUnit: null }),
     createdAt: FIXTURE_TIME,
     updatedAt: FIXTURE_TIME,
   }),

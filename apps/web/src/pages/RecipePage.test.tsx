@@ -1,5 +1,5 @@
 import type { Asset, MadeIt, RecipeComment } from "@recipeflare/schema";
-import { fixtureOrganizers, fixtureRecipes } from "@recipeflare/schema/fixtures";
+import { fixtureOrganizers, fixtureRecipes, fixtureUnits } from "@recipeflare/schema/fixtures";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderAt } from "../test-utils";
@@ -19,6 +19,7 @@ const bySlug = (slug: string) => {
 };
 const LENTIL = bySlug("lemony-red-lentil-soup");
 const TOAST = bySlug("cinnamon-toast");
+const CHICKEN = bySlug("roast-chicken-with-lemon-and-thyme");
 
 const refusal = (status: number, code: string) =>
   Response.json({ error: { code, message: code } }, { status });
@@ -50,6 +51,9 @@ function stubApi(
     }
     if (url.pathname.endsWith("/foods")) {
       return Response.json({ items: [] });
+    }
+    if (url.pathname.endsWith("/units")) {
+      return Response.json({ items: fixtureUnits.map((entry) => ({ ...entry, recipeCount: 1 })) });
     }
     if (url.pathname.endsWith("/recipes")) {
       return Response.json({ items: [], page: 1, perPage: 30, total: 0, libraryTotal: 0 });
@@ -166,6 +170,87 @@ describe("a recipe on the household's own data", () => {
 
     expect(screen.queryByRole("button", { name: "Cook" })).toBeNull();
     expect(screen.getByRole("button", { name: "Edit" })).toBeTruthy();
+  });
+});
+
+describe("a recipe in other measures", () => {
+  const units = () => within(screen.getByRole("group", { name: "Measures" }));
+  const step = (start: string) =>
+    screen.getAllByRole("listitem").find((item) => item.textContent?.includes(start));
+
+  it("converts the amounts it can, puts the choice in the address, and gives an oven's other scale", async () => {
+    const api = stubApi(Response.json(CHICKEN));
+    const { router } = await renderAt(`/recipes/${CHICKEN.slug}`);
+    await screen.findByRole("heading", { level: 1, name: CHICKEN.title });
+
+    fireEvent.click(await units().findByRole("radio", { name: "Metric" }));
+
+    await waitFor(() => expect(router.state.location.search).toEqual({ units: "metric" }));
+    // About 30 ml, with the recipe's own 2 tbsp beside it.
+    expect(lines()).toContain("≈\u00a0about 30 ml olive oilwritten as 2 tbsp");
+    expect(lines()).toContain("≈\u00a0about 355 ml chicken stockwritten as 1½ cups");
+    // A clove is a clove in every system.
+    expect(lines()).toContain("6 cloves garlic, smashed");
+    expect(screen.getByRole("status").textContent).toContain("In metric measures.");
+    expect(step("Heat the oven")?.textContent).toContain("425°F (220\u00a0°C)");
+    // Nothing is sent: a conversion is only how the recipe is shown.
+    expect(api.requests("PUT")).toEqual([]);
+    expect(api.requests("POST")).toEqual([]);
+  });
+
+  it("opens in other measures when the address says so, scaled as well", async () => {
+    stubApi(Response.json(CHICKEN));
+    await renderAt(`/recipes/${CHICKEN.slug}?scale=2&units=metric`);
+    await screen.findByRole("heading", { level: 1, name: CHICKEN.title });
+
+    await waitFor(() => expect(lines()).toContain("≈\u00a0about 60 ml olive oilwritten as 4 tbsp"));
+    expect((units().getByRole("radio", { name: "Metric" }) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("goes back to the recipe as written, which leaves nothing in the address", async () => {
+    stubApi(Response.json(CHICKEN));
+    const { router } = await renderAt(`/recipes/${CHICKEN.slug}?units=metric`);
+    await screen.findByRole("heading", { level: 1, name: CHICKEN.title });
+
+    fireEvent.click(await units().findByRole("radio", { name: "As written" }));
+
+    await waitFor(() => expect(router.state.location.search).toEqual({}));
+    expect(lines()).toContain("2 tbsp olive oil");
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(step("Heat the oven")?.textContent).not.toContain("°C");
+  });
+
+  it("takes the measures to cook mode", async () => {
+    stubApi(Response.json(CHICKEN));
+    const { router } = await renderAt(`/recipes/${CHICKEN.slug}?units=metric`);
+    await screen.findByRole("heading", { level: 1, name: CHICKEN.title });
+
+    fireEvent.click(screen.getByRole("button", { name: "Cook" }));
+
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(`/recipes/${CHICKEN.slug}/cook`),
+    );
+    expect(router.state.location.search).toEqual({ units: "metric" });
+  });
+
+  it("offers no switch for a recipe with nothing to convert", async () => {
+    const [chicken] = CHICKEN.ingredientSections;
+    const [roast] = CHICKEN.stepSections;
+    if (!chicken || !roast) {
+      throw new Error("the fixture has changed");
+    }
+    stubApi(
+      Response.json({
+        ...CHICKEN,
+        ingredientSections: [{ ...chicken, items: chicken.items.slice(0, 4) }],
+        stepSections: [{ ...roast, steps: roast.steps.slice(1, 2) }],
+      }),
+    );
+    await renderAt(`/recipes/${CHICKEN.slug}`);
+    await screen.findByRole("heading", { level: 1, name: CHICKEN.title });
+    await waitFor(() => expect(lines()).toContain("6 cloves garlic, smashed"));
+
+    expect(screen.queryByRole("group", { name: "Measures" })).toBeNull();
   });
 });
 

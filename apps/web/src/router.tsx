@@ -29,7 +29,7 @@ import { ImportReportPage } from "./pages/ImportReportPage";
 import { ManageListPage, ManagePage } from "./pages/ManagePage";
 import { RecipePage } from "./pages/RecipePage";
 import { RecipesPage } from "./pages/RecipesPage";
-import { parseScale } from "./pages/recipe/recipeFacts";
+import { recipeSearch } from "./pages/recipe/recipeFacts";
 import { type ListSearch, parseListSearch, toListSearch } from "./pages/recipes/listState";
 import { SharedPage } from "./pages/SharedPage";
 import { AppShell } from "./shell/AppShell";
@@ -146,11 +146,8 @@ const recipesRoute = createRoute({
 const recipeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/recipes/$slug",
-  // The scale is in the address, so a reload or a shared link keeps it.
-  validateSearch: (raw: Record<string, unknown>): { scale?: 0.5 | 2 | 3 } => {
-    const scale = parseScale(raw.scale);
-    return scale === 1 ? {} : { scale };
-  },
+  // The scale and the measures are in the address, so a reload or a shared link keeps them.
+  validateSearch: recipeSearch,
   component: RecipePage,
 });
 
@@ -165,11 +162,8 @@ const sharedRoute = createRoute({
 const cookRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/recipes/$slug/cook",
-  // The scale the recipe was showing when Cook was pressed.
-  validateSearch: (raw: Record<string, unknown>): { scale?: 0.5 | 2 | 3 } => {
-    const scale = parseScale(raw.scale);
-    return scale === 1 ? {} : { scale };
-  },
+  // The scale the recipe was showing when Cook was pressed, and the measures, which stay in the address.
+  validateSearch: recipeSearch,
   component: CookPage,
 });
 

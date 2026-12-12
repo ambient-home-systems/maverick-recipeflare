@@ -56,6 +56,46 @@ const GLYPH_CLASS = `[${Object.keys(GLYPHS).join("")}]`;
 const WITH_GLYPH = new RegExp(`^(\\d+)?\\s*(${GLYPH_CLASS})`);
 
 /**
+ * Whether two amounts joined by `how` ("to", "or", a dash) are a range: "to"
+ * and "or" always are; a dash only when the second is more than the first and
+ * at most three times it, so "1 - 12 oz chips" is one bag of twelve ounces.
+ */
+function joinsRange(how: string, first: number, second: number): boolean {
+  return (
+    how === "to" || how === "or" || (/^[-–—]$/.test(how) && second > first && second <= first * 3)
+  );
+}
+
+/**
+ * True when a line starts with a range, "2 to 3 cups", "1–2 tbsp", as the
+ * parser reads one. The parser keeps a range's first number and the line's
+ * words keep the range, so a rule that changes an amount asks this first.
+ */
+export function statesRange(text: string): boolean {
+  const source = text
+    .replace(/[\u00a0\u2009\u202f]/g, " ")
+    .replace(/⁄/g, "/")
+    .trim()
+    .replace(/^[-–—•*·▪◦]+\s*/, "")
+    .replace(/^(?:about|approximately|approx\.?|around|roughly|~)\s*/i, "");
+  const first = readQuantity(source);
+  if (!first) {
+    return false;
+  }
+  const rest = first.rest.trim();
+  const joiner = /^(to\b|or\b|[-–—])\s*/i.exec(rest);
+  if (!joiner) {
+    return false;
+  }
+  const after = rest.slice(joiner[0].length);
+  const second = /^[\d.]/.test(after) || WITH_GLYPH.test(after) ? readQuantity(after) : null;
+  return (
+    second !== null &&
+    joinsRange((joiner[1] as string).toLowerCase(), first.quantity, second.quantity)
+  );
+}
+
+/**
  * Reads an amount from the start of some text: "2", "0.5", ".5", "1/2",
  * "1 1/2", "1-1/2", "1½" or "½". Returns the number and what follows it, or
  * null when the text does not start with an amount.
@@ -252,12 +292,7 @@ export function ingredientParser(lists: ParserLists): LineParser {
           : null;
       if (second) {
         const how = joiner ? (joiner[1] as string).toLowerCase() : "";
-        const dash = joiner !== null && /^[-–—]$/.test(how);
-        const isRange =
-          how === "to" ||
-          how === "or" ||
-          (dash && second.quantity > amount.quantity && second.quantity <= amount.quantity * 3);
-        if (isRange) {
+        if (joinsRange(how, amount.quantity, second.quantity)) {
           rest = second.rest.trim();
         } else {
           // A size: its unit follows, perhaps joined by a hyphen ("15-ounce").

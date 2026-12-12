@@ -1,3 +1,4 @@
+import { standardsOf } from "@recipeflare/schema";
 import { getRouteApi } from "@tanstack/react-router";
 import { assetUrl } from "../api/assets";
 import { ApiError, SignedOutError } from "../api/client";
@@ -13,12 +14,13 @@ import {
   useOrganizers,
   useRecipe,
   useSetMine,
+  useUnits,
 } from "../api/queries";
 import { useOnline } from "../api/useOnline";
 import type { Stock } from "../ui/stock";
 import { localDay, type RecipeHousehold } from "./recipe/household";
 import { RecipeViewScreen } from "./recipe/RecipeViewScreen";
-import { parseScale, type Scale } from "./recipe/recipeFacts";
+import { parseScale, parseUnits, type Scale, searchOf } from "./recipe/recipeFacts";
 
 const route = getRouteApi("/recipes/$slug");
 
@@ -41,9 +43,12 @@ export function RecipePage() {
   const navigate = route.useNavigate();
   const online = useOnline();
   const scale = parseScale(search.scale);
+  const units = parseUnits(search.units);
 
   const recipe = useRecipe(slug);
   const organizers = useOrganizers();
+  // How much one of each unit is, for showing the recipe in other measures. Kept on the device.
+  const unitList = useUnits();
   const remove = useDeleteRecipe();
   const setMine = useSetMine();
   const recipeId = recipe.data?.id;
@@ -112,11 +117,7 @@ export function RecipePage() {
     : undefined;
 
   const setScale = (next: Scale) =>
-    navigate({
-      params: { slug },
-      search: next === 1 ? {} : { scale: next },
-      replace: true,
-    });
+    navigate({ params: { slug }, search: searchOf(next, units), replace: true });
 
   return (
     <RecipeViewScreen
@@ -125,6 +126,11 @@ export function RecipePage() {
       onRetry={() => void recipe.refetch()}
       scale={scale}
       onScale={setScale}
+      units={units}
+      onUnits={(next) =>
+        navigate({ params: { slug }, search: searchOf(scale, next), replace: true })
+      }
+      standardOf={unitList.data ? standardsOf(unitList.data) : undefined}
       stockFor={stockFor}
       photoUrl={assetUrl}
       offline={!online}
@@ -134,7 +140,7 @@ export function RecipePage() {
         navigate({
           to: "/recipes/$slug/cook",
           params: { slug: target.slug },
-          search: scale === 1 ? {} : { scale },
+          search: searchOf(scale, units),
         })
       }
       onEdit={(target) =>

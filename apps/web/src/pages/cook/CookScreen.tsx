@@ -4,6 +4,8 @@ import {
   formatQuantity,
   isScalable,
   type Recipe,
+  type StandardOf,
+  type UnitSystem,
 } from "@recipeflare/schema";
 import { ChevronUp, CloudOff, ListChecks, Sun, SunDim, UserRoundX } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
@@ -14,10 +16,17 @@ import { Sheet } from "../../ui/Sheet";
 import { STOCK_BG, type Stock } from "../../ui/stock";
 import type { MadeItDraft, Outcome } from "../recipe/household";
 import { MadeItSheet } from "../recipe/MadeItSheet";
+import {
+  hasMeasures,
+  IngredientText,
+  type Measures,
+  MeasuresMark,
+  StepText,
+} from "../recipe/measures";
 import { notScaledLabel } from "../recipe/recipeFacts";
 import { CheckRow } from "./CheckRow";
 import type { CookSession } from "./cookSession";
-import { IngredientChecklist, IngredientText } from "./IngredientChecklist";
+import { IngredientChecklist } from "./IngredientChecklist";
 import type { WakeState } from "./useWakeLock";
 
 type CookScreenProps = {
@@ -40,6 +49,14 @@ type CookScreenProps = {
   /** True when the sign-in has run out. Cook mode works all the same. */
   signedOut?: boolean;
   onSignIn?: () => void;
+  /** The measures the recipe is shown in; none is as written. */
+  units?: UnitSystem;
+  /**
+   * The switch between as written, US and metric is offered only with this,
+   * and with `standardOf`, which finds how much one of a line's units is.
+   */
+  onUnits?: (units: UnitSystem | undefined) => void;
+  standardOf?: StandardOf;
   /** Shown after the last step. The mock harness puts its controls here. */
   after?: ReactNode;
   /**
@@ -87,6 +104,9 @@ export function CookScreen({
   onSignIn,
   after,
   madeIt,
+  units,
+  onUnits,
+  standardOf,
 }: CookScreenProps) {
   const [ingredientsOpen, setIngredientsOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -96,6 +116,10 @@ export function CookScreen({
   const steps = recipe.stepSections.flatMap((section) => section.steps);
   const lines = recipe.ingredientSections.flatMap((section) => section.items);
   const doneSteps = steps.filter((step) => session.steps.includes(step.id)).length;
+  const measures: Measures | undefined =
+    units && standardOf ? { to: units, standardOf } : undefined;
+  const offerUnits =
+    onUnits && standardOf && (units !== undefined || hasMeasures(lines, steps, standardOf));
   // The recipe's ingredient lines by ID, for a step to show the ones it uses.
   const lineById = new Map(
     recipe.ingredientSections.flatMap((section) => section.items).map((item) => [item.id, item]),
@@ -141,6 +165,9 @@ export function CookScreen({
       session={session}
       onToggle={onToggleIngredient}
       onScale={onScale}
+      measures={measures}
+      units={units}
+      onUnits={offerUnits ? onUnits : undefined}
     />
   );
 
@@ -297,7 +324,9 @@ export function CookScreen({
                               </span>
                               <span className="sr-only">Step {number + 1}.</span>
                               <span className="min-w-0 max-w-[40ch]">
-                                <span className="block">{step.text}</span>
+                                <span className="block">
+                                  <StepText text={step.text} measures={measures} />
+                                </span>
                                 {/* What the step needs to hand, at the scale being cooked at. A done step has no more use for it. */}
                                 {!isTicked && (step.durationSeconds !== null || uses.length > 0) ? (
                                   <span
@@ -317,8 +346,18 @@ export function CookScreen({
                                         className="flex min-h-8 flex-wrap items-center gap-x-2"
                                       >
                                         <span>
-                                          <IngredientText item={item} scale={session.scale} />
+                                          <IngredientText
+                                            item={item}
+                                            scale={session.scale}
+                                            measures={measures}
+                                          />
                                         </span>
+                                        <MeasuresMark
+                                          item={item}
+                                          scale={session.scale}
+                                          measures={measures}
+                                          large
+                                        />
                                         {session.scale !== 1 && !isScalable(item) ? (
                                           <Mark large>{notScaledLabel(session.scale)}</Mark>
                                         ) : null}

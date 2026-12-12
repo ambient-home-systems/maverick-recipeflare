@@ -1,8 +1,8 @@
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { RecipeViewScreen } from "../pages/recipe/RecipeViewScreen";
-import { parseScale, type Scale } from "../pages/recipe/recipeFacts";
+import { parseScale, type Scale, searchOf } from "../pages/recipe/recipeFacts";
 import { useMockHousehold } from "./mockHousehold";
-import { mockRecipe, mockStockFor, placeholderPhoto } from "./mockLibrary";
+import { mockRecipe, mockStandardOf, mockStockFor, placeholderPhoto } from "./mockLibrary";
 import { RECIPE_SCENE_LABELS, RECIPE_SCENES, type RecipeScene } from "./scenes";
 
 const route = getRouteApi("/mock/recipe/$slug");
@@ -51,6 +51,11 @@ export function MockRecipe() {
         onRetry={() => navigate({ params: { slug }, search: {} })}
         scale={scale}
         onScale={setScale}
+        units={search.units}
+        onUnits={(units) =>
+          navigate({ params: { slug }, search: { ...search, units }, replace: true })
+        }
+        standardOf={mockStandardOf}
         stockFor={mockStockFor}
         photoUrl={(asset) =>
           chosenPhoto(asset) ?? (found ? placeholderPhoto(found, asset) : undefined)
@@ -62,7 +67,7 @@ export function MockRecipe() {
           navigate({
             to: "/mock/cook/$slug",
             params: { slug: recipe.slug },
-            search: scale === 1 ? {} : { scale },
+            search: searchOf(scale, search.units),
           })
         }
         onEdit={(recipe) =>

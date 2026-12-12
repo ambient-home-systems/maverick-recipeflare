@@ -112,6 +112,24 @@ const names = (text: unknown) =>
     .filter((name) => name !== "");
 const orNull = (text: unknown) => String(text ?? "").trim() || null;
 
+/**
+ * A unit's standard as the API takes it: both its amount and what it is
+ * counted in, or neither. An amount that is not a number is sent as typed, so
+ * that the refusal says so rather than the box being emptied unseen.
+ */
+function standardOf(values: Record<string, unknown>): {
+  standardQuantity: number | string | null;
+  standardUnit: string | null;
+} {
+  const unit = orNull(values.standardUnit);
+  const typed = orNull(values.standardQuantity);
+  if (!unit || !typed) {
+    return { standardQuantity: null, standardUnit: null };
+  }
+  const amount = Number(typed.replace(",", "."));
+  return { standardQuantity: Number.isFinite(amount) ? amount : typed, standardUnit: unit };
+}
+
 const ALIASES_HINT =
   "Other ways it is written, with commas between. A card's own shorthand goes here.";
 
@@ -291,10 +309,12 @@ export function ManageListPage() {
           aliases: unit.aliases.join(", "),
           useAbbreviation: unit.useAbbreviation,
           fraction: unit.fraction,
-          // Carried through unchanged: they have no box until conversions arrive.
+          // Carried through unchanged: it has no box.
           description: unit.description,
-          standardQuantity: unit.standardQuantity === null ? "" : String(unit.standardQuantity),
+          system: unit.system ?? "",
           standardUnit: unit.standardUnit ?? "",
+          // As stored, so that a save that changes something else leaves it exactly as it was.
+          standardQuantity: unit.standardQuantity === null ? "" : String(unit.standardQuantity),
         },
       })) ?? null;
     fields = [
@@ -319,6 +339,35 @@ export function ManageListPage() {
         kind: "toggle",
         hint: "1½ cups, where a gram would read 1.5.",
       },
+      {
+        key: "system",
+        label: "Measures",
+        kind: "select",
+        none: "Neither",
+        options: [
+          { value: "us", label: "US" },
+          { value: "metric", label: "Metric" },
+        ],
+        hint: "A recipe shown in these measures leaves this unit as written.",
+      },
+      {
+        key: "standardUnit",
+        label: "Counted in",
+        kind: "select",
+        none: "Not a set amount",
+        options: [
+          { value: "ml", label: "Milliliters, for a volume" },
+          { value: "g", label: "Grams, for a weight" },
+        ],
+        hint: "A pinch or a can is not a set amount, and is always shown as written.",
+      },
+      {
+        key: "standardQuantity",
+        label: "How much one is",
+        kind: "text",
+        inputMode: "decimal",
+        hint: "In the milliliters or grams above. A US cup is 236.5882 ml, an ounce 28.3495 g.",
+      },
     ];
     bodyOf = (values) => {
       const abbreviation = orNull(values.abbreviation);
@@ -332,8 +381,8 @@ export function ManageListPage() {
         useAbbreviation: values.useAbbreviation === true,
         fraction: values.fraction !== false,
         description: String(values.description ?? ""),
-        standardQuantity: orNull(values.standardQuantity) ? Number(values.standardQuantity) : null,
-        standardUnit: orNull(values.standardUnit),
+        system: orNull(values.system),
+        ...standardOf(values),
       };
     };
   } else {

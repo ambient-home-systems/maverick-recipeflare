@@ -258,6 +258,25 @@ const screens: { name: string; open: (page: Page) => Promise<void> }[] = [
       await expect(page.getByText("Reading it again")).toBeVisible();
     },
   },
+  // Other measures, on a recipe with cups and an oven: the library here has none.
+  {
+    name: "a recipe in metric measures",
+    open: async (page) => {
+      await page.goto("/mock/recipe/roast-chicken-with-lemon-and-thyme?units=metric");
+      await expect(page.getByText(/In metric measures/)).toBeVisible();
+      await expect(page.getByText("written as", { exact: false }).first()).toBeAttached();
+    },
+  },
+  {
+    name: "cook mode in metric measures",
+    open: async (page) => {
+      await page.goto("/mock/cook/roast-chicken-with-lemon-and-thyme?units=metric");
+      await expect(page.getByText(/220\u00a0°C/)).toBeVisible();
+      // On a phone the switch and the band are in the ingredients sheet.
+      await page.getByRole("button", { name: /^Ingredients/ }).click();
+      await expect(page.getByRole("dialog").getByText(/In metric measures/)).toBeVisible();
+    },
+  },
   // Phase 5's collections, as the mock draws them until T5.3 and T5.4 connect them.
   {
     name: "a recipe's marks, timeline and comments",

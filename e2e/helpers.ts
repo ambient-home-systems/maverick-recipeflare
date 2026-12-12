@@ -148,28 +148,46 @@ export async function appInstalled(page: Page): Promise<void> {
 type KeptRecipe = { mine?: { favorite: boolean } } | undefined;
 
 function keptOnDevice(page: Page): Promise<Record<string, KeptRecipe>> {
-  return page.evaluate(async (): Promise<Record<string, KeptRecipe>> => {
-    const open = indexedDB.open("keyval-store");
-    const db = await new Promise<IDBDatabase | null>((resolve) => {
-      open.onsuccess = () => resolve(open.result);
-      open.onerror = () => resolve(null);
-    });
-    if (!db?.objectStoreNames.contains("keyval")) {
-      return {};
-    }
-    const kept = await new Promise<{
-      clientState?: { queries?: { queryKey: unknown[]; state: { data?: KeptRecipe } }[] };
-    } | null>((resolve) => {
-      const read = db.transaction("keyval").objectStore("keyval").get("recipeflare:queries");
-      read.onsuccess = () => resolve(read.result ?? null);
-      read.onerror = () => resolve(null);
-    });
-    return Object.fromEntries(
-      (kept?.clientState?.queries ?? [])
-        .filter((query) => query.queryKey[1] === "one")
-        .map((query) => [String(query.queryKey[2]), query.state.data]),
-    );
-  });
+  return keptQueries(page, "recipes", "one");
+}
+
+/** The household's lists this device has a copy of, by name. */
+export async function listOnDevice(page: Page, name: string): Promise<void> {
+  await expect
+    .poll(async () => Object.keys(await keptQueries(page, "lists")), { timeout: 30_000 })
+    .toContain(name);
+}
+
+/** What this device keeps of one area of the query cache, by the key's last part. */
+function keptQueries(page: Page, area: string, kind?: string): Promise<Record<string, KeptRecipe>> {
+  return page.evaluate(
+    async ([area, kind]): Promise<Record<string, KeptRecipe>> => {
+      const open = indexedDB.open("keyval-store");
+      const db = await new Promise<IDBDatabase | null>((resolve) => {
+        open.onsuccess = () => resolve(open.result);
+        open.onerror = () => resolve(null);
+      });
+      if (!db?.objectStoreNames.contains("keyval")) {
+        return {};
+      }
+      const kept = await new Promise<{
+        clientState?: { queries?: { queryKey: unknown[]; state: { data?: KeptRecipe } }[] };
+      } | null>((resolve) => {
+        const read = db.transaction("keyval").objectStore("keyval").get("recipeflare:queries");
+        read.onsuccess = () => resolve(read.result ?? null);
+        read.onerror = () => resolve(null);
+      });
+      return Object.fromEntries(
+        (kept?.clientState?.queries ?? [])
+          .filter(
+            (query) =>
+              query.queryKey[0] === area && (kind === undefined || query.queryKey[1] === kind),
+          )
+          .map((query) => [String(query.queryKey.at(-1)), query.state.data]),
+      );
+    },
+    [area, kind] as const,
+  );
 }
 
 /** The addresses of the recipes this device has a copy of. */

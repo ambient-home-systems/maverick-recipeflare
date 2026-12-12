@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { fixtureFoods, fixtureUnits } from "./fixtures";
-import { ingredientParser, parseIngredientLine, readQuantity } from "./parse-ingredient";
+import {
+  ingredientParser,
+  parseIngredientLine,
+  readQuantity,
+  statesRange,
+} from "./parse-ingredient";
 
 const lists = { units: fixtureUnits, foods: fixtureFoods };
 const parse = ingredientParser(lists);
@@ -558,5 +563,28 @@ describe("readQuantity", () => {
     expect(readQuantity("0")).toBeNull();
     expect(readQuantity("1/0")).toEqual({ quantity: 1, rest: "/0" });
     expect(readQuantity("")).toBeNull();
+  });
+});
+
+describe("statesRange", () => {
+  it("is true of every range the parser reads as one", () => {
+    for (const [text] of RANGES.slice(0, 11)) {
+      expect(statesRange(text), text).toBe(true);
+    }
+  });
+
+  it("is false of a single amount, a size, and a word that only starts like a joiner", () => {
+    for (const text of [
+      "2 cups milk",
+      "1 - 12 oz bag chips",
+      "2 x 400 g tins tomatoes",
+      "1 15-ounce can beans",
+      "2 tomatoes",
+      "2 oranges",
+      "salt to taste",
+      "",
+    ]) {
+      expect(statesRange(text), text).toBe(false);
+    }
   });
 });

@@ -1,10 +1,10 @@
-import type { Recipe } from "@recipeflare/schema";
+import { type Recipe, standardsOf } from "@recipeflare/schema";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { assetUrl } from "../api/assets";
 import { ApiError, SignedOutError, signInAgainUrl } from "../api/client";
 import { madeItInput } from "../api/madeIt";
 import { outcomeOf } from "../api/outcome";
-import { useChangeMadeIt, useOrganizers, useRecipe } from "../api/queries";
+import { useChangeMadeIt, useOrganizers, useRecipe, useUnits } from "../api/queries";
 import { useSignedOut } from "../api/session";
 import { useOnline } from "../api/useOnline";
 import { Button } from "../ui/Button";
@@ -14,7 +14,7 @@ import { CookScreen } from "./cook/CookScreen";
 import { useCookSession, useWakeNote } from "./cook/cookSession";
 import { useWakeLock } from "./cook/useWakeLock";
 import { localDay } from "./recipe/household";
-import { parseScale } from "./recipe/recipeFacts";
+import { parseScale, parseUnits } from "./recipe/recipeFacts";
 
 const route = getRouteApi("/recipes/$slug/cook");
 
@@ -25,6 +25,9 @@ const BACK =
 function Cooking({ recipe, startScale }: { recipe: Recipe; startScale: number }) {
   const navigate = route.useNavigate();
   const organizers = useOrganizers();
+  // How much one of each unit is, for the recipe in other measures. Kept on the device.
+  const unitList = useUnits();
+  const units = parseUnits(route.useSearch().units);
   const online = useOnline();
   const signedOut = useSignedOut();
   const cook = useCookSession(recipe.id, startScale);
@@ -46,12 +49,26 @@ function Cooking({ recipe, startScale }: { recipe: Recipe; startScale: number })
       onScale={cook.setScale}
       onDone={() => {
         cook.finish();
-        void navigate({ to: "/recipes/$slug", params: { slug: recipe.slug }, search: {} });
+        void navigate({
+          to: "/recipes/$slug",
+          params: { slug: recipe.slug },
+          search: units ? { units } : {},
+        });
       }}
       wake={wake}
       wakeNoteSeen={wakeNoteSeen}
       onWakeNoteSeen={markWakeNoteSeen}
       stock={stock}
+      // The measures stay in the address; the scale is the session's, kept on this device.
+      units={units}
+      onUnits={(next) =>
+        void navigate({
+          params: { slug: recipe.slug },
+          search: (now) => ({ ...now, units: next }),
+          replace: true,
+        })
+      }
+      standardOf={unitList.data ? standardsOf(unitList.data) : undefined}
       // Done after the last step offers "I made this"; nothing is added unless it is saved.
       madeIt={{
         today: localDay(),

@@ -133,7 +133,9 @@ export const units = sqliteTable("units", {
   description: text("description").notNull().default(""),
   /** JSON array of strings, compared as written: "t" is a teaspoon and "T" a tablespoon. */
   aliases: text("aliases").notNull().default("[]"),
-  /** With `standard_unit`, the conversion to a base unit. Used from Phase 5. */
+  /** `us`, `metric` or null: a line already in the measures chosen is not converted. */
+  system: text("system"),
+  /** With `standard_unit` (`ml` or `g`), how much one of the unit is. */
   standardQuantity: real("standard_quantity"),
   standardUnit: text("standard_unit"),
   createdAt: createdAt(),

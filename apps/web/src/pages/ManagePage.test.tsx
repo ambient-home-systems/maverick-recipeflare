@@ -48,6 +48,7 @@ const unit = (name: string, recipeCount: number, extra: Record<string, unknown> 
   fraction: true,
   description: "",
   aliases: [],
+  system: null,
   standardQuantity: null,
   standardUnit: null,
   recipeCount,
@@ -76,7 +77,14 @@ function fakeApi() {
     ],
     foods: [food("brown sugar", 2), food("leek", 0, { pluralName: "leeks", labelId: produce.id })],
     units: [
-      unit("cup", 5, { pluralName: "cups", abbreviation: "c", aliases: ["C"] }),
+      unit("cup", 5, {
+        pluralName: "cups",
+        abbreviation: "c",
+        aliases: ["C"],
+        system: "us",
+        standardQuantity: 236.5882365,
+        standardUnit: "ml",
+      }),
       unit("stick", 0),
     ],
     labels: [produce, label("Dairy", 1, 0), label("Pantry", 2, 0)],
@@ -428,12 +436,68 @@ describe("units", () => {
       useAbbreviation: true,
       fraction: true,
       description: "",
-      standardQuantity: null,
-      standardUnit: null,
+      system: "us",
+      standardQuantity: 236.5882365,
+      standardUnit: "ml",
     });
     // In use, so it can be renamed and not deleted.
     openRow(/^cup/);
     expect(sheet("Change unit").queryByRole("button", { name: "Delete" })).toBeNull();
+  });
+});
+
+describe("a unit's measures", () => {
+  it("are set from the sheet: which measures, what it is counted in, and how much one is", async () => {
+    const api = fakeApi();
+    await renderAt("/manage/units");
+    await waitFor(() => expect(rows("Units")).toHaveLength(2));
+
+    openRow(/^stick/);
+    const change = sheet("Change unit");
+    fireEvent.change(change.getByLabelText("Measures"), { target: { value: "us" } });
+    fireEvent.change(change.getByLabelText("Counted in"), { target: { value: "g" } });
+    fireEvent.change(change.getByLabelText("How much one is"), { target: { value: "113,4" } });
+    fireEvent.click(change.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(api.sent("PUT")).toHaveLength(1));
+    expect(api.sent("PUT")[0]?.body).toMatchObject({
+      system: "us",
+      standardQuantity: 113.4,
+      standardUnit: "g",
+    });
+  });
+
+  it("sends neither half of a standard without the other", async () => {
+    const api = fakeApi();
+    await renderAt("/manage/units");
+    await waitFor(() => expect(rows("Units")).toHaveLength(2));
+
+    openRow(/^stick/);
+    const change = sheet("Change unit");
+    fireEvent.change(change.getByLabelText("How much one is"), { target: { value: "113" } });
+    fireEvent.click(change.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(api.sent("PUT")).toHaveLength(1));
+    expect(api.sent("PUT")[0]?.body).toMatchObject({
+      system: null,
+      standardQuantity: null,
+      standardUnit: null,
+    });
+  });
+
+  it("sends an amount that is not a number as typed, so the refusal says so", async () => {
+    const api = fakeApi();
+    await renderAt("/manage/units");
+    await waitFor(() => expect(rows("Units")).toHaveLength(2));
+
+    openRow(/^stick/);
+    const change = sheet("Change unit");
+    fireEvent.change(change.getByLabelText("Counted in"), { target: { value: "g" } });
+    fireEvent.change(change.getByLabelText("How much one is"), { target: { value: "a lot" } });
+    fireEvent.click(change.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(api.sent("PUT")).toHaveLength(1));
+    expect(api.sent("PUT")[0]?.body).toMatchObject({ standardQuantity: "a lot" });
   });
 });
 

@@ -65,7 +65,7 @@ export async function seedLists(db: D1Database): Promise<void> {
       })),
     );
   }
-  for (const rows of chunkRows(fixtureUnits, 14)) {
+  for (const rows of chunkRows(fixtureUnits, 15)) {
     await orm.insert(units).values(
       rows.map((unit) => ({
         id: unit.id,
@@ -78,6 +78,7 @@ export async function seedLists(db: D1Database): Promise<void> {
         fraction: unit.fraction,
         description: unit.description,
         aliases: JSON.stringify(unit.aliases),
+        system: unit.system,
         standardQuantity: unit.standardQuantity,
         standardUnit: unit.standardUnit,
         createdAt: unit.createdAt,
