@@ -66,6 +66,17 @@
   --breakpoint-md: 48rem;
 }
 
+/* Paper: a margin the printer keeps, and type a little smaller than on a phone. */
+@page {
+  margin: 14mm;
+}
+
+@media print {
+  html {
+    font-size: 87.5%;
+  }
+}
+
 @layer base {
   html {
     font-family: var(--rf-font);

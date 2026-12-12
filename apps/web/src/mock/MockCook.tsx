@@ -121,7 +121,7 @@ function Cooking({
       after={
         <aside
           aria-label="Mock controls"
-          className="m-4 border border-dashed border-rule-strong px-4 py-3"
+          className="print:hidden m-4 border border-dashed border-rule-strong px-4 py-3"
         >
           <h2 className="text-base font-bold">Mock controls</h2>
           <p className="mt-1 text-sm">

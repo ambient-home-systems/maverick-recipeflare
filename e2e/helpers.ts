@@ -115,6 +115,63 @@ export async function makeRecipe(
   return response.json();
 }
 
+/**
+ * Makes a recipe in the units every household starts with, cups and
+ * tablespoons and an oven in °F, so that it can be shown in other measures.
+ */
+export async function makeMilkCake(
+  request: APIRequestContext,
+): Promise<{ id: string; slug: string; version: number }> {
+  type Entry = { id: string; name: string };
+  const units: Entry[] = (await (await request.get("/api/v1/units")).json()).items;
+  const foods: Entry[] = (await (await request.get("/api/v1/foods?perPage=500")).json()).items;
+  const seeded = (list: Entry[], name: string) => {
+    const found = list.find((entry) => entry.name === name);
+    if (!found) {
+      throw new Error(`nothing seeded is called "${name}"`);
+    }
+    return found.id;
+  };
+  const line = (originalText: string, quantity: number, unit: string | null, food: string) => ({
+    id: uuid(),
+    originalText,
+    quantity,
+    unitId: unit ? seeded(units, unit) : null,
+    foodId: seeded(foods, food),
+    note: "",
+  });
+  const made = await request.post("/api/v1/recipes", {
+    data: {
+      title: "Milk Cake",
+      description: "Made for the end-to-end run.",
+      servings: 8,
+      ingredientSections: [
+        {
+          title: null,
+          items: [
+            line("2 cups milk", 2, "cup", "milk"),
+            line("2 tbsp butter", 2, "tablespoon", "butter"),
+            line("3 eggs", 3, null, "egg"),
+          ],
+        },
+      ],
+      stepSections: [
+        {
+          title: null,
+          steps: [
+            { id: uuid(), text: "Heat the oven to 350°F.", ingredientIds: [] },
+            { id: uuid(), text: "Mix and bake.", ingredientIds: [] },
+          ],
+        },
+      ],
+    },
+  });
+  if (made.status() !== 201) {
+    throw new Error(`Could not make a recipe: ${made.status()}`);
+  }
+  return made.json();
+}
+
 /** Deletes every recipe, so a spec starts from an empty library whatever ran before it. */
 export async function emptyLibrary(request: APIRequestContext): Promise<void> {
   // Imports an earlier spec left waiting go too: a row offering "Review" is one of theirs, not ours.

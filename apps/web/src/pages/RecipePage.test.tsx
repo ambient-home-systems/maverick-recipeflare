@@ -254,6 +254,56 @@ describe("a recipe in other measures", () => {
   });
 });
 
+describe("printing a recipe", () => {
+  it("offers Print, which opens the browser's own print", async () => {
+    const print = vi.fn();
+    vi.stubGlobal("print", print);
+    stubApi(Response.json(CHICKEN));
+    await renderAt(`/recipes/${CHICKEN.slug}?scale=2&units=metric`);
+    await screen.findByRole("heading", { level: 1, name: CHICKEN.title });
+
+    fireEvent.click(screen.getByRole("button", { name: "Print" }));
+
+    expect(print).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers Print with no connection, since the page is already here", async () => {
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    stubApi(Response.json(CHICKEN));
+    await renderAt(`/recipes/${CHICKEN.slug}`);
+    await screen.findByRole("heading", { level: 1, name: CHICKEN.title });
+    // Edit waits for a connection; Print does not.
+    expect((screen.getByRole("button", { name: "Edit" }) as HTMLButtonElement).disabled).toBe(true);
+
+    expect((screen.getByRole("button", { name: "Print" }) as HTMLButtonElement).disabled).toBe(
+      false,
+    );
+  });
+
+  it("does not offer Print for a recipe that is only a title", async () => {
+    stubApi(Response.json(TOAST));
+    await renderAt(`/recipes/${TOAST.slug}`);
+    await screen.findByRole("heading", { name: "Only a title so far" });
+
+    expect(screen.queryByRole("button", { name: "Print" })).toBeNull();
+  });
+
+  it("leaves the household's own marks, timeline and comments off the paper", async () => {
+    stubApi(Response.json(CHICKEN));
+    await renderAt(`/recipes/${CHICKEN.slug}`);
+    await screen.findByRole("heading", { level: 1, name: CHICKEN.title });
+
+    // What the print stylesheet hides is marked; the printed PDF is checked end to end.
+    for (const hidden of [
+      screen.getByRole("navigation", { name: "Filed under" }),
+      screen.getByRole("button", { name: "Print" }).parentElement,
+      screen.getByRole("group", { name: "Scale the ingredients" }).parentElement,
+    ]) {
+      expect(hidden?.className).toContain("print:hidden");
+    }
+  });
+});
+
 describe("deleting a recipe", () => {
   it("asks first, names the recipe, and deletes nothing if the cook keeps it", async () => {
     const api = stubApi(Response.json(LENTIL));

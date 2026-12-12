@@ -653,3 +653,6 @@ A group of options in one `rule-strong` outline on card white, 0.25rem inside pa
 - **Don't** put a large photo at the top of a recipe. Pictures are thumbnails that open full screen; most recipes here have a card, not a dish photo.
 - **Don't** build a dashboard or a second home screen. The recipe list is the index.
 - **Don't** use the word Cloudflare or its flare shapes in the name, icon or logo, and don't borrow Mealie's look or copy.
+
+### Print
+The recipe on paper is the card without the tin: ink on white in either theme (the light colors, restated under `@media print`), one column, the title on its red rule, the cover picture small at the right of the description, then the facts, the ingredients and the steps as ruled rows. Section bands keep their sunk ground when the printer prints backgrounds. Every control, the shell, the divider tabs and what the household keeps beside the recipe are left off. A heading stays with what follows it; a row is not split across pages. Type is 87.5% of the screen's, inside a 14 mm margin.
