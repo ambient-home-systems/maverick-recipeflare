@@ -29,7 +29,7 @@ describe("the household's marks on a recipe", () => {
     expect(screen.getByTestId("household-marks").textContent).toContain(
       "Household 4.5 from 2 ratings",
     );
-    expect(screen.getByTestId("household-marks").textContent).toContain("Last made 7 Dec");
+    expect(screen.getByTestId("household-marks").textContent).toContain("Last made Dec 7");
 
     fireEvent.click(stars().getByRole("radio", { name: "3 stars" }));
     await waitFor(() =>

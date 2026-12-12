@@ -1,6 +1,8 @@
 import {
   AiLogResponse,
   AiModelsResponse,
+  type CommentInput,
+  CommentListResponse,
   CompareResponse,
   Cookbook,
   type CookbookInput,
@@ -12,12 +14,17 @@ import {
   ImportReport,
   LabelListResponse,
   LinkCheck,
+  MadeIt,
+  type MadeItInput,
+  MadeItListResponse,
+  MeResponse,
   type MineInput,
   MineResponse,
   OrganizerListResponse,
   RECIPES_PER_PAGE,
   ReadIngredientsResponse,
   Recipe,
+  RecipeComment,
   RecipeListResponse,
   type RecipeSort,
   UnitListResponse,
@@ -47,11 +54,12 @@ export function createQueryClient(): QueryClient {
       },
     },
   });
-  // Recipes and the household's lists are the device's copy for offline use,
-  // so they are never dropped for being unused. A recipe that is gone is
-  // dropped by the copy itself (`sync.ts`).
+  // Recipes, their timelines and comments, and the household's lists are
+  // the device's copy for offline use, so they are never dropped for being
+  // unused. A recipe that is gone is dropped by the copy itself (`sync.ts`).
   client.setQueryDefaults(["recipes", "one"], { gcTime: Number.POSITIVE_INFINITY });
   client.setQueryDefaults(["lists"], { gcTime: Number.POSITIVE_INFINITY });
+  client.setQueryDefaults(["household"], { gcTime: Number.POSITIVE_INFINITY });
   return client;
 }
 
@@ -162,6 +170,9 @@ export function useDeleteRecipe() {
     onSuccess: (_nothing, recipe) => {
       queryClient.removeQueries({ queryKey: ["recipes", "one", recipe.slug] });
       queryClient.removeQueries({ queryKey: ["recipes", "one", recipe.id] });
+      // Its timeline and its comments went with it.
+      queryClient.removeQueries({ queryKey: ["household", "made", recipe.id] });
+      queryClient.removeQueries({ queryKey: ["household", "comments", recipe.id] });
       // The use counts on organizers and foods have changed too.
       return queryClient.invalidateQueries();
     },
@@ -184,6 +195,101 @@ export function useSetMine() {
       );
       return queryClient.invalidateQueries({ queryKey: ["recipes", "list"] });
     },
+  });
+}
+
+/**
+ * Who is signed in, and whether they are the owner. One of the lists, so the
+ * device keeps it and the timeline and the comments know whose is whose offline.
+ */
+export function useMe() {
+  return useQuery({
+    queryKey: ["lists", "me"],
+    queryFn: ({ signal }) => api("/me", { schema: MeResponse, signal }),
+    select: (data) => data.member,
+  });
+}
+
+/** The times a recipe was made, newest first. Kept on the device, as the recipe is. */
+export function useMadeIt(recipeId: string | undefined) {
+  return useQuery({
+    queryKey: ["household", "made", recipeId],
+    queryFn: ({ signal }) =>
+      api(`/recipes/${recipeId}/made`, { schema: MadeItListResponse, signal }),
+    select: (data) => data.items,
+    enabled: recipeId !== undefined,
+  });
+}
+
+/** A recipe's comments, oldest first. Kept on the device, as the recipe is. */
+export function useComments(recipeId: string | undefined) {
+  return useQuery({
+    queryKey: ["household", "comments", recipeId],
+    queryFn: ({ signal }) =>
+      api(`/recipes/${recipeId}/comments`, { schema: CommentListResponse, signal }),
+    select: (data) => data.items,
+    enabled: recipeId !== undefined,
+  });
+}
+
+/** An entry of the timeline added, changed or deleted. */
+export type MadeItChange =
+  | { recipeId: string; action: "add"; input: MadeItInput }
+  | { recipeId: string; action: "change"; id: string; input: MadeItInput }
+  | { recipeId: string; action: "delete"; id: string };
+
+/**
+ * Changes the timeline. Afterwards the timeline is fetched again, and so are
+ * the recipe, whose last made may have moved, and the list, which sorts by it.
+ */
+export function useChangeMadeIt() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (change: MadeItChange) =>
+      change.action === "add"
+        ? api(`/recipes/${change.recipeId}/made`, {
+            method: "POST",
+            body: change.input,
+            schema: MadeIt,
+          })
+        : change.action === "change"
+          ? api(`/made/${change.id}`, { method: "PUT", body: change.input, schema: MadeIt })
+          : api(`/made/${change.id}`, { method: "DELETE" }),
+    onSuccess: (_answer, change) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["household", "made", change.recipeId] }),
+        queryClient.invalidateQueries({ queryKey: ["recipes", "one"] }),
+        queryClient.invalidateQueries({ queryKey: ["recipes", "list"] }),
+      ]),
+  });
+}
+
+/** A comment added, changed or deleted. */
+export type CommentChange =
+  | { recipeId: string; action: "add"; input: CommentInput }
+  | { recipeId: string; action: "change"; id: string; input: CommentInput }
+  | { recipeId: string; action: "delete"; id: string };
+
+/** Changes a recipe's comments, which are then fetched again. */
+export function useChangeComment() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (change: CommentChange) =>
+      change.action === "add"
+        ? api(`/recipes/${change.recipeId}/comments`, {
+            method: "POST",
+            body: change.input,
+            schema: RecipeComment,
+          })
+        : change.action === "change"
+          ? api(`/comments/${change.id}`, {
+              method: "PUT",
+              body: change.input,
+              schema: RecipeComment,
+            })
+          : api(`/comments/${change.id}`, { method: "DELETE" }),
+    onSuccess: (_answer, change) =>
+      queryClient.invalidateQueries({ queryKey: ["household", "comments", change.recipeId] }),
   });
 }
 

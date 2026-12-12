@@ -1,7 +1,10 @@
 import type { Recipe } from "@recipeflare/schema";
 import { getRouteApi, Link } from "@tanstack/react-router";
+import { assetUrl } from "../api/assets";
 import { ApiError, SignedOutError, signInAgainUrl } from "../api/client";
-import { useOrganizers, useRecipe } from "../api/queries";
+import { madeItInput } from "../api/madeIt";
+import { outcomeOf } from "../api/outcome";
+import { useChangeMadeIt, useOrganizers, useRecipe } from "../api/queries";
 import { useSignedOut } from "../api/session";
 import { useOnline } from "../api/useOnline";
 import { Button } from "../ui/Button";
@@ -10,6 +13,7 @@ import { Page } from "../ui/Page";
 import { CookScreen } from "./cook/CookScreen";
 import { useCookSession, useWakeNote } from "./cook/cookSession";
 import { useWakeLock } from "./cook/useWakeLock";
+import { localDay } from "./recipe/household";
 import { parseScale } from "./recipe/recipeFacts";
 
 const route = getRouteApi("/recipes/$slug/cook");
@@ -26,6 +30,7 @@ function Cooking({ recipe, startScale }: { recipe: Recipe; startScale: number })
   const cook = useCookSession(recipe.id, startScale);
   const wake = useWakeLock();
   const [wakeNoteSeen, markWakeNoteSeen] = useWakeNote();
+  const changeMade = useChangeMadeIt();
 
   const category = recipe.categories[0];
   const stock =
@@ -47,6 +52,17 @@ function Cooking({ recipe, startScale }: { recipe: Recipe; startScale: number })
       wakeNoteSeen={wakeNoteSeen}
       onWakeNoteSeen={markWakeNoteSeen}
       stock={stock}
+      // Done after the last step offers "I made this"; nothing is added unless it is saved.
+      madeIt={{
+        today: localDay(),
+        photoUrl: assetUrl,
+        onSave: (draft) =>
+          outcomeOf(
+            madeItInput(draft).then((input) =>
+              changeMade.mutateAsync({ recipeId: recipe.id, action: "add", input }),
+            ),
+          ),
+      }}
       offline={!online}
       signedOut={signedOut}
       // Cook mode has no shell around it, so it carries its own way back in.

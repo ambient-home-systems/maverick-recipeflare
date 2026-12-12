@@ -1,8 +1,19 @@
 import { getRouteApi } from "@tanstack/react-router";
 import { assetUrl } from "../api/assets";
 import { ApiError, SignedOutError } from "../api/client";
+import { madeItInput } from "../api/madeIt";
 import { outcomeOf } from "../api/outcome";
-import { useDeleteRecipe, useOrganizers, useRecipe, useSetMine } from "../api/queries";
+import {
+  useChangeComment,
+  useChangeMadeIt,
+  useComments,
+  useDeleteRecipe,
+  useMadeIt,
+  useMe,
+  useOrganizers,
+  useRecipe,
+  useSetMine,
+} from "../api/queries";
 import { useOnline } from "../api/useOnline";
 import type { Stock } from "../ui/stock";
 import { localDay, type RecipeHousehold } from "./recipe/household";
@@ -10,6 +21,15 @@ import { RecipeViewScreen } from "./recipe/RecipeViewScreen";
 import { parseScale, type Scale } from "./recipe/recipeFacts";
 
 const route = getRouteApi("/recipes/$slug");
+
+/**
+ * What a list of the household's shows: the list, null while it loads, or
+ * left out when it cannot be had (no connection and no copy on the device,
+ * or the server refused), so the screen shows no section that never fills.
+ */
+function shown<T>(query: { data: T | undefined; isError: boolean; fetchStatus: string }) {
+  return query.data ?? (query.isError || query.fetchStatus === "paused" ? undefined : null);
+}
 
 /**
  * One of the household's recipes, for reading. The container: it fetches the
@@ -26,6 +46,12 @@ export function RecipePage() {
   const organizers = useOrganizers();
   const remove = useDeleteRecipe();
   const setMine = useSetMine();
+  const recipeId = recipe.data?.id;
+  const me = useMe();
+  const timeline = useMadeIt(recipeId);
+  const comments = useComments(recipeId);
+  const changeMade = useChangeMadeIt();
+  const changeComment = useChangeComment();
 
   const stockFor = (categorySlug: string): Stock =>
     organizers.data?.find((entry) => entry.kind === "category" && entry.slug === categorySlug)
@@ -44,15 +70,44 @@ export function RecipePage() {
           : "error";
   }
 
-  // The member's favorite and rating, and the household's. The made-it
-  // timeline and the comments are not handed over yet (T5.4).
-  const recipeId = recipe.data?.id;
+  // What the household keeps beside the recipe: the member's marks, the
+  // times it was made, and the comments, each with the changes it takes.
   const household: RecipeHousehold | undefined = recipeId
     ? {
+        me: me.data ? { id: me.data.id, owner: me.data.role === "owner" } : undefined,
         today: localDay(),
+        timeline: shown(timeline),
+        comments: shown(comments),
         onFavorite: (favorite) =>
           outcomeOf(setMine.mutateAsync({ recipeId, change: { favorite } })),
         onRate: (rating) => outcomeOf(setMine.mutateAsync({ recipeId, change: { rating } })),
+        onAddMade: (draft) =>
+          outcomeOf(
+            madeItInput(draft).then((input) =>
+              changeMade.mutateAsync({ recipeId, action: "add", input }),
+            ),
+          ),
+        onChangeMade: (entry, draft) =>
+          outcomeOf(
+            madeItInput(draft).then((input) =>
+              changeMade.mutateAsync({ recipeId, action: "change", id: entry.id, input }),
+            ),
+          ),
+        onDeleteMade: (entry) =>
+          outcomeOf(changeMade.mutateAsync({ recipeId, action: "delete", id: entry.id })),
+        onAddComment: (text) =>
+          outcomeOf(changeComment.mutateAsync({ recipeId, action: "add", input: { text } })),
+        onChangeComment: (comment, text) =>
+          outcomeOf(
+            changeComment.mutateAsync({
+              recipeId,
+              action: "change",
+              id: comment.id,
+              input: { text },
+            }),
+          ),
+        onDeleteComment: (comment) =>
+          outcomeOf(changeComment.mutateAsync({ recipeId, action: "delete", id: comment.id })),
       }
     : undefined;
 

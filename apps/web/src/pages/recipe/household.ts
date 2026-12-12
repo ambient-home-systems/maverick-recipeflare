@@ -50,9 +50,9 @@ const dayNumber = (day: string) =>
   Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10));
 
 /**
- * A day as the household reads it: "Today", "Yesterday", "7 Dec", or "7 Dec
- * 2025" for a day in another year. `day` is `YYYY-MM-DD`, or the start of a
- * timestamp.
+ * A day as the household reads it, in American style: "Today", "Yesterday",
+ * "Dec 7", or "Dec 7, 2025" for a day in another year. `day` is
+ * `YYYY-MM-DD`, or the start of a timestamp.
  */
 export function formatDay(day: string, today: string): string {
   const days = Math.round((dayNumber(today) - dayNumber(day.slice(0, 10))) / 86_400_000);
@@ -62,8 +62,8 @@ export function formatDay(day: string, today: string): string {
   if (days === 1) {
     return "Yesterday";
   }
-  const date = `${+day.slice(8, 10)} ${MONTHS[+day.slice(5, 7) - 1]}`;
-  return day.slice(0, 4) === today.slice(0, 4) ? date : `${date} ${day.slice(0, 4)}`;
+  const date = `${MONTHS[+day.slice(5, 7) - 1]} ${+day.slice(8, 10)}`;
+  return day.slice(0, 4) === today.slice(0, 4) ? date : `${date}, ${day.slice(0, 4)}`;
 }
 
 /** The household's average as words: "4.5 from 2 ratings". */
