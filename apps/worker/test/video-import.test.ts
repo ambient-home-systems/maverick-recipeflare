@@ -6,6 +6,7 @@ import {
   ImportDetail,
   ImportJob,
   LinkCheck,
+  postHasRecipe,
   videoSourceParts,
 } from "@recipeflare/schema";
 import { fixtureMember } from "@recipeflare/schema/fixtures";
@@ -940,6 +941,38 @@ describe("reading what a video has", () => {
 
     const doubts = (await job(created.id)).result?.draft.doubts ?? [];
     expect(doubts).toContainEqual({ where: "title", why: CUT_DOUBT });
+  });
+
+  it("writes up a recipe told in sentences in the post, from a video with only a joke on screen", async () => {
+    // The gate run, 11 Dec 2026: the post held the whole recipe as a paragraph, the
+    // rule (which looks for ingredient lines) said no, the video was fetched, and
+    // the write-up, told only of "the video", answered that there was no recipe.
+    const prose =
+      "Cheesy bean bake 🙌\n\nWarm 1 tbsp oil in a pan, soften 1 chopped onion, then stir in 2 cans of beans and 1 cup of grated cheese. Bake at 200°C for 20 minutes. #dinner";
+    expect(postHasRecipe(prose)).toBe(false);
+    const created = await queued();
+    const files = { "frame-1.jpg": "one" };
+    const fetcher = fetcherSaying(seen(prose), fetchedFiles(files), files);
+    const { tools, binding } = toolsFor(fetcher, [
+      screenReading("Him: home in 20\nMe:"),
+      chatAnswer(READING),
+    ]);
+
+    await runAll(created.id, tools);
+
+    expect((await job(created.id)).result?.readBy).toBe("ai");
+    const asked = binding.calls.find(
+      (call) =>
+        (call.inputs as { messages?: { content?: unknown }[] }).messages?.[0]?.content ===
+        VIDEO_BUILD_PROMPT.system,
+    );
+    expect(JSON.stringify(asked?.inputs)).toContain("Warm 1 tbsp oil in a pan");
+    // What it is told: the posted text counts, a recipe in sentences included.
+    expect(VIDEO_BUILD_PROMPT.version).toBe("build-video-2");
+    expect(VIDEO_BUILD_PROMPT.system).toContain(
+      "only if none of the material holds a recipe: not what was said, the captions, the words on screen or the posted text",
+    );
+    expect(METHOD_PROMPT.system).toContain("the method may be written out in the posted text");
   });
 
   it("shows a model that will not take every picture at once one picture at a time", async () => {
