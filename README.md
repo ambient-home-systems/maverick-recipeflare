@@ -2,11 +2,12 @@
 
 A household recipe app that runs on Cloudflare: recipes, cook mode, AI import from photos of recipe cards, web pages and social-media videos, meal planning and shopping lists. Recipeflare for short.
 
-**Status:** Phase 0 (foundations and design) is complete. Phase 1 (core recipes) is under way: recipes can be typed in with their photos, searched, filtered, edited, cooked from and imported from a link. The app installs on a phone and opens offline. What is left of Phase 1 is its gate: ten family recipes entered by the people who will use it.
+**Status:** Phases 0 to 3 are complete. Phase 0 is foundations and design. Phase 1 is core recipes: typed in with their photos, searched, filtered, edited, cooked from and imported from a link, on a phone that installs the app and opens it offline. Phase 2 is AI import from photographed cards and pasted text. Phase 3 is import from TikTok, Instagram and YouTube videos. Its gate passed on 12 Dec 2026.
 
 - [Build plan](docs/build-plan.md): scope, AI import pipeline, architecture, roadmap, decisions and risks.
 - [Implementation plan](docs/implementation-plan.md): Phases 0 and 1 in detail, with the data model and the task list.
-- [Phase 2 plan](docs/phase-2-plan.md): AI import from photos and pasted text. Approved; being built.
+- [Phase 2 plan](docs/phase-2-plan.md): AI import from photos and pasted text. Complete.
+- [Phase 3 plan](docs/phase-3-plan.md): import from social-media videos, through the video fetcher in a Cloudflare Container. Complete.
 - [Feature spec](docs/feature-spec.md): how the Phase 1 screens behave.
 - [Operations](docs/operations.md): how it is deployed and the one-time setup.
 
