@@ -36,6 +36,12 @@
   // Resizes an uploaded photo into the two sizes the app shows. It names no
   // resource. If a resize fails the original photo is served instead.
   "images": { "binding": "IMAGES" },
+  // A brake on trying to sign in, set up or use an invite: ten tries a minute from
+  // one address, counted roughly in each Cloudflare location. The namespace is a
+  // number of our own choosing, not a resource ID.
+  "ratelimits": [
+    { "name": "AUTH_LIMIT", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }
+  ],
   // Workers AI, for reading recipe cards and pages. It names no resource. It
   // has no local version: `pnpm dev`, the tests and the end-to-end run all
   // leave it out, and only apps/worker/src/ai/ may use it.
@@ -106,6 +112,9 @@
       ],
       "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "recipeflare-staging-media" }],
       "images": { "binding": "IMAGES" },
+      "ratelimits": [
+        { "name": "AUTH_LIMIT", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } }
+      ],
       "ai": { "binding": "AI" },
       "containers": [
         {

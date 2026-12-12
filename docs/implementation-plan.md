@@ -515,6 +515,32 @@ Index `(recipe_id, made_on)`. A photo of the dish is an `assets` row with `made_
 - **A made-it photo** is uploaded first with the role `made` and named by `photoId`. It must be a photo of the dish that nothing has yet, or that this entry already has; otherwise the answer is 400 at `photoId`. A photo an entry lets go of, or that goes with a deleted entry, is deleted, row first and file after.
 - **A cookbook's search** is checked against the household's lists as it is saved: each ID must be of the kind its field names. As it is read, each is shown by its current name; one deleted since is left out and its name, as kept, listed in `lost`.
 
+**`passkeys`**, **`sessions`** and **`auth_challenges`** — the app's own sign-in, from the [sign-in plan](sign-in-plan.md) (T6.1). Each references `members` with cascade; none references a recipe.
+
+| Table | Column | Type | Null | Notes |
+| --- | --- | --- | --- | --- |
+| `passkeys` | `id` | TEXT | no | Primary key |
+| | `member_id` | TEXT | no | FK `members`, cascade; indexed |
+| | `credential_id` | TEXT | no | `UNIQUE`; the credential's own ID, base64url, which a sign-in names |
+| | `public_key` | TEXT | no | The COSE public key, base64url |
+| | `counter` | INTEGER | no | Default 0. Kept, not enforced: synced passkeys report nought |
+| | `transports` | TEXT | no | JSON array; default `'[]'` |
+| | `backed_up` | INTEGER | no | Boolean: a password manager keeps a copy |
+| | `name` | TEXT | no | At first the device it was made on ("Safari on iPhone") |
+| | `created_at`, `last_used_at` | TEXT | no, yes | |
+| `sessions` | `id` | TEXT | no | Primary key |
+| | `member_id` | TEXT | no | FK `members`, cascade; indexed |
+| | `token_hash` | TEXT | no | `UNIQUE`; the SHA-256 of the cookie's token, base64url. The token itself is never kept |
+| | `device_name` | TEXT | no | Where it began, in words |
+| | `created_at`, `last_used_at`, `expires_at` | TEXT | no | `last_used_at` and `expires_at` move on at most once a day |
+| `auth_challenges` | `id` | TEXT | no | Primary key |
+| | `challenge` | TEXT | no | `UNIQUE` |
+| | `purpose` | TEXT | no | `sign-in`, `setup` or `register` |
+| | `member_id` | TEXT | yes | Whom a passkey is being made for. No foreign key: setting up an empty install names a member not yet made |
+| | `expires_at` | TEXT | no | Five minutes on. Spent by a `DELETE … RETURNING`, so it is used once |
+
+Ended sessions and challenges are deleted in the batch that starts a session; nothing else sweeps them.
+
 **`recipe_search`** and **`recipes_fts`** — described next.
 
 ### 4.4 Full-text search
@@ -750,12 +776,19 @@ The package also exports the smaller schemas: organizer, food, unit, label, memb
 
 ### 5.3 The API as built
 
-Everything is under `/api/v1` and, except health, needs a member. Request bodies and query strings are checked by the shared schema before a handler runs; a failure is a 400 `validation_failed` with one issue per field. Each task adds its rows here.
+Everything is under `/api/v1` and, except health and the sign-in routes under `/auth` that say so, needs a member. Request bodies and query strings are checked by the shared schema before a handler runs; a failure is a 400 `validation_failed` with one issue per field. Each task adds its rows here.
 
 | Route | Does | Answers |
 | --- | --- | --- |
 | `GET /health` | Open to anyone | `{ status }` |
 | `GET /me` | Who is signed in | `{ member }` |
+| `GET /auth/state` | Sign-in plan, T6.1. Open to anyone, on every install: whether passkeys sign people in here (`AUTH_PROVIDERS` names `session`), whether the install needs setting up, and whether the setup secret is set | `AuthState` |
+| `POST /auth/sign-in/options`, `POST /auth/sign-in` | Sign-in plan, T6.1. Need no member; limited to ten tries a minute from one address; 404 unless passkeys are on. A challenge for any passkey the phone has (discoverable, user verified); then `{ answer }`, the phone's signed answer, which starts a session | The browser's options as JSON; then `{ member }` with the session cookie. 401 `unknown_passkey` or `sign_in_failed`; 403 `member_disabled`; 429 `too_many_tries` |
+| `POST /auth/setup/options`, `POST /auth/setup` | Sign-in plan, T6.1. As the sign-in routes, with `{ secret, name? }`: on an empty install, a challenge to make the first owner's passkey, `name` needed; with an owner, one to add a passkey to the owner. Then `{ secret, name?, answer }` makes the owner and the household, or adds the passkey, and starts a session. Never makes a second member | As above; 403 `wrong_secret`; 503 `setup_not_configured` when `SETUP_SECRET` is missing or shorter than 24 characters; 400 `name_needed`; 409 `already_set_up` |
+| `POST /auth/sign-out` | `{ everywhere? }`: ends this session, or every session of the member's, and clears the cookie | 204 |
+| `GET /me/sign-in` | The member's passkeys (never their keys) and their sessions that have not ended, the one asking marked `current` | `MySignIn` |
+| `POST /me/passkeys/options`, `POST /me/passkeys` | A challenge to make a passkey for the asking member (at most 20); then `{ answer, name? }` keeps it | Options; then 201 with the `PasskeySummary`. 400 `passkey_refused`; 409 `passkey_exists`, `too_many_passkeys`; 404 unless passkeys are on |
+| `PATCH /me/passkeys/{id}`, `DELETE /me/passkeys/{id}` | Rename one from `{ name }`; remove one. The member's own only | 204, or 404 |
 | `GET /auth/refresh?return=/path` | Where "Sign in again" leads. Behind sign-in like every route, which is what brings the Access sign-in page up; once through, it redirects to `return`. Only a path within the app is accepted; anything else becomes `/` | 302 |
 | `GET /recipes` | One page of the list. `q` is the search text. `category` (one slug), `tags` and `tools` (slugs, comma-separated) and `foods` (IDs, comma-separated) are filters, and every one given must match. `favorites` (`1` or `true`) keeps the asking member's favorites only, and `minRating` (1 to 5) the recipes the household rated at least that on average (Phase 5, T5.1). `sort` is `match`, `changed`, `newest`, `title`, `rating` (the household's average, highest first) or `lastMade` (most recent first); by rating or last made, a recipe with none comes last. Left out it is best match while searching and last changed otherwise. `page` (from 1), `perPage` (1 to 100, default 30) | `{ items, page, perPage, total, libraryTotal }`; each item is a `RecipeSummary` with its cover, categories and tags, and the marks of [§4.3](#43-tables) (`mine`, `ratings`, `lastMade`), `total` counts everything that matched, and `libraryTotal` counts every recipe the household has, so the list can tell "nothing matches" from "no recipes yet" |
 | `POST /recipes` | Create from a `RecipeCreate` body. `assets`, when given, is the recipe's photos and attachments in order, each `{ id, role }`. With an `importJobId` the same save confirms that import: its assets become the recipe's and the job is marked `completed` | 201 with the `Recipe`; 400 at `importJobId` unless that import is waiting for review |
@@ -820,7 +853,7 @@ The middleware runs an ordered list of identity providers. Each inspects the req
 | Dev identity | 0, local only | A local variable | Email |
 | API token | 3–4 | `Authorization: Bearer` | Member ID from a hashed token row |
 | Access service token | 3 (built in T3.8) | An Access JWT with `common_name` and no email | Email of the member mapped from the client ID in `ACCESS_SERVICE_TOKENS`; sending a link to import only |
-| Passkey session | 6 | Session cookie | Member ID |
+| Passkey session | Built in T6.1 ([sign-in plan](sign-in-plan.md)), as `session` | The session cookie | The session's member, read with it in one select; a session that has ended is refused with its cookie cleared, and never falls through |
 
 A list in configuration (`AUTH_PROVIDERS`) says which providers are on: `access` for our install now, `passkey,token` for a Deploy-button install later. Unset means `access`. The dev provider is not in the list; it switches itself on ([§6.3](#63-local-development-without-access)). Providers receive the whole request, so Phase 4 can accept only API tokens on the Home Assistant hostname.
 

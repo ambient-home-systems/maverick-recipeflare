@@ -8,6 +8,7 @@ import type { FetcherTool } from "./fetcher";
 import { errorBody } from "./http";
 import { aiRoutes } from "./routes/ai";
 import { assetRoutes } from "./routes/assets";
+import { authPublicRoutes, authRoutes, mySignInRoutes } from "./routes/auth";
 import {
   commentRoutes,
   cookbookRoutes,
@@ -57,8 +58,12 @@ export function createApp(options: AppOptions = {}) {
       const body: HealthResponse = { status: "ok" };
       return c.json(body);
     })
-    // Middleware covers the routes registered after it: everything below is signed in.
+    // Middleware covers the routes registered after it.
     .use(sameOriginWrites)
+    // The app's own sign-in: how a member is had, so these need none. Each is
+    // limited, and answers only where passkeys sign people in.
+    .route("/auth", authPublicRoutes)
+    // Everything below is signed in.
     .use(requireMember({ fetchKeys: options.fetchKeys }))
     .get("/me", (c) => {
       const body: MeResponse = { member: c.get("member") };
@@ -68,6 +73,8 @@ export function createApp(options: AppOptions = {}) {
     // shown the sign-in page by Cloudflare Access before the request gets this
     // far; once signed in, it is sent back to the page it came from.
     .get("/auth/refresh", (c) => c.redirect(safeReturnPath(c.req.query("return")), 302))
+    .route("/auth", authRoutes)
+    .route("/me", mySignInRoutes)
     .route("/recipes", recipeRoutes)
     .route("/recipes", recipeCollectionRoutes)
     .route("/comments", commentRoutes)

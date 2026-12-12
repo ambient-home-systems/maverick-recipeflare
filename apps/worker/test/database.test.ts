@@ -63,7 +63,7 @@ beforeAll(async () => {
 });
 
 describe("the migrations", () => {
-  it("are the fourteen on disk, applied in order", async () => {
+  it("are the fifteen on disk, applied in order", async () => {
     const applied = await db
       .prepare("SELECT name FROM d1_migrations ORDER BY id")
       .all<{ name: string }>();
@@ -82,6 +82,7 @@ describe("the migrations", () => {
       "american_spelling_stored/migration.sql",
       "unit_system/migration.sql",
       "seed_unit_standards/migration.sql",
+      "passkeys_and_sessions/migration.sql",
     ]);
   });
 
@@ -94,6 +95,7 @@ describe("the migrations", () => {
     expect(tables.results.map((row) => row.name)).toEqual([
       "ai_calls",
       "assets",
+      "auth_challenges",
       "cookbooks",
       "foods",
       "household",
@@ -103,6 +105,7 @@ describe("the migrations", () => {
       "member_recipes",
       "members",
       "organizers",
+      "passkeys",
       "recipe_comments",
       "recipe_ingredients",
       "recipe_notes",
@@ -110,6 +113,7 @@ describe("the migrations", () => {
       "recipe_search",
       "recipe_steps",
       "recipes",
+      "sessions",
       "units",
     ]);
   });

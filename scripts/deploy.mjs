@@ -25,6 +25,12 @@
 //                        object. Stored as a Worker secret; never printed.
 //   AUTH_AUTO_ENROLL     Optional. "false" stops people the sign-in provider lets
 //                        through from becoming members by themselves.
+//   AUTH_PROVIDERS       Optional. Which ways in are on, comma-separated:
+//                        "session" (passkeys) and "access". Unset means "access".
+//   SETUP_SECRET         Optional. At least 24 characters: makes the first owner
+//                        of an empty install, and lets the owner make a passkey
+//                        when every one is lost. Stored as a Worker secret;
+//                        never printed.
 //   AI_PROFILE           Optional. Which models do the AI jobs, until the owner
 //                        chooses in the app; see apps/worker/src/ai/profiles.ts.
 //                        Unset means "standard".
@@ -61,6 +67,8 @@ const SECRET_NAMES = [
   "ACCESS_AUD",
   "ACCESS_SERVICE_TOKENS",
   "AUTH_AUTO_ENROLL",
+  "AUTH_PROVIDERS",
+  "SETUP_SECRET",
   "AI_PROFILE",
   "AI_GATEWAY",
   "AI_LOG_CONTENT",
