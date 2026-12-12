@@ -2,7 +2,7 @@
 
 12 Dec 2026. Companion to the [build plan](build-plan.md), which stays the source of truth for scope, architecture, roadmap and decisions except where this plan records the owner amending one; to the [implementation plan for Phases 0 and 1](implementation-plan.md), whose data model, API, auth, import jobs and rules this builds on; and to the [Phase 2](phase-2-plan.md) and [Phase 3](phase-3-plan.md) plans, whose staged imports and rules for every AI step carry over unchanged. This document turns Phase 5 into buildable work.
 
-**Status. Written 12 Dec 2026, for the owner's approval.** Nothing of Phase 5 is built. Phase 3's gate passed the same day. Phase 5 follows Phase 3 because the owner moved Phase 4 (planning and shopping) to the end of the roadmap on 3 Dec 2026. Nothing here depends on Phase 4. The checks of T3.7, T3.8 and T3.9 (the Android share sheet, the iPhone Shortcut and email) stay where Phase 3 left them, for when Access is replaced; they are not part of this phase.
+**Status. The owner approved this plan on 12 Dec 2026, with every default of [section 10](#10-decisions-for-the-owner) standing.** Work starts with T5.1. Nothing of Phase 5 is built yet. Phase 3's gate passed the same day. Phase 5 follows Phase 3 because the owner moved Phase 4 (planning and shopping) to the end of the roadmap on 3 Dec 2026. Nothing here depends on Phase 4. The checks of T3.7, T3.8 and T3.9 (the Android share sheet, the iPhone Shortcut and email) stay where Phase 3 left them, for when Access is replaced; they are not part of this phase.
 
 ## Contents
 
@@ -232,7 +232,7 @@ Every new route gets its row in the implementation plan's "The API as built", an
 
 ## 10. Decisions for the owner
 
-Each has a default. Saying nothing accepts the defaults.
+Each has a default. Saying nothing accepts the defaults. **The owner approved the plan on 12 Dec 2026 with every default standing.**
 
 | # | Decision | Default |
 | --- | --- | --- |
