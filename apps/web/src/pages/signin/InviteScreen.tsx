@@ -1,5 +1,5 @@
 import type { InviteInfo } from "@recipeflare/schema";
-import { CircleCheck, LogOut, Smartphone } from "lucide-react";
+import { CircleCheck, Info, LogOut, Smartphone } from "lucide-react";
 import { useState } from "react";
 import { Button } from "../../ui/Button";
 import { TextField } from "../../ui/Field";
@@ -130,7 +130,7 @@ export function InviteScreen({
         </p>
         {signedInAs ? (
           <div className="flex flex-col gap-3">
-            <Notice>
+            <Notice icon={<Info aria-hidden="true" size="1.125rem" />}>
               {signedInAs.name} is signed in on this device. Using the invite signs{" "}
               {signedInAs.name} out here first.
             </Notice>

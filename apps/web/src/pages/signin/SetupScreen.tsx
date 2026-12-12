@@ -55,7 +55,9 @@ export function SetupScreen({
         <p>
           {ownerExists
             ? "For the owner, when every passkey of theirs is lost. The setup secret proves it is you, and the new passkey is added to the owner. It never adds anyone else."
-            : "You will be the owner: the one who invites everyone else. The setup secret was chosen when Recipeflare was installed."}
+            : notConfigured
+              ? "You will be the owner: the one who invites everyone else."
+              : "You will be the owner: the one who invites everyone else. The setup secret was chosen when Recipeflare was installed."}
         </p>
         {notConfigured ? (
           <Notice problem>

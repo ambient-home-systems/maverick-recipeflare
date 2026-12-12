@@ -338,7 +338,10 @@ function MemberSheet({
   const question =
     asking === "disable"
       ? `${member.displayName} is signed out everywhere and cannot sign in, and their Shortcut stops sending links. Nothing they added is removed, and you can let them back in.`
-      : `Every phone and computer signed in as ${member.displayName} is signed out. Their passkeys still work, so they can sign in again: to keep them out, disable them.`;
+      : owner
+        ? // The owner is the one reading: it is their own sign-out, this device's included.
+          "Every phone and computer signed in as you is signed out, this one too, and the recipes kept on this device are cleared. The iPhone Shortcut keeps working: its token is not a sign-in."
+        : `Every phone and computer signed in as ${member.displayName} is signed out. Their passkeys still work, so they can sign in again: to keep them out, disable them.`;
 
   return (
     <Sheet
@@ -348,7 +351,9 @@ function MemberSheet({
         asking === "disable"
           ? `Disable ${member.displayName}?`
           : asking === "sign-out"
-            ? `Sign ${member.displayName} out?`
+            ? owner
+              ? "Sign out everywhere?"
+              : `Sign ${member.displayName} out?`
             : member.displayName
       }
       describedBy={asking ? questionId : undefined}

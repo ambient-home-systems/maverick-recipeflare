@@ -121,6 +121,8 @@ describe("Setup", () => {
 
   it("says so, and offers nothing, where no secret is set", () => {
     render(<SetupScreen ownerExists={false} onSetUp={async () => ({ ok: true })} notConfigured />);
+    // It does not also say a secret was chosen.
+    expect(screen.queryByText(/was chosen when Recipeflare was installed/)).toBeNull();
     expect(screen.getByRole("alert").textContent).toContain("SETUP_SECRET");
     expect(screen.queryByRole("button", { name: "Make a passkey" })).toBeNull();
   });
@@ -211,6 +213,22 @@ describe("the band, signed in again with a passkey", () => {
     expect(screen.getByRole("dialog", { name: "Sign in again" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Sign in with a passkey" }));
     await waitFor(() => expect(onSignIn).toHaveBeenCalledOnce());
+  });
+
+  it("forgets an old refusal when the sheet is closed and opened again", async () => {
+    const sheet = (open: boolean) => (
+      <SignInAgainSheet
+        open={open}
+        onClose={() => {}}
+        onSignIn={async () => ({ ok: false, message: "Not one of ours." })}
+      />
+    );
+    const { rerender } = render(sheet(true));
+    fireEvent.click(screen.getByRole("button", { name: "Sign in with a passkey" }));
+    expect(await screen.findByText("Not one of ours.")).toBeTruthy();
+    rerender(sheet(false));
+    rerender(sheet(true));
+    expect(screen.queryByText("Not one of ours.")).toBeNull();
   });
 
   it("keeps Access's link, in a new tab while the page holds work", () => {

@@ -25,12 +25,13 @@ STORY: a new member opens the owner's link, reads "Sam invited you to The Rivera
 
 FIRST VIEWPORT, on a phone: the navy band with "Recipeflare"; the card with its title on the red rule ("Sign in"), two lines on what a passkey is, and the full-width primary button with a key. Under the card, outside it: who to ask for an invite.
 
-FORM: one card, optionally a footer line under it; seed: none (pinned). The plan fixes the screens and what each says; these extend the shell, so no new world was rolled.
+FORM: one card, optionally a footer line under it; seed:f0b15d1ef541303b (the shell's, inherited). The plan fixes the screens and what each says; these extend the shell, so no new world was rolled.
 
 DECISIONS:
 - A refusal that belongs to a box (a wrong setup secret, a name, an address another member has) is under the box, and the box is marked invalid. Anything else is a problem notice above the button. A prompt closed without a passkey is said quietly, with an information icon and no alarm: nothing went wrong.
 - A browser with no passkeys is told where they work, and is not offered the button. Offline, the button is shown but disabled, under a notice.
 - An install with no members offers setup and nothing else. Setup with an owner already there asks no name and says it never adds anyone else. An install with no setup secret says what the deploy must set and offers no box.
+- An invite used or run out while it was open ends in the "This invite has ended" frame, with no button: pressing again could only fail again. The page turns that refusal into the ended state.
 - An invite someone else is signed in on offers to sign them out first, as the card's primary button in place of the passkey ("Sign Sam out"): using it would otherwise sign the wrong person out with no word.
 - The band's way back in, once passkeys are on, is a sheet over the page with the passkey button: nothing is navigated away from, so nothing held on the page is lost, and the band no longer opens a tab.
 - Your sign-in: passkeys (rename, remove; a synced one is marked "synced"), then the iPhone Shortcut's tokens, then where you are signed in, with this device marked, and under that list, Sign out and Sign out everywhere. Sign-out is not in a sticky bar: nobody comes here to sign out every time. Removing the last passkey says that only an invite gets them back in. Signing out, here or everywhere, says the recipes kept on this device are cleared.

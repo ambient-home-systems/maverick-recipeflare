@@ -204,11 +204,18 @@ const OPEN_INVITE = {
 /** Using an invite, answered by the mock. */
 export function MockInvite() {
   const { scene = "new" } = inviteRoute.useSearch();
+  return <InviteMock key={scene} scene={scene} />;
+}
+
+function InviteMock({ scene }: { scene: (typeof INVITE_SCENES)[number] }) {
   const navigate = useNavigate();
+  // An invite used or run out while it was open ends: the page turns that refusal into
+  // the ended frame, so nothing is offered that can only fail again.
+  const [ended, setEnded] = useState(scene === "ended");
   const invite: InviteState =
     scene === "loading"
       ? { state: "loading" }
-      : scene === "ended"
+      : ended
         ? { state: "ended" }
         : {
             state: "open",
@@ -217,17 +224,13 @@ export function MockInvite() {
   return (
     <>
       <InviteScreen
-        key={scene}
         invite={invite}
         today={TODAY}
         onAccept={async () => {
           await wait();
           if (scene === "used") {
-            return {
-              ok: false,
-              message:
-                "This invite has just been used or has run out. Ask whoever sent it for another.",
-            };
+            setEnded(true);
+            return { ok: false, message: "This invite has ended." };
           }
           if (scene !== "iphone") {
             void navigate({ to: "/mock/list", search: {} });

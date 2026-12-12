@@ -79,7 +79,16 @@ export function SignInAgainSheet({
   const step = useStep(onSignIn);
   const describedBy = useId();
   return (
-    <Sheet open={open} onClose={onClose} title="Sign in again" describedBy={describedBy}>
+    <Sheet
+      open={open}
+      // Reopened later, the sheet starts afresh: an old refusal is not today's.
+      onClose={() => {
+        step.clear();
+        onClose();
+      }}
+      title="Sign in again"
+      describedBy={describedBy}
+    >
       <div className="flex flex-col gap-4 px-4 py-5">
         <p id={describedBy}>
           {name ? `Use ${name}’s passkey` : "Use your passkey"} to carry on. This page stays as it

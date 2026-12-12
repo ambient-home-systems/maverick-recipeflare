@@ -45,6 +45,16 @@ describe("the mock sign-in pages", () => {
   });
 });
 
+it("ends an invite used meanwhile, offering nothing that can only fail again", async () => {
+  await renderAt("/mock/invite?scene=used");
+  fireEvent.click(await screen.findByRole("button", { name: "Make a passkey" }));
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "This invite has ended" }, LATER),
+  ).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Make a passkey" })).toBeNull();
+  expect(screen.queryByText(/This invite works once/)).toBeNull();
+});
+
 describe("the mock Your sign-in", () => {
   it("lists passkeys, the Shortcut's tokens and sessions, with dates in words", async () => {
     await renderAt("/mock/your-sign-in");
@@ -156,6 +166,15 @@ describe("the mock Members", () => {
     const sheet = screen.getByRole("dialog", { name: "Sam" });
     expect(within(sheet).queryByRole("button", { name: "Disable" })).toBeNull();
     expect(within(sheet).getByText("The owner cannot be disabled.")).toBeTruthy();
+  });
+
+  it("asks the owner about their own sign-out in their own words", async () => {
+    await renderAt("/mock/members");
+    fireEvent.click(await screen.findByRole("button", { name: /^Sam/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Sign out everywhere" }));
+    const question = screen.getByRole("dialog", { name: "Sign out everywhere?" });
+    expect(within(question).getByText(/signed in as you is signed out, this one too/)).toBeTruthy();
+    expect(within(question).queryByText(/disable/)).toBeNull();
   });
 
   it("asks before disabling a member, and lets them back in", async () => {
