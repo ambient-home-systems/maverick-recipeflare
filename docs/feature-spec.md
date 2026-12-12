@@ -385,11 +385,11 @@ Added with the Phase 2 tasks, each as it is built. The [Phase 2 plan](phase-2-pl
 
 ## 13. The household's collections (Phase 5)
 
-Designed in T5.2 and drawn on the mock screens (`/mock/recipe/<slug>`, `/mock/list`, `/mock/cook/<slug>`). T5.3 connected the marks and the cookbooks; T5.4 connects the timeline, the comments and cook mode's Done. The [Phase 5 plan](phase-5-plan.md), section 4, has the rules; this section says what the household sees. The owner chose where the marks go, what a row shows and what Done does on 12 Dec 2026.
+Designed in T5.2 and drawn on the mock screens (`/mock/recipe/<slug>`, `/mock/list`, `/mock/cook/<slug>`). T5.3 connected the marks and the cookbooks, and T5.4 the timeline, the comments and cook mode's Done. Every day the app shows is in American style: "Dec 7", and "Dec 24, 2025" in another year. The [Phase 5 plan](phase-5-plan.md), section 4, has the rules; this section says what the household sees. The owner chose where the marks go, what a row shows and what Done does on 12 Dec 2026.
 
 **Decisions**
 
-- **The marks sit by the title.** A heart at the right of the title, on the red rule, is the member's favorite. Under the rule, "Your rating" and five stars; pressing the chosen star again clears it. Under them, in small type, what the household did: "Household 4.5 from 2 ratings · Last made 7 Dec". A recipe nobody rated or made has no such line. The heart and the stars are each member's own.
+- **The marks sit by the title.** A heart at the right of the title, on the red rule, is the member's favorite. Under the rule, "Your rating" and five stars; pressing the chosen star again clears it. Under them, in small type, what the household did: "Household 4.5 from 2 ratings · Last made Dec 7". A recipe nobody rated or made has no such line. The heart and the stars are each member's own.
 - **Made it and Comments come after the recipe's own content**, after its tags and tools and before Delete, because they are about the recipe and not part of it.
 - **Made it** lists the times it was made, newest first, three and then "Show all 7 times". Each is the day, who, an optional note and an optional photo of the dish, which opens full screen. "I made this" opens a sheet with today's day, a note and a photo, all but the day optional; nothing is added until Save. A member changes or deletes their own entries; the owner may delete anyone's.
 - **A photo of the dish is the entry's**, not the recipe's: it shows on the timeline, and the sheet says so. Deleting the recipe deletes its entries and their photos, and the recipe's Delete sheet says so.

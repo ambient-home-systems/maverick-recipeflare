@@ -71,12 +71,12 @@ const OUTCOMES: Record<string, string> = {
 export const outcomeWords = (entry: Pick<AiLogEntry, "outcome">): string =>
   OUTCOMES[entry.outcome] ?? entry.outcome;
 
-/** "1 Dec, 18:50": when a call was made, in the reader's own time. */
+/** "Dec 1, 6:50 PM": when a call was made, in the reader's own time, in American style. */
 export const whenWords = (at: string): string =>
-  new Date(at).toLocaleString(undefined, {
-    day: "numeric",
+  new Date(at).toLocaleString("en-US", {
     month: "short",
-    hour: "2-digit",
+    day: "numeric",
+    hour: "numeric",
     minute: "2-digit",
   });
 

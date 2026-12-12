@@ -89,8 +89,9 @@ const KIND_WORDS: Record<ReportCard["kind"], string> = {
   video: "Video",
 };
 
+/** "Dec 7, 2026": the day an import was saved, in American style. */
 const savedOn = (at: string) =>
-  new Date(at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  new Date(at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
 /** One run's result: how many changes, where they were, and the warning that matters most. */
 function RunResult({ lead, run }: { lead: string; run: ImportRun }) {

@@ -247,6 +247,11 @@ describe("what is kept on the device between visits", () => {
     expect(isKept(query(["lists", "units"]))).toBe(true);
   });
 
+  it("keeps a recipe's timeline and comments, so they show with no connection", () => {
+    expect(isKept(query(["household", "made", "recipe-1"]))).toBe(true);
+    expect(isKept(query(["household", "comments", "recipe-1"]))).toBe(true);
+  });
+
   it("keeps no search results, no imports, and nothing that failed", () => {
     expect(isKept(query(["recipes", "list", { q: "plum" }]))).toBe(false);
     expect(isKept(query(["imports"]))).toBe(false);

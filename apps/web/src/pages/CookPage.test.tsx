@@ -2,6 +2,7 @@ import { fixtureOrganizers, fixtureRecipes } from "@recipeflare/schema/fixtures"
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderAt } from "../test-utils";
+import { localDay } from "./recipe/household";
 
 afterEach(() => {
   cleanup();
@@ -205,5 +206,81 @@ describe("cook mode when something is wrong", () => {
     expect(screen.getByRole("link", { name: "Sign in again" }).getAttribute("href")).toBe(
       `/api/v1/auth/refresh?return=${encodeURIComponent(COOK)}`,
     );
+  });
+});
+
+describe("Done after the last step, on the household's own data", () => {
+  /** Cook mode's API, with the timeline taking an entry. */
+  function stubMade() {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input), "http://localhost");
+      const method = init?.method ?? "GET";
+      if (url.pathname.endsWith("/organizers")) {
+        return Response.json({ items: [] });
+      }
+      if (method === "POST" && url.pathname === `/api/v1/recipes/${LENTIL.id}/made`) {
+        const input = JSON.parse(String(init?.body));
+        return Response.json(
+          {
+            id: "0193b000-0000-7000-8000-000000300001",
+            recipeId: LENTIL.id,
+            member: { id: "0193b000-0000-7000-8000-000000300002", displayName: "Sam" },
+            madeOn: input.madeOn,
+            note: input.note,
+            photo: null,
+            createdAt: "2026-12-01T18:00:00.000Z",
+            updatedAt: "2026-12-01T18:00:00.000Z",
+          },
+          { status: 201 },
+        );
+      }
+      return Response.json(LENTIL);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const posts = () =>
+      fetchMock.mock.calls
+        .filter(([, init]) => init?.method === "POST")
+        .map(([input, init]) => ({
+          path: new URL(String(input), "http://localhost").pathname,
+          body: JSON.parse(String(init?.body)),
+        }));
+    return { posts };
+  }
+
+  const cookEveryStep = async () => {
+    await screen.findByRole("heading", { level: 1, name: LENTIL.title });
+    for (const box of screen.getAllByRole("checkbox", { name: /^Step \d+\./ })) {
+      fireEvent.click(box);
+    }
+    fireEvent.click(screen.getAllByRole("button", { name: "Done" }).at(-1) as HTMLElement);
+    return within(await screen.findByRole("dialog", { name: "I made this" }));
+  };
+
+  it("offers to mark it as made, and Save adds today's entry and closes cook mode", async () => {
+    const api = stubMade();
+    const { router } = await renderAt(`/recipes/${LENTIL.slug}/cook`);
+    const sheet = await cookEveryStep();
+
+    fireEvent.change(sheet.getByLabelText(/Note/), { target: { value: "Doubled the cumin." } });
+    fireEvent.click(sheet.getByRole("button", { name: "Save and close" }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/recipes/${LENTIL.slug}`));
+    expect(api.posts()).toEqual([
+      {
+        path: `/api/v1/recipes/${LENTIL.id}/made`,
+        body: { madeOn: localDay(), note: "Doubled the cumin.", photoId: null },
+      },
+    ]);
+  });
+
+  it("adds nothing when the cook just closes", async () => {
+    const api = stubMade();
+    const { router } = await renderAt(`/recipes/${LENTIL.slug}/cook`);
+    const sheet = await cookEveryStep();
+
+    fireEvent.click(sheet.getByRole("button", { name: "Just close" }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/recipes/${LENTIL.slug}`));
+    expect(api.posts()).toEqual([]);
   });
 });

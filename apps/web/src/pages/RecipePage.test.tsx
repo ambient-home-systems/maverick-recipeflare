@@ -1,7 +1,9 @@
+import type { Asset, MadeIt, RecipeComment } from "@recipeflare/schema";
 import { fixtureOrganizers, fixtureRecipes } from "@recipeflare/schema/fixtures";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderAt } from "../test-utils";
+import { localDay } from "./recipe/household";
 
 afterEach(() => {
   cleanup();
@@ -374,5 +376,285 @@ describe("the member's marks on the household's own data", () => {
     expect((heart as HTMLButtonElement).disabled).toBe(true);
     const stars = within(screen.getByRole("radiogroup", { name: "Your rating" }));
     expect(stars.getByRole("radio", { name: "5 stars" }).getAttribute("aria-checked")).toBe("true");
+  });
+});
+
+describe("the timeline and comments on the household's own data", () => {
+  const ME = { id: "0193b000-0000-7000-8000-00000000aa01", displayName: "Sam" };
+  const ALEX = { id: "0193b000-0000-7000-8000-00000000aa02", displayName: "Alex" };
+  const STAMP = "2026-12-01T18:00:00.000Z";
+
+  /**
+   * The household's API as a small server keeping its own lists, so that a
+   * change is seen in what is fetched afterwards. `role` is the member's.
+   */
+  function stubHousehold(
+    role: "owner" | "member",
+    start: { made?: MadeIt[]; comments?: RecipeComment[] } = {},
+  ) {
+    const state = {
+      made: [...(start.made ?? [])],
+      comments: [...(start.comments ?? [])],
+      recipe: { ...LENTIL },
+    };
+    let next = 0;
+    const id = () => `0193b000-0000-7000-8000-0000000${String(++next).padStart(5, "0")}`;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input), "http://localhost");
+      const path = url.pathname.replace("/api/v1", "");
+      const method = init?.method ?? "GET";
+      const body = () => JSON.parse(String(init?.body));
+      if (path === "/me") {
+        return Response.json({ member: { ...ME, email: null, role } });
+      }
+      if (path === "/organizers") {
+        return Response.json({
+          items: fixtureOrganizers.map((entry) => ({ ...entry, recipeCount: 1 })),
+        });
+      }
+      if (path === "/foods") {
+        return Response.json({ items: [] });
+      }
+      if (path === "/recipes") {
+        return Response.json({ items: [], page: 1, perPage: 30, total: 0, libraryTotal: 0 });
+      }
+      if (path === "/assets" && method === "POST") {
+        const asset: Asset = {
+          id: id(),
+          role: "made",
+          position: 0,
+          contentType: "image/jpeg",
+          sizeBytes: 1000,
+          width: null,
+          height: null,
+          hasVariants: false,
+          originalFilename: url.searchParams.get("filename"),
+          createdAt: STAMP,
+        };
+        return Response.json(asset, { status: 201 });
+      }
+      if (path === `/recipes/${LENTIL.id}/made`) {
+        if (method === "POST") {
+          const input = body();
+          const entry: MadeIt = {
+            id: id(),
+            recipeId: LENTIL.id,
+            member: ME,
+            madeOn: input.madeOn,
+            note: input.note,
+            photo: null,
+            createdAt: STAMP,
+            updatedAt: STAMP,
+          };
+          state.made.unshift(entry);
+          state.recipe = { ...state.recipe, lastMade: input.madeOn };
+          return Response.json(entry, { status: 201 });
+        }
+        return Response.json({ items: state.made });
+      }
+      if (path.startsWith("/made/")) {
+        const target = path.slice("/made/".length);
+        if (method === "DELETE") {
+          state.made = state.made.filter((entry) => entry.id !== target);
+          return new Response(null, { status: 204 });
+        }
+        const input = body();
+        state.made = state.made.map((entry) =>
+          entry.id === target ? { ...entry, madeOn: input.madeOn, note: input.note } : entry,
+        );
+        return Response.json(state.made.find((entry) => entry.id === target));
+      }
+      if (path === `/recipes/${LENTIL.id}/comments`) {
+        if (method === "POST") {
+          const comment: RecipeComment = {
+            id: id(),
+            recipeId: LENTIL.id,
+            member: ME,
+            text: body().text,
+            createdAt: STAMP,
+            updatedAt: STAMP,
+          };
+          state.comments.push(comment);
+          return Response.json(comment, { status: 201 });
+        }
+        return Response.json({ items: state.comments });
+      }
+      if (path.startsWith("/comments/")) {
+        const target = path.slice("/comments/".length);
+        if (method === "DELETE") {
+          state.comments = state.comments.filter((comment) => comment.id !== target);
+          return new Response(null, { status: 204 });
+        }
+        state.comments = state.comments.map((comment) =>
+          comment.id === target ? { ...comment, text: body().text } : comment,
+        );
+        return Response.json(state.comments.find((comment) => comment.id === target));
+      }
+      if (path === `/recipes/${LENTIL.slug}`) {
+        return Response.json(state.recipe);
+      }
+      return refusal(500, "unexpected");
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const sent = (method: string) =>
+      fetchMock.mock.calls
+        .filter(([, init]) => (init?.method ?? "GET") === method)
+        .map(([input, init]) => {
+          const url = new URL(String(input), "http://localhost");
+          const body =
+            typeof init?.body === "string" ? JSON.parse(init.body) : (init?.body ?? null);
+          return { path: url.pathname.replace("/api/v1", "") + url.search, body };
+        });
+    return { state, sent };
+  }
+
+  const comments = () => within(screen.getByRole("region", { name: "Comments" }));
+  const timeline = () => within(screen.getByRole("region", { name: "Made it" }));
+  const comment = (who: { id: string; displayName: string }, text: string): RecipeComment => ({
+    id: `0193b000-0000-7000-8000-0000001${who === ME ? "00001" : "00002"}`,
+    recipeId: LENTIL.id,
+    member: who,
+    text,
+    createdAt: STAMP,
+    updatedAt: STAMP,
+  });
+
+  it("posts a comment, then changes and deletes the member's own", async () => {
+    const api = stubHousehold("member");
+    await renderAt(`/recipes/${LENTIL.slug}`);
+    expect(await screen.findByText(/No comments yet/)).toBeTruthy();
+
+    fireEvent.change(comments().getByLabelText("Add a comment"), {
+      target: { value: "Less lemon next time." },
+    });
+    fireEvent.click(comments().getByRole("button", { name: "Post comment" }));
+    expect(await comments().findByText("Less lemon next time.")).toBeTruthy();
+    expect(api.sent("POST")).toEqual([
+      { path: `/recipes/${LENTIL.id}/comments`, body: { text: "Less lemon next time." } },
+    ]);
+
+    fireEvent.click(comments().getByRole("button", { name: "Change your comment" }));
+    const sheet = within(await screen.findByRole("dialog", { name: "Change your comment" }));
+    fireEvent.change(sheet.getByLabelText("Comment"), { target: { value: "Half the lemon." } });
+    fireEvent.click(sheet.getByRole("button", { name: "Save" }));
+    expect(await comments().findByText("Half the lemon.")).toBeTruthy();
+    expect(api.sent("PUT")).toEqual([
+      { path: `/comments/${api.state.comments[0]?.id}`, body: { text: "Half the lemon." } },
+    ]);
+
+    fireEvent.click(comments().getByRole("button", { name: "Change your comment" }));
+    const again = within(await screen.findByRole("dialog", { name: "Change your comment" }));
+    fireEvent.click(again.getByRole("button", { name: "Delete" }));
+    const confirm = within(await screen.findByRole("dialog", { name: "Delete this comment?" }));
+    fireEvent.click(confirm.getByRole("button", { name: "Delete comment" }));
+    expect(await screen.findByText(/No comments yet/)).toBeTruthy();
+    expect(api.sent("DELETE")).toHaveLength(1);
+  });
+
+  it("offers a member nothing on another member's comment", async () => {
+    stubHousehold("member", { comments: [comment(ALEX, "Doubled it for the freezer.")] });
+    await renderAt(`/recipes/${LENTIL.slug}`);
+
+    await screen.findByRole("region", { name: "Comments" });
+    expect(await comments().findByText("Doubled it for the freezer.")).toBeTruthy();
+    expect(comments().queryByRole("button", { name: /Change|Delete/ })).toBeNull();
+  });
+
+  it("lets the owner delete another member's comment", async () => {
+    const api = stubHousehold("owner", {
+      comments: [comment(ALEX, "Doubled it for the freezer.")],
+    });
+    await renderAt(`/recipes/${LENTIL.slug}`);
+
+    await screen.findByRole("region", { name: "Comments" });
+    fireEvent.click(await comments().findByRole("button", { name: "Delete Alex’s comment" }));
+    const confirm = within(await screen.findByRole("dialog", { name: "Delete this comment?" }));
+    fireEvent.click(confirm.getByRole("button", { name: "Delete comment" }));
+
+    expect(await screen.findByText(/No comments yet/)).toBeTruthy();
+    expect(api.sent("DELETE").map((call) => call.path)).toEqual([
+      `/comments/${comment(ALEX, "").id}`,
+    ]);
+  });
+
+  it("adds today's entry with a photo, sending the photo first, and shows the recipe as made", async () => {
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:dish");
+    const api = stubHousehold("member");
+    await renderAt(`/recipes/${LENTIL.slug}`);
+    expect(await screen.findByText(/Nobody has marked it as made yet/)).toBeTruthy();
+
+    fireEvent.click(timeline().getByRole("button", { name: "I made this" }));
+    const sheet = within(await screen.findByRole("dialog", { name: "I made this" }));
+    expect((sheet.getByLabelText("Day") as HTMLInputElement).value).toBe(localDay());
+    fireEvent.change(sheet.getByLabelText(/Note/), { target: { value: "With spinach." } });
+    const file = new File(["dish"], "dish.jpg", { type: "image/jpeg" });
+    const picker = document.querySelector<HTMLInputElement>('input[type="file"]');
+    if (!picker) {
+      throw new Error("no photo input");
+    }
+    fireEvent.change(picker, { target: { files: [file] } });
+    fireEvent.click(sheet.getByRole("button", { name: "Save" }));
+
+    expect(await timeline().findByText("With spinach.")).toBeTruthy();
+    const posts = api.sent("POST");
+    expect(posts.map((call) => call.path)).toEqual([
+      "/assets?role=made&filename=dish.jpg",
+      `/recipes/${LENTIL.id}/made`,
+    ]);
+    expect(posts[1]?.body).toEqual({
+      madeOn: localDay(),
+      note: "With spinach.",
+      photoId: expect.any(String),
+    });
+    await waitFor(() => expect(screen.getByText(/Last made today/i)).toBeTruthy());
+  });
+
+  it("adds nothing when the sheet is closed unsaved", async () => {
+    const api = stubHousehold("member");
+    await renderAt(`/recipes/${LENTIL.slug}`);
+
+    await screen.findByRole("region", { name: "Made it" });
+    fireEvent.click(await timeline().findByRole("button", { name: "I made this" }));
+    const sheet = within(await screen.findByRole("dialog", { name: "I made this" }));
+    fireEvent.click(sheet.getByRole("button", { name: "Cancel" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(api.sent("POST")).toEqual([]);
+  });
+
+  it("changes the member's own entry and lets the owner delete another's", async () => {
+    const entry = (who: typeof ME, note: string, n: number): MadeIt => ({
+      id: `0193b000-0000-7000-8000-0000002${String(n).padStart(5, "0")}`,
+      recipeId: LENTIL.id,
+      member: who,
+      madeOn: "2026-11-20",
+      note,
+      photo: null,
+      createdAt: STAMP,
+      updatedAt: STAMP,
+    });
+    const api = stubHousehold("owner", {
+      made: [entry(ME, "Too salty.", 1), entry(ALEX, "For the neighbors.", 2)],
+    });
+    await renderAt(`/recipes/${LENTIL.slug}`);
+
+    await screen.findByRole("region", { name: "Made it" });
+    fireEvent.click(await timeline().findByRole("button", { name: "Change the entry for Nov 20" }));
+    const sheet = within(await screen.findByRole("dialog", { name: "Change this entry" }));
+    fireEvent.change(sheet.getByLabelText(/Note/), { target: { value: "Just right." } });
+    fireEvent.click(sheet.getByRole("button", { name: "Save" }));
+    expect(await timeline().findByText("Just right.")).toBeTruthy();
+    expect(api.sent("PUT")).toEqual([
+      {
+        path: `/made/${entry(ME, "", 1).id}`,
+        body: { madeOn: "2026-11-20", note: "Just right.", photoId: null },
+      },
+    ]);
+
+    fireEvent.click(timeline().getByRole("button", { name: "Delete Alex’s entry for Nov 20" }));
+    const confirm = within(await screen.findByRole("dialog", { name: "Delete this entry?" }));
+    fireEvent.click(confirm.getByRole("button", { name: "Delete entry" }));
+    await waitFor(() => expect(timeline().queryByText("For the neighbors.")).toBeNull());
+    expect(api.sent("DELETE").map((call) => call.path)).toEqual([`/made/${entry(ALEX, "", 2).id}`]);
   });
 });

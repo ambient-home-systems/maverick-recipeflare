@@ -4,9 +4,9 @@ import { del, get, set } from "idb-keyval";
 
 /**
  * Keeping what the API has said on the device, so recipes open with no
- * connection and with a session that has run out. Only recipes and the
- * household's lists are kept: a search's results or an import's progress are
- * worth nothing later.
+ * connection and with a session that has run out. Only recipes, their
+ * timelines and comments, and the household's lists are kept: a search's
+ * results or an import's progress are worth nothing later.
  */
 
 const STORE_KEY = "recipeflare:queries";
@@ -22,11 +22,16 @@ export const KEPT_SHAPE = "3";
 /** The least time between two writes of the copy. A background copy changes the cache many times. */
 const WRITE_AFTER_MS = 1000;
 
-/** True for what is worth keeping between visits: a whole recipe, or one of the household's lists. */
+/**
+ * True for what is worth keeping between visits: a whole recipe, one of the
+ * household's lists, or what the household keeps beside a recipe (its
+ * timeline and its comments).
+ */
 export function isKept(query: Pick<Query, "queryKey" | "state">): boolean {
   const [area, kind] = query.queryKey;
   return (
-    query.state.status === "success" && ((area === "recipes" && kind === "one") || area === "lists")
+    query.state.status === "success" &&
+    ((area === "recipes" && kind === "one") || area === "lists" || area === "household")
   );
 }
 
