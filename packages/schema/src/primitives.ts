@@ -36,6 +36,11 @@ export const LIMITS = {
   sittingCards: 30,
   /** 99 hours 59 minutes. */
   durationSeconds: 99 * 3600 + 59 * 60,
+  /** A comment on a recipe, and the note of one time it was made. */
+  commentLength: 2000,
+  madeNoteLength: 2000,
+  /** The searches one cookbook keeps of each kind: tags, tools, foods. */
+  cookbookFilters: 20,
 } as const;
 
 /** A UUID in lowercase hyphenated form. Any version is accepted. */
@@ -45,6 +50,10 @@ export type Id = z.infer<typeof Id>;
 /** ISO 8601 UTC timestamp with milliseconds, as the Worker writes it. */
 export const Timestamp = z.iso.datetime();
 export type Timestamp = z.infer<typeof Timestamp>;
+
+/** A day as the cook means it, `YYYY-MM-DD`, with no time and no zone. */
+export const IsoDay = z.iso.date();
+export type IsoDay = z.infer<typeof IsoDay>;
 
 export const Slug = z
   .string()

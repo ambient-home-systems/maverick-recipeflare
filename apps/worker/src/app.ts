@@ -8,6 +8,12 @@ import type { FetcherTool } from "./fetcher";
 import { errorBody } from "./http";
 import { aiRoutes } from "./routes/ai";
 import { assetRoutes } from "./routes/assets";
+import {
+  commentRoutes,
+  cookbookRoutes,
+  madeRoutes,
+  recipeCollectionRoutes,
+} from "./routes/collections";
 import { fetcherRoutes } from "./routes/fetcher";
 import { importRoutes } from "./routes/imports";
 import { foodRoutes, labelRoutes, organizerRoutes, unitRoutes } from "./routes/lists";
@@ -63,6 +69,10 @@ export function createApp(options: AppOptions = {}) {
     // far; once signed in, it is sent back to the page it came from.
     .get("/auth/refresh", (c) => c.redirect(safeReturnPath(c.req.query("return")), 302))
     .route("/recipes", recipeRoutes)
+    .route("/recipes", recipeCollectionRoutes)
+    .route("/comments", commentRoutes)
+    .route("/made", madeRoutes)
+    .route("/cookbooks", cookbookRoutes)
     .route("/organizers", organizerRoutes)
     .route("/foods", foodRoutes)
     .route("/units", unitRoutes)

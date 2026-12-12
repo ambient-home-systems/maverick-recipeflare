@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { Asset, AssetPlacement, FoodRef, OrganizerRef, UnitRef } from "./lists";
-import { DurationSeconds, Id, LIMITS, PositiveNumber, Slug, Timestamp } from "./primitives";
+import { DurationSeconds, Id, IsoDay, LIMITS, PositiveNumber, Slug, Timestamp } from "./primitives";
 
 // --- Parts shared by every recipe shape ---
 
@@ -251,6 +251,41 @@ export const StepSection = z.object({
 });
 export type StepSection = z.infer<typeof StepSection>;
 
+/** Stars a member gives a recipe: one to five. */
+export const Rating = z.int().min(1).max(5);
+export type Rating = z.infer<typeof Rating>;
+
+/** What the member asking set on a recipe. */
+export const RecipeMine = z.object({ favourite: z.boolean(), rating: Rating.nullable() });
+export type RecipeMine = z.infer<typeof RecipeMine>;
+
+/** What the household's members rated a recipe: the average of those who did, and how many. */
+export const RecipeRatings = z.object({
+  average: z.number().min(1).max(5).nullable(),
+  count: z.int().min(0),
+});
+export type RecipeRatings = z.infer<typeof RecipeRatings>;
+
+/**
+ * What the household did with a recipe, beside the recipe itself: read only,
+ * never part of a save, and never a conflict with someone's edit.
+ */
+const marks = {
+  mine: RecipeMine,
+  ratings: RecipeRatings,
+  /** The last day the made-it timeline has for it. */
+  lastMade: IsoDay.nullable(),
+};
+
+/** The marks of a recipe nobody has marked, rated or made. */
+export function unmarked(): Pick<Recipe, "mine" | "ratings" | "lastMade"> {
+  return {
+    mine: { favourite: false, rating: null },
+    ratings: { average: null, count: 0 },
+    lastMade: null,
+  };
+}
+
 export const Recipe = z.object({
   id: Id,
   slug: Slug,
@@ -272,10 +307,12 @@ export const Recipe = z.object({
   categories: z.array(OrganizerRef),
   tags: z.array(OrganizerRef),
   tools: z.array(OrganizerRef),
+  /** The recipe's own: its cover, photos, card and attachments. Never a made-it photo. */
   assets: z.array(Asset),
   createdBy: Id,
   createdAt: Timestamp,
   updatedAt: Timestamp,
+  ...marks,
 });
 export type Recipe = z.infer<typeof Recipe>;
 
@@ -296,6 +333,7 @@ export const RecipeSummary = z.object({
   tags: z.array(OrganizerRef),
   createdAt: Timestamp,
   updatedAt: Timestamp,
+  ...marks,
 });
 export type RecipeSummary = z.infer<typeof RecipeSummary>;
 
@@ -325,6 +363,9 @@ export function toRecipeSummary(recipe: Recipe): RecipeSummary {
     tags: recipe.tags,
     createdAt: recipe.createdAt,
     updatedAt: recipe.updatedAt,
+    mine: recipe.mine,
+    ratings: recipe.ratings,
+    lastMade: recipe.lastMade,
   };
 }
 

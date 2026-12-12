@@ -134,10 +134,10 @@ export async function saveRecipe(request: SaveRequest): Promise<Recipe> {
   const swap = (id: string) => replaced.get(id) ?? id;
   const body: RecipeInput = {
     ...input,
-    assets: request.assets?.map((asset) => ({
-      id: photos.get(asset.id)?.id ?? asset.id,
-      role: asset.role,
-    })),
+    // A made-it photo is never one of the recipe's: the editor has none, and the save names none.
+    assets: request.assets?.flatMap((asset) =>
+      asset.role === "made" ? [] : [{ id: photos.get(asset.id)?.id ?? asset.id, role: asset.role }],
+    ),
     ingredientSections: input.ingredientSections.map((section) => ({
       ...section,
       items: section.items.map((line) => {

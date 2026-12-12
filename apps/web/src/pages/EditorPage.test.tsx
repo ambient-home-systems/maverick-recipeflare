@@ -1,4 +1,4 @@
-import { newId, type Recipe, RecipeInput, slugify } from "@recipeflare/schema";
+import { newId, type Recipe, RecipeInput, slugify, unmarked } from "@recipeflare/schema";
 import {
   fixtureFoods,
   fixtureMember,
@@ -102,6 +102,7 @@ function fakeApi(seed: Recipe[] = []) {
       tools: refs(input.toolIds),
       assets: was?.assets ?? [],
       createdBy: fixtureMember.id,
+      ...(was ? { mine: was.mine, ratings: was.ratings, lastMade: was.lastMade } : unmarked()),
       createdAt: was?.createdAt ?? NOW,
       updatedAt: NOW,
     };

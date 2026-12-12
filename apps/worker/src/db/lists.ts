@@ -50,8 +50,8 @@ function messagesOf(error: unknown): string {
   }
   return parts.join(" | ");
 }
-const isUnique = (error: unknown) => messagesOf(error).includes("UNIQUE constraint failed");
-const isForeignKey = (error: unknown) =>
+export const isUnique = (error: unknown) => messagesOf(error).includes("UNIQUE constraint failed");
+export const isForeignKey = (error: unknown) =>
   messagesOf(error).includes("FOREIGN KEY constraint failed");
 
 // --- Organizers ---

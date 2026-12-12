@@ -79,6 +79,9 @@ export function listOffline(
     match: byTitle,
     changed: (a, b) => b.updatedAt.localeCompare(a.updatedAt) || byTitle(a, b),
     newest: (a, b) => b.createdAt.localeCompare(a.createdAt) || byTitle(a, b),
+    // None comes last, as the server orders them.
+    rating: (a, b) => (b.ratings.average ?? 0) - (a.ratings.average ?? 0) || byTitle(a, b),
+    lastMade: (a, b) => (b.lastMade ?? "").localeCompare(a.lastMade ?? "") || byTitle(a, b),
   };
   return matching.sort(order[request.sort]).map(toRecipeSummary);
 }

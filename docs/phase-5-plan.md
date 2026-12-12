@@ -2,7 +2,7 @@
 
 12 Dec 2026. Companion to the [build plan](build-plan.md), which stays the source of truth for scope, architecture, roadmap and decisions except where this plan records the owner amending one; to the [implementation plan for Phases 0 and 1](implementation-plan.md), whose data model, API, auth, import jobs and rules this builds on; and to the [Phase 2](phase-2-plan.md) and [Phase 3](phase-3-plan.md) plans, whose staged imports and rules for every AI step carry over unchanged. This document turns Phase 5 into buildable work.
 
-**Status. The owner approved this plan on 12 Dec 2026, with every default of [section 10](#10-decisions-for-the-owner) standing.** Work starts with T5.1. Nothing of Phase 5 is built yet. Phase 3's gate passed the same day. Phase 5 follows Phase 3 because the owner moved Phase 4 (planning and shopping) to the end of the roadmap on 3 Dec 2026. Nothing here depends on Phase 4. The checks of T3.7, T3.8 and T3.9 (the Android share sheet, the iPhone Shortcut and email) stay where Phase 3 left them, for when Access is replaced; they are not part of this phase.
+**Status. The owner approved this plan on 12 Dec 2026, with every default of [section 10](#10-decisions-for-the-owner) standing.** T5.1, the collections in the API, is built (see [As built](#as-built)); the screens come with T5.2 to T5.4. Phase 3's gate passed the same day. Phase 5 follows Phase 3 because the owner moved Phase 4 (planning and shopping) to the end of the roadmap on 3 Dec 2026. Nothing here depends on Phase 4. The checks of T3.7, T3.8 and T3.9 (the Android share sheet, the iPhone Shortcut and email) stay where Phase 3 left them, for when Access is replaced; they are not part of this phase.
 
 ## Contents
 
@@ -269,3 +269,17 @@ Each task is one pull request with its ID in the title. Hours are estimates and 
 | T5.11 | **Paprika and Mealie** (needs you, for the files). The two formats, checked against real exports first | The two rows of §2 confirmed or corrected; invented fixtures in each shape import with their photos; the household's own Mealie backup imports on staging and the owner reviews a sample | 6 |
 | T5.12 | **End-to-end and accessibility** | The run of §9 passes; no serious or critical accessibility finding on the new and changed screens, or on the share page, in either theme | 3 |
 | T5.13 | **Gate run** (needs you) | As decision 9 counts it | 2 plus fixes |
+
+## As built
+
+### T5.1 Collections in the API
+
+The four tables, the asset role `made` and `assets.made_it_id` are one migration, `20261212112401_collections`, which adds tables and a column and rebuilds nothing. The routes of §4 are `apps/worker/src/routes/collections.ts`, over `apps/worker/src/db/collections.ts`; the shapes are `packages/schema/src/collections.ts`. The implementation plan's §4.3 has the tables and its "The API as built" the routes.
+
+- **The recipe's new fields** (`mine`, `ratings`, `lastMade`) are read in the load's one batch, as a seventh select, and as columns of the list's page. The save's test still counts two round trips, and loading one.
+- **The cookbook's column is `search`, not `query`**: it keeps each organizer and food by ID and by the name it had, so that a cookbook can say what it lost, and that is not a `RecipeListQuery`. Organizers come back with their slugs, which is what the list's address takes.
+- **An entry has at most one photo**, by a unique index on `assets.made_it_id`.
+- **`KEPT_SHAPE` is raised to `2`**: the copies of recipes kept on a device lack the new fields, and are fetched afresh.
+- **Nothing is on screen yet.** The web app's recipe and list shapes carry the fields; T5.2 designs where they show and T5.3 and T5.4 connect them.
+
+The acceptance checks are Worker tests in `apps/worker/test/collections.test.ts`: marks a member's own and an average of everyone's; no change of version or `updated_at`, and a save that keeps them; the mark set in one batch; a recipe's save that removes its own photo and leaves the dish's, and that may not name it as `made` or as `photo`; a recipe's delete that takes its comments, entries, marks and the dish's photos, rows and files; comments changed only by their writer and deleted by the writer or the owner; and the list filtered by favourites and by rating and sorted by rating and by last made, with the unrated and the never made last, across pages.

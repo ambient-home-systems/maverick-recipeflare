@@ -141,9 +141,18 @@ export type Member = z.infer<typeof Member>;
 
 // --- Assets: images and attachments ---
 
-/** `original` is a photo of the paper card the recipe came from. */
-export const AssetRole = z.enum(["cover", "photo", "original", "attachment"]);
+/**
+ * `original` is a photo of the paper card the recipe came from. `made` is a
+ * photo of one time the recipe was made: it belongs to that entry of the
+ * made-it timeline, not to the recipe's photos, and a recipe's save never
+ * names or moves one.
+ */
+export const AssetRole = z.enum(["cover", "photo", "original", "attachment", "made"]);
 export type AssetRole = z.infer<typeof AssetRole>;
+
+/** The roles a recipe's save places its assets in: every role but `made`. */
+export const RecipeAssetRole = AssetRole.exclude(["made"]);
+export type RecipeAssetRole = z.infer<typeof RecipeAssetRole>;
 
 export const Asset = z.object({
   id: Id,
@@ -161,7 +170,7 @@ export const Asset = z.object({
 export type Asset = z.infer<typeof Asset>;
 
 /** Where an asset sits on a recipe, as a save states it. Its place is its position in the list. */
-export const AssetPlacement = z.object({ id: Id, role: AssetRole });
+export const AssetPlacement = z.object({ id: Id, role: RecipeAssetRole });
 export type AssetPlacement = z.infer<typeof AssetPlacement>;
 
 /** The sizes a picture is served in. A picture with no variants is served as its original in each. */

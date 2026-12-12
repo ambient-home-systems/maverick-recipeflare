@@ -1,5 +1,12 @@
-import type { Asset, AssetRole, FoodRef, OrganizerKind, OrganizerRef, UnitRef } from "../lists";
-import type { Ingredient, Recipe } from "../recipe";
+import type {
+  Asset,
+  FoodRef,
+  OrganizerKind,
+  OrganizerRef,
+  RecipeAssetRole,
+  UnitRef,
+} from "../lists";
+import { type Ingredient, type Recipe, unmarked } from "../recipe";
 import { namedIngredients, statedStepTime } from "../step-details";
 import {
   FIXTURE_TIME,
@@ -73,7 +80,7 @@ type RecipeSpec = {
   categories?: string[];
   tags?: string[];
   tools?: string[];
-  assets?: AssetRole[];
+  assets?: RecipeAssetRole[];
   updatedAt?: string;
 };
 
@@ -180,6 +187,7 @@ function buildRecipe(number: number, spec: RecipeSpec): Recipe {
     createdBy: fixtureMember.id,
     createdAt,
     updatedAt: spec.updatedAt ?? createdAt,
+    ...unmarked(),
   };
 }
 

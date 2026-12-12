@@ -44,9 +44,10 @@ export type ConflictBody = z.infer<typeof ConflictBody>;
 
 /**
  * How the recipe list can be ordered. `match` is best match first, and means
- * something only while searching.
+ * something only while searching. `rating` is the household's average, best
+ * first, and `lastMade` the latest day made; recipes with none come last.
  */
-export const RecipeSort = z.enum(["match", "changed", "newest", "title"]);
+export const RecipeSort = z.enum(["match", "changed", "newest", "title", "rating", "lastMade"]);
 export type RecipeSort = z.infer<typeof RecipeSort>;
 
 /** The list loads this many recipes at a time. */
@@ -86,6 +87,13 @@ export const RecipeListQuery = z.object({
   tags: commaList,
   tools: commaList,
   foods: commaList,
+  /** Only the asking member's favourites: `1` or `true`. */
+  favourites: z
+    .string()
+    .default("")
+    .transform((value) => value === "1" || value === "true"),
+  /** Only recipes the household rated, on average, at least this. */
+  minRating: z.coerce.number().int().min(1).max(5).optional(),
   /** Left out, the list decides: best match while searching, otherwise last changed. */
   sort: RecipeSort.optional(),
   page: z.coerce.number().int().min(1).max(10_000).default(1),

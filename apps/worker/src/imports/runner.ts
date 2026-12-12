@@ -438,7 +438,7 @@ export async function runImportJob(
     if (input.compare) {
       // A comparison is not for review. Its draft is measured against the
       // recipe the cook settled on for the same card, and the job ends there.
-      const recipe = await loadRecipe(db, (await recipeOfImport(db, input.compare.of)) ?? "");
+      const recipe = await loadRecipe(db, (await recipeOfImport(db, input.compare.of)) ?? "", null);
       if (!recipe) {
         return fail("nothing_to_compare", "The recipe this was saved as is no longer here.");
       }

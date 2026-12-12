@@ -8,6 +8,9 @@ import {
 import { type SQL, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { ftsQuery } from "./ftsQuery";
+import { averageRating, lastMade, type MarkRow, marksColumns, marksOf } from "./marks";
+
+const RECIPE_ID = sql`r.id`;
 
 /**
  * The order of each sort. The ID breaks ties, so paging never skips or repeats
@@ -19,6 +22,9 @@ const ORDER: Record<RecipeSort, SQL> = {
   changed: sql`r.updated_at DESC, r.id DESC`,
   newest: sql`r.created_at DESC, r.id DESC`,
   title: sql`r.title COLLATE NOCASE ASC, r.id ASC`,
+  // Recipes nobody rated, or nobody made, come last, in title order.
+  rating: sql`${averageRating(RECIPE_ID)} IS NULL, ${averageRating(RECIPE_ID)} DESC, r.title COLLATE NOCASE ASC, r.id ASC`,
+  lastMade: sql`${lastMade(RECIPE_ID)} IS NULL, ${lastMade(RECIPE_ID)} DESC, r.title COLLATE NOCASE ASC, r.id ASC`,
 };
 
 /** A recipe has every one of these organizers of one kind, named by slug. */
@@ -34,7 +40,10 @@ function hasAll(kind: "tag" | "tool", slugs: readonly string[]): SQL {
  * every one of which must hold. Null when the search text has nothing in it
  * that the index could hold, so nothing can match.
  */
-function selection(query: RecipeListQuery): { from: SQL; where: SQL; sort: RecipeSort } | null {
+function selection(
+  query: RecipeListQuery,
+  memberId: string,
+): { from: SQL; where: SQL; sort: RecipeSort } | null {
   const match = ftsQuery(query.q);
   if (query.q !== "" && match === null) {
     return null;
@@ -63,6 +72,15 @@ function selection(query: RecipeListQuery): { from: SQL; where: SQL; sort: Recip
              AND i.food_id IN (SELECT value FROM json_each(${JSON.stringify(query.foods)}))) = ${query.foods.length}`,
     );
   }
+  if (query.favourites) {
+    conditions.push(
+      sql`EXISTS (SELECT 1 FROM member_recipes AS m
+                  WHERE m.recipe_id = r.id AND m.member_id = ${memberId} AND m.favourite = 1)`,
+    );
+  }
+  if (query.minRating !== undefined) {
+    conditions.push(sql`${averageRating(RECIPE_ID)} >= ${query.minRating}`);
+  }
   return {
     from: match
       ? sql`FROM recipes_fts
@@ -79,7 +97,7 @@ function selection(query: RecipeListQuery): { from: SQL; where: SQL; sort: Recip
   };
 }
 
-type SummaryRow = {
+type SummaryRow = MarkRow & {
   id: string;
   slug: string;
   title: string;
@@ -108,16 +126,18 @@ type AssetRow = {
 };
 
 /**
- * One page of the recipe list, with each recipe's cover, categories and tags:
- * the recipes that match the search text and every filter given.
+ * One page of the recipe list, with each recipe's cover, categories and tags,
+ * and its marks as `memberId` sees them: the recipes that match the search
+ * text and every filter given. `favourites` is that member's.
  * One query: a batch of five selects over the same page.
  */
 export async function listRecipes(
   db: D1Database,
   query: RecipeListQuery,
+  memberId: string,
 ): Promise<RecipeListResponse> {
   const orm = drizzle(db);
-  const chosen = selection(query);
+  const chosen = selection(query, memberId);
   const library = orm.all<{ total: number }>(sql`SELECT COUNT(*) AS total FROM recipes`);
   if (!chosen) {
     const [all] = await orm.batch([library]);
@@ -142,7 +162,7 @@ export async function listRecipes(
     orm.all<SummaryRow>(
       sql`SELECT r.id, r.slug, r.title, r.description, r.source_name, r.servings,
                  r.prep_time_seconds, r.cook_time_seconds, r.total_time_seconds,
-                 r.created_at, r.updated_at
+                 r.created_at, r.updated_at, ${marksColumns(RECIPE_ID, memberId)}
           ${paged}`,
     ),
     orm.all<OrganizerRow>(
@@ -199,6 +219,7 @@ export async function listRecipes(
       tags: organizersOf(row.id, "tag"),
       createdAt: row.created_at,
       updatedAt: row.updated_at,
+      ...marksOf(row),
     })),
     page: query.page,
     perPage: query.perPage,

@@ -17,7 +17,7 @@ const STORE_KEY = "recipeflare:queries";
  * `Recipe`, or of a list entry, renamed or removed), raise this: copies in the
  * old shape are then thrown away and fetched afresh.
  */
-export const KEPT_SHAPE = "1";
+export const KEPT_SHAPE = "2";
 
 /** The least time between two writes of the copy. A background copy changes the cache many times. */
 const WRITE_AFTER_MS = 1000;
