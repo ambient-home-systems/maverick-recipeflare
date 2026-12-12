@@ -46,6 +46,13 @@ export function listOffline(
     entries.some((entry) => entry.slug === slug);
 
   const matching = recipes.filter((recipe) => {
+    // A copy keeps the marks as they were when it was fetched.
+    if (request.favorites && !recipe.mine.favorite) {
+      return false;
+    }
+    if (request.minRating !== null && (recipe.ratings.average ?? 0) < request.minRating) {
+      return false;
+    }
     if (request.category && !has(recipe.categories, request.category)) {
       return false;
     }

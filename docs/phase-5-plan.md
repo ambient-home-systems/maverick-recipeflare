@@ -2,7 +2,7 @@
 
 12 Dec 2026. Companion to the [build plan](build-plan.md), which stays the source of truth for scope, architecture, roadmap and decisions except where this plan records the owner amending one; to the [implementation plan for Phases 0 and 1](implementation-plan.md), whose data model, API, auth, import jobs and rules this builds on; and to the [Phase 2](phase-2-plan.md) and [Phase 3](phase-3-plan.md) plans, whose staged imports and rules for every AI step carry over unchanged. This document turns Phase 5 into buildable work.
 
-**Status. The owner approved this plan on 12 Dec 2026, with every default of [section 10](#10-decisions-for-the-owner) standing.** T5.1, the collections in the API, is built, and T5.2 has designed them on the mock screens (see [As built](#as-built)); T5.3 and T5.4 connect them. Phase 3's gate passed the same day. Phase 5 follows Phase 3 because the owner moved Phase 4 (planning and shopping) to the end of the roadmap on 3 Dec 2026. Nothing here depends on Phase 4. The checks of T3.7, T3.8 and T3.9 (the Android share sheet, the iPhone Shortcut and email) stay where Phase 3 left them, for when Access is replaced; they are not part of this phase.
+**Status. The owner approved this plan on 12 Dec 2026, with every default of [section 10](#10-decisions-for-the-owner) standing.** T5.1, the collections in the API, is built, T5.2 has designed them on the mock screens, and T5.3 has connected favorites, ratings and cookbooks (see [As built](#as-built)); T5.4 connects the comments and the made-it timeline. Phase 3's gate passed the same day. Phase 5 follows Phase 3 because the owner moved Phase 4 (planning and shopping) to the end of the roadmap on 3 Dec 2026. Nothing here depends on Phase 4. The checks of T3.7, T3.8 and T3.9 (the Android share sheet, the iPhone Shortcut and email) stay where Phase 3 left them, for when Access is replaced; they are not part of this phase.
 
 ## Contents
 
@@ -293,3 +293,16 @@ Built as real components given their data as props, and drawn on the mock screen
 - **Cook mode** takes `madeIt`, and its Done offers the made-it sheet.
 
 The owner chose on 12 Dec 2026: the marks by the title, the heart alone on a row, and Done as a sheet with optional extras. The acceptance check, the owner going through the mock on a phone in both themes, is the owner's.
+
+### T5.3 Favorites, ratings and cookbooks, connected
+
+The real recipe view and list are handed what T5.2 drew. The recipe page (`RecipePage.tsx`) hands the view `household` with the heart and the stars and no timeline or comments, which it then leaves out until T5.4 hands them over. The list page (`RecipesPage.tsx`) hands the list `collections`: the cookbooks, where each leads, and saving one. Each change goes through a hook in `queries.ts` and is turned into an outcome by `outcomeOf()` (`api/outcome.ts`).
+
+- **A mark** (`useSetMine()`) writes the server's answer into every copy of the recipe in the cache and fetches the list again, which filters and sorts by it.
+- **The list's address** sends `favorites` and `minRating` to the API, and with no connection `listOffline()` answers them from the copies on the device.
+- **A cookbook is saved** (`useSaveCookbook()`) from what the list shows: its organizers and foods by ID, leaving out what the address names and the household does not have. The list then opens it. A taken name is said in the sheet: "There is already a cookbook called …".
+- **The cookbooks are one of the lists** (`["lists", "cookbooks"]`), so the device keeps them and they show with no connection.
+- **The device's copy of a recipe takes its marks from the list.** Marks do not change a recipe's `updatedAt`, so `sync.ts` compares them as well, and a copy whose marks differ from its row takes them without a fetch: a rating set on another phone reaches this one's copy. A copy written while the copy's own fetch was on its way (a mark just set) is newer and is not replaced. The end-to-end run found both.
+
+The acceptance checks: page tests in `RecipePage.test.tsx` (the heart and the stars sent and kept, a refusal in a band, both shown and not offered with no connection) and `RecipesPage.test.tsx` (the filters sent, a cookbook opened at its search, one that lost a category saying so, a cookbook saved by ID and opened, a taken name); `offlineList.test.ts` and `sync.test.ts`; and the end-to-end `e2e/collections.spec.ts`, which sets a favorite and a rating, saves the favorites as a cookbook, opens it from the whole list, and then, with no connection, finds the marks and the cookbook as they were.
+

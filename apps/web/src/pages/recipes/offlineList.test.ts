@@ -1,5 +1,5 @@
 import type { Recipe } from "@recipeflare/schema";
-import { fixtureRecipes } from "@recipeflare/schema/fixtures";
+import { fixtureMarks, fixtureRecipes } from "@recipeflare/schema/fixtures";
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 import type { RecipeListRequest } from "../../api/queries";
@@ -11,6 +11,8 @@ const ask = (extra: Partial<RecipeListRequest> = {}): RecipeListRequest => ({
   tags: [],
   tools: [],
   foodIds: [],
+  favorites: false,
+  minRating: null,
   sort: "title",
   ...extra,
 });
@@ -103,5 +105,31 @@ describe("the recipe list with no connection", () => {
         .map((recipe) => recipe.id)
         .sort(),
     ).toEqual([first.id, second.id].sort());
+  });
+
+  it("filters by the member's favorites and the household's rating as the copies keep them", () => {
+    const marked = fixtureRecipes.map((recipe) => ({
+      ...recipe,
+      ...(fixtureMarks[recipe.slug] ?? {}),
+    }));
+    const ask2 = (extra: Partial<RecipeListRequest>) =>
+      listOffline(marked, ask(extra)).map((recipe) => recipe.slug);
+    const favorites = Object.entries(fixtureMarks)
+      .filter(([, marks]) => marks.mine?.favorite)
+      .map(([slug]) => slug)
+      .sort();
+    const rated = (least: number) =>
+      Object.entries(fixtureMarks)
+        .filter(([, marks]) => (marks.ratings?.average ?? 0) >= least)
+        .map(([slug]) => slug)
+        .sort();
+
+    expect(favorites.length).toBeGreaterThan(0);
+    expect(ask2({ favorites: true }).sort()).toEqual(favorites);
+    expect(ask2({ minRating: 4 }).sort()).toEqual(rated(4));
+    expect(ask2({ minRating: 5 })).toEqual([]);
+    expect(ask2({ favorites: true, minRating: 4 }).sort()).toEqual(
+      favorites.filter((slug) => rated(4).includes(slug)),
+    );
   });
 });

@@ -18,6 +18,10 @@ const AGAIN_AFTER_MS = 10 * 60 * 1000;
 
 const keyOf = (slug: string) => ["recipes", "one", slug] as const;
 
+/** What the household keeps beside a recipe, as a recipe and its list row both carry it. */
+const marksOf = (recipe: Pick<RecipeSummary, "mine" | "ratings" | "lastMade">) =>
+  JSON.stringify([recipe.mine, recipe.ratings, recipe.lastMade]);
+
 /** Every recipe the household has, as the list rows the server gives. */
 async function everySummary(signal?: AbortSignal): Promise<RecipeSummary[]> {
   const all: RecipeSummary[] = [];
@@ -46,16 +50,37 @@ export async function copyRecipesToDevice(
   // this moment is newer than the list, and is not judged by it.
   const asked = Date.now();
   const summaries = await everySummary(signal);
+  const newerThanList = (slug: string) =>
+    (queryClient.getQueryState(keyOf(slug))?.dataUpdatedAt ?? 0) > asked;
   const stale = summaries.filter((summary) => {
     const copy = queryClient.getQueryData<Recipe>(keyOf(summary.slug));
-    return copy?.id !== summary.id || copy.updatedAt !== summary.updatedAt;
+    if (copy?.id !== summary.id || copy.updatedAt !== summary.updatedAt) {
+      return true;
+    }
+    // The household's marks change without changing the recipe: a rating set
+    // on another phone, a favorite, a day it was made. The list row has them,
+    // so the copy takes them from it, with no fetch.
+    if (marksOf(copy) !== marksOf(summary) && !newerThanList(summary.slug)) {
+      queryClient.setQueryData<Recipe>(keyOf(summary.slug), {
+        ...copy,
+        mine: summary.mine,
+        ratings: summary.ratings,
+        lastMade: summary.lastMade,
+      });
+    }
+    return false;
   });
 
   let next = 0;
   const worker = async () => {
     for (let summary = stale[next++]; summary; summary = stale[next++]) {
+      const started = Date.now();
       const recipe = await api(`/recipes/${summary.id}`, { schema: Recipe, signal });
-      queryClient.setQueryData(keyOf(recipe.slug), recipe);
+      // A copy written while this one was on its way (a mark just set, the
+      // recipe's own page) is newer than it, and stays.
+      if ((queryClient.getQueryState(keyOf(recipe.slug))?.dataUpdatedAt ?? 0) <= started) {
+        queryClient.setQueryData(keyOf(recipe.slug), recipe);
+      }
     }
   };
   await Promise.all(Array.from({ length: Math.min(AT_ONCE, stale.length) }, worker));

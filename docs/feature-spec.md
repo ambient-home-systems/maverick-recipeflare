@@ -385,7 +385,7 @@ Added with the Phase 2 tasks, each as it is built. The [Phase 2 plan](phase-2-pl
 
 ## 13. The household's collections (Phase 5)
 
-Designed in T5.2 and drawn on the mock screens (`/mock/recipe/<slug>`, `/mock/list`, `/mock/cook/<slug>`); T5.3 and T5.4 connect them. The [Phase 5 plan](phase-5-plan.md), section 4, has the rules; this section says what the household sees. The owner chose where the marks go, what a row shows and what Done does on 12 Dec 2026.
+Designed in T5.2 and drawn on the mock screens (`/mock/recipe/<slug>`, `/mock/list`, `/mock/cook/<slug>`). T5.3 connected the marks and the cookbooks; T5.4 connects the timeline, the comments and cook mode's Done. The [Phase 5 plan](phase-5-plan.md), section 4, has the rules; this section says what the household sees. The owner chose where the marks go, what a row shows and what Done does on 12 Dec 2026.
 
 **Decisions**
 

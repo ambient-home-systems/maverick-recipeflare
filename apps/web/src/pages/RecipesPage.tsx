@@ -1,20 +1,24 @@
-import { type RecipeSort, slugify } from "@recipeflare/schema";
+import { type Cookbook, type CookbookInput, type RecipeSort, slugify } from "@recipeflare/schema";
 import { useIsRestoring, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { assetUrl } from "../api/assets";
-import { UnreachableError } from "../api/client";
+import { type ApiError, UnreachableError } from "../api/client";
+import { outcomeOf } from "../api/outcome";
 import {
   type RecipeListRequest,
   useChangeImport,
+  useCookbooks,
   useFoods,
   useImports,
   useOrganizers,
   useRecipeList,
+  useSaveCookbook,
 } from "../api/queries";
 import { useSignedOut } from "../api/session";
 import { useOnline } from "../api/useOnline";
 import type { Stock } from "../ui/stock";
+import { cookbookSearch, type ListCollections } from "./recipes/Cookbooks";
 import type { ListOption } from "./recipes/FilterSheet";
 import { effectiveSort, type ListState, parseListSearch, toListSearch } from "./recipes/listState";
 import { listOffline, recipesOnDevice } from "./recipes/offlineList";
@@ -44,6 +48,8 @@ export function RecipesPage() {
   const foods = useFoods();
   const imports = useImports();
   const changeImport = useChangeImport();
+  const cookbooks = useCookbooks();
+  const saveCookbook = useSaveCookbook();
 
   const lists = useMemo(() => {
     const entries = organizers.data ?? [];
@@ -67,6 +73,9 @@ export function RecipesPage() {
       tools: options("tool"),
       foods: foodEntries.map((food) => ({ key: slugify(food.name), name: food.name })),
       foodIdBySlug: new Map(foodEntries.map((food) => [slugify(food.name), food.id])),
+      // A cookbook keeps its organizers by ID; the address names them by slug.
+      organizerId: (kind: string, slug: string) =>
+        entries.find((entry) => entry.kind === kind && entry.slug === slug)?.id,
     };
   }, [organizers.data, foods.data]);
 
@@ -78,6 +87,8 @@ export function RecipesPage() {
     tags: state.tags,
     tools: state.tools,
     foodIds: state.foods.map((slug) => lists.foodIdBySlug.get(slug) ?? slug),
+    favorites: state.favorites,
+    minRating: state.minRating,
     sort: effectiveSort(state) satisfies RecipeSort,
   };
   // With a food filter on, wait for the foods, so the first request is the right one.
@@ -112,10 +123,53 @@ export function RecipesPage() {
 
   const change = (next: ListState) => navigate({ search: toListSearch(next), replace: true });
 
+  // What the list shows now, saved as a cookbook. What the address names and
+  // the household does not have is left out: it would match nothing.
+  const onSaveCookbook = async (name: string) => {
+    const ids = (kind: string, slugs: string[]) =>
+      slugs.flatMap((slug) => lists.organizerId(kind, slug) ?? []);
+    let saved: Cookbook | undefined;
+    const outcome = await outcomeOf(
+      saveCookbook
+        .mutateAsync({
+          name,
+          search: {
+            q: state.q,
+            categoryId: state.category ? (ids("category", [state.category])[0] ?? null) : null,
+            tagIds: ids("tag", state.tags),
+            toolIds: ids("tool", state.tools),
+            foodIds: state.foods.flatMap((slug) => lists.foodIdBySlug.get(slug) ?? []),
+            favorites: state.favorites,
+            // The address takes only 1 to 5 (`parseListSearch`).
+            minRating: state.minRating as CookbookInput["search"]["minRating"],
+            sort: state.sort,
+          },
+        })
+        .then((book) => {
+          saved = book;
+        }),
+      {
+        refused: (error: ApiError) =>
+          error.code === "duplicate" ? `There is already a cookbook called ${name}.` : null,
+      },
+    );
+    if (saved) {
+      // The list stays where it is, now under the cookbook's name.
+      void navigate({ search: cookbookSearch(saved), replace: true });
+    }
+    return outcome;
+  };
+  const collections: ListCollections = {
+    cookbooks: cookbooks.data ?? null,
+    cookbookLink: (book) => ({ to: "/", search: book ? cookbookSearch(book) : {} }),
+    onSaveCookbook,
+  };
+
   return (
     <RecipeListScreen
       state={state}
       onChange={change}
+      collections={collections}
       categories={lists.categories}
       tags={lists.tags}
       tools={lists.tools}

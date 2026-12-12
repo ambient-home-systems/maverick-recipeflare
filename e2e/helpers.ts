@@ -144,28 +144,44 @@ export async function appInstalled(page: Page): Promise<void> {
   });
 }
 
-/** The addresses of the recipes this device has a copy of, read from its own database. */
-function slugsOnDevice(page: Page): Promise<string[]> {
-  return page.evaluate(async () => {
+/** The recipes this device has a copy of, by address, read from its own database. */
+type KeptRecipe = { mine?: { favorite: boolean } } | undefined;
+
+function keptOnDevice(page: Page): Promise<Record<string, KeptRecipe>> {
+  return page.evaluate(async (): Promise<Record<string, KeptRecipe>> => {
     const open = indexedDB.open("keyval-store");
     const db = await new Promise<IDBDatabase | null>((resolve) => {
       open.onsuccess = () => resolve(open.result);
       open.onerror = () => resolve(null);
     });
     if (!db?.objectStoreNames.contains("keyval")) {
-      return [];
+      return {};
     }
     const kept = await new Promise<{
-      clientState?: { queries?: { queryKey: unknown[] }[] };
+      clientState?: { queries?: { queryKey: unknown[]; state: { data?: KeptRecipe } }[] };
     } | null>((resolve) => {
       const read = db.transaction("keyval").objectStore("keyval").get("recipeflare:queries");
       read.onsuccess = () => resolve(read.result ?? null);
       read.onerror = () => resolve(null);
     });
-    return (kept?.clientState?.queries ?? [])
-      .filter((query) => query.queryKey[1] === "one")
-      .map((query) => String(query.queryKey[2]));
+    return Object.fromEntries(
+      (kept?.clientState?.queries ?? [])
+        .filter((query) => query.queryKey[1] === "one")
+        .map((query) => [String(query.queryKey[2]), query.state.data]),
+    );
   });
+}
+
+/** The addresses of the recipes this device has a copy of. */
+async function slugsOnDevice(page: Page): Promise<string[]> {
+  return Object.keys(await keptOnDevice(page));
+}
+
+/** Waits until this device's copy of a recipe has it as the member's favorite. */
+export async function favoriteOnDevice(page: Page, slug: string): Promise<void> {
+  await expect
+    .poll(async () => (await keptOnDevice(page))[slug]?.mine?.favorite, { timeout: 30_000 })
+    .toBe(true);
 }
 
 /**

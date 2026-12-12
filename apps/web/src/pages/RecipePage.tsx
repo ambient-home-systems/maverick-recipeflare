@@ -1,9 +1,11 @@
 import { getRouteApi } from "@tanstack/react-router";
 import { assetUrl } from "../api/assets";
 import { ApiError, SignedOutError } from "../api/client";
-import { useDeleteRecipe, useOrganizers, useRecipe } from "../api/queries";
+import { outcomeOf } from "../api/outcome";
+import { useDeleteRecipe, useOrganizers, useRecipe, useSetMine } from "../api/queries";
 import { useOnline } from "../api/useOnline";
 import type { Stock } from "../ui/stock";
+import { localDay, type RecipeHousehold } from "./recipe/household";
 import { RecipeViewScreen } from "./recipe/RecipeViewScreen";
 import { parseScale, type Scale } from "./recipe/recipeFacts";
 
@@ -23,6 +25,7 @@ export function RecipePage() {
   const recipe = useRecipe(slug);
   const organizers = useOrganizers();
   const remove = useDeleteRecipe();
+  const setMine = useSetMine();
 
   const stockFor = (categorySlug: string): Stock =>
     organizers.data?.find((entry) => entry.kind === "category" && entry.slug === categorySlug)
@@ -41,6 +44,18 @@ export function RecipePage() {
           : "error";
   }
 
+  // The member's favorite and rating, and the household's. The made-it
+  // timeline and the comments are not handed over yet (T5.4).
+  const recipeId = recipe.data?.id;
+  const household: RecipeHousehold | undefined = recipeId
+    ? {
+        today: localDay(),
+        onFavorite: (favorite) =>
+          outcomeOf(setMine.mutateAsync({ recipeId, change: { favorite } })),
+        onRate: (rating) => outcomeOf(setMine.mutateAsync({ recipeId, change: { rating } })),
+      }
+    : undefined;
+
   const setScale = (next: Scale) =>
     navigate({
       params: { slug },
@@ -58,6 +73,7 @@ export function RecipePage() {
       stockFor={stockFor}
       photoUrl={assetUrl}
       offline={!online}
+      household={household}
       listTo="/"
       onCook={(target) =>
         navigate({

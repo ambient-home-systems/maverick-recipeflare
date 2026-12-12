@@ -1,10 +1,14 @@
 import { type RecipeSummary, unmarked } from "@recipeflare/schema";
+import { onlineManager } from "@tanstack/react-query";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderAt } from "../test-utils";
 
 afterEach(() => {
   cleanup();
+  // A test that went offline told the query library so, and nothing is
+  // mounted now to hear the device come back: the next test starts connected.
+  onlineManager.setOnline(true);
 });
 
 const TIME = "2026-11-20T10:00:00.000Z";
@@ -79,7 +83,15 @@ type Answer = Response | Error | (() => Response);
 
 /** The API as the page sees it. `recipes` answers the list; it can be changed between requests. */
 function stubApi(recipes: Answer | ((url: URL) => Answer)) {
-  const state = { recipes, imports: [] as unknown[], importChanges: [] as string[] };
+  const state = {
+    recipes,
+    imports: [] as unknown[],
+    importChanges: [] as string[],
+    cookbooks: [] as unknown[],
+    /** What `POST /cookbooks` answers. */
+    saveCookbook: (() => new Response(null, { status: 500 })) as Answer,
+    savedCookbooks: [] as unknown[],
+  };
   const give = (answer: Answer) => {
     if (answer instanceof Error) {
       throw answer;
@@ -93,6 +105,13 @@ function stubApi(recipes: Answer | ((url: URL) => Answer)) {
     }
     if (url.pathname.endsWith("/foods")) {
       return Response.json({ items: FOODS });
+    }
+    if (url.pathname.endsWith("/cookbooks")) {
+      if (init?.method === "POST") {
+        state.savedCookbooks.push(JSON.parse(String(init.body)));
+        return give(state.saveCookbook);
+      }
+      return Response.json({ items: state.cookbooks });
     }
     if (url.pathname.includes("/imports")) {
       if ((init?.method ?? "GET") !== "GET") {
@@ -484,5 +503,143 @@ describe("the list with no connection", () => {
 
     await waitFor(() => expect(rowTitles()).toEqual(["Plum Cake"]));
     expect(api.listRequests().length).toBe(before);
+  });
+});
+
+/** A cookbook as the API answers it. */
+const cookbook = (n: number, name: string, extra: Record<string, unknown> = {}) => ({
+  id: id(300 + n),
+  name,
+  slug: name.toLowerCase().replace(/\s+/g, "-"),
+  position: n,
+  lost: [],
+  createdAt: TIME,
+  updatedAt: TIME,
+  ...extra,
+  search: {
+    q: "",
+    category: null,
+    tags: [],
+    tools: [],
+    foods: [],
+    favorites: false,
+    minRating: null,
+    sort: null,
+    ...((extra.search as object | undefined) ?? {}),
+  },
+});
+
+describe("the collections on the household's own recipes", () => {
+  const books = () => within(screen.getByRole("navigation", { name: "Cookbooks" }));
+  const lastRequest = (api: ReturnType<typeof stubApi>) => api.listRequests().at(-1);
+
+  it("asks the API for the member's favorites and the household's rating the address holds", async () => {
+    const api = stubApi(page([summary(1, "Tomato Soup", { mine: { favorite: true, rating: 5 } })]));
+    await renderAt("/?favorites=1&minRating=4&sort=rating");
+    await screen.findByText("Tomato Soup");
+
+    const asked = lastRequest(api);
+    expect(asked?.searchParams.get("favorites")).toBe("1");
+    expect(asked?.searchParams.get("minRating")).toBe("4");
+    expect(asked?.searchParams.get("sort")).toBe("rating");
+    const row = screen.getByText("Tomato Soup").closest("li") as HTMLElement;
+    expect(within(row).getByText("Favorite")).toBeTruthy();
+  });
+
+  it("shows the household's cookbooks and opens the list at one's search, under its name", async () => {
+    const api = stubApi(page([summary(1, "Tomato Soup")]));
+    api.state.cookbooks = [
+      cookbook(0, "Quick suppers", {
+        search: { tags: [{ id: id(3), name: "Weeknight", slug: "weeknight" }], sort: "rating" },
+      }),
+    ];
+    const { router } = await renderAt("/");
+    await screen.findByText("Tomato Soup");
+
+    fireEvent.click(await books().findByRole("link", { name: "Quick suppers" }));
+
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Quick suppers"),
+    );
+    expect(router.state.location.search).toMatchObject({
+      book: "quick-suppers",
+      tags: "weeknight",
+      sort: "rating",
+    });
+    await waitFor(() => expect(lastRequest(api)?.searchParams.get("tags")).toBe("weeknight"));
+    expect(lastRequest(api)?.searchParams.get("sort")).toBe("rating");
+  });
+
+  it("says what a cookbook lost to a delete, and shows the rest of its search", async () => {
+    const api = stubApi(page([summary(1, "Lemon Bars")]));
+    api.state.cookbooks = [
+      cookbook(0, "Christmas", {
+        lost: ["Holiday baking"],
+        search: { category: { id: id(2), name: "Dessert", slug: "dessert" } },
+      }),
+    ];
+    await renderAt("/?book=christmas&category=dessert");
+
+    expect(await screen.findByText(/“Holiday baking” was deleted/)).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Christmas");
+    expect(lastRequest(api)?.searchParams.get("category")).toBe("dessert");
+  });
+
+  it("saves what the list shows as a cookbook, by ID, and opens it", async () => {
+    const api = stubApi(page([summary(1, "Tomato Soup")]));
+    const saved = cookbook(0, "Easy favorites", {
+      search: { tags: [{ id: id(3), name: "Weeknight", slug: "weeknight" }], favorites: true },
+    });
+    api.state.saveCookbook = () => {
+      // The household's cookbooks, fetched again after the save, have it.
+      api.state.cookbooks = [saved];
+      return Response.json(saved, { status: 201 });
+    };
+    const { router } = await renderAt("/?tags=weeknight&favorites=1&foods=brown-sugar");
+    await screen.findByText("Tomato Soup");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Save as a cookbook" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Save as a cookbook" }));
+    fireEvent.change(dialog.getByLabelText("Name"), { target: { value: "Easy favorites" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Save cookbook" }));
+
+    await waitFor(() =>
+      expect(router.state.location.search).toMatchObject({ book: "easy-favorites" }),
+    );
+    expect(api.state.savedCookbooks).toEqual([
+      {
+        name: "Easy favorites",
+        search: {
+          q: "",
+          categoryId: null,
+          tagIds: [id(3)],
+          toolIds: [],
+          foodIds: [id(20)],
+          favorites: true,
+          minRating: null,
+          sort: null,
+        },
+      },
+    ]);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Easy favorites");
+  });
+
+  it("says in the sheet when a cookbook's name is taken, and saves nothing", async () => {
+    const api = stubApi(page([summary(1, "Tomato Soup")]));
+    api.state.saveCookbook = () =>
+      Response.json(
+        { error: { code: "duplicate", message: "That name is already in use" }, existingId: id(9) },
+        { status: 409 },
+      );
+    const { router } = await renderAt("/?tags=weeknight");
+    await screen.findByText("Tomato Soup");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Save as a cookbook" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Save as a cookbook" }));
+    fireEvent.change(dialog.getByLabelText("Name"), { target: { value: "Weeknight" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Save cookbook" }));
+
+    expect(await dialog.findByText("There is already a cookbook called Weeknight.")).toBeTruthy();
+    expect(router.state.location.search).not.toHaveProperty("book");
   });
 });
