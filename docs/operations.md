@@ -70,7 +70,7 @@ In GitHub: **Settings** > **Environments**. Create `staging` and `production`, a
 
 They are secrets, not variables, so that GitHub masks them in the public deploy logs.
 
-Two more are for the app's own sign-in, which is replacing Access ([the sign-in plan](sign-in-plan.md)). Leave both unset until its cutover (T6.6) says to set them: the secret `SETUP_SECRET`, at least 24 random characters, which makes the first owner of an empty install and is the owner's way back in when every passkey is lost; and the environment **variable** `AUTH_PROVIDERS`, which says which ways in are on (`session` for passkeys, `access` for Access, comma-separated; unset means `access`).
+Two more are for the app's own sign-in, which is replacing Access ([the sign-in plan](sign-in-plan.md)). Leave both unset until its cutover (T6.6) says to set them: the secret `SETUP_SECRET`, at least 24 random characters, which makes the first owner of an empty install and is the owner's way back in when every passkey is lost; and the environment **variable** `AUTH_PROVIDERS`, which says which ways in are on (`session` for passkeys, `device` for the iPhone Shortcut's device tokens, `access` for Access, comma-separated; unset means `access`).
 
 On the `production` environment also set:
 

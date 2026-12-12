@@ -1,6 +1,7 @@
 import { decodeJwt } from "jose";
 import { z } from "zod";
 import type { AccessTokens } from "./access";
+import { inScope } from "./device";
 import { AuthError, type IdentityProvider } from "./types";
 
 /**
@@ -10,11 +11,6 @@ import { AuthError, type IdentityProvider } from "./types";
  * name the household's Access set-up.
  */
 const ServiceTokens = z.record(z.string().trim().min(1), z.email().trim().toLowerCase());
-
-/** What a phone's token may do: send a link to import, and nothing else. */
-function isSendingALink(request: Request): boolean {
-  return request.method === "POST" && new URL(request.url).pathname === "/api/v1/imports";
-}
 
 const notConfigured = () =>
   new AuthError(500, "auth_not_configured", "Sign-in is not set up on this server");
@@ -95,7 +91,8 @@ export function serviceTokenProvider(tokens: AccessTokens): IdentityProvider {
           "This service token is not given to a member of the household",
         );
       }
-      if (!isSendingALink(request)) {
+      // What a phone's token may do: send a link to import, as a device token's `import` scope.
+      if (!inScope("import", request)) {
         throw new AuthError(
           403,
           "service_token_scope",

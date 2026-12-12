@@ -545,3 +545,28 @@ export const invites = sqliteTable("invites", {
   passkeyId: text("passkey_id"),
   canceledAt: text("canceled_at"),
 });
+
+/**
+ * A device token (docs/sign-in-plan.md §6): what the iPhone Shortcut sends, as
+ * `Authorization: Bearer`, in place of a passkey it cannot use. Like a session's, the
+ * token is kept only as its SHA-256. It does not run out; its member removes it, which
+ * deletes the row, or the owner disables its member.
+ */
+export const deviceTokens = sqliteTable(
+  "device_tokens",
+  {
+    id: id(),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    /** What the member calls it: the phone it is for. */
+    name: text("name").notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
+    /** What it may do. `import` (send a link to import) is the only scope, validated in the schema. */
+    scope: text("scope").notNull(),
+    createdAt: createdAt(),
+    /** Written at most once an hour. */
+    lastUsedAt: text("last_used_at"),
+  },
+  (t) => [index("device_tokens_member_idx").on(t.memberId)],
+);

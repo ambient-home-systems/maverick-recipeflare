@@ -63,7 +63,7 @@ beforeAll(async () => {
 });
 
 describe("the migrations", () => {
-  it("are the sixteen on disk, applied in order", async () => {
+  it("are the seventeen on disk, applied in order", async () => {
     const applied = await db
       .prepare("SELECT name FROM d1_migrations ORDER BY id")
       .all<{ name: string }>();
@@ -84,6 +84,7 @@ describe("the migrations", () => {
       "seed_unit_standards/migration.sql",
       "passkeys_and_sessions/migration.sql",
       "invites/migration.sql",
+      "device_tokens/migration.sql",
     ]);
   });
 
@@ -98,6 +99,7 @@ describe("the migrations", () => {
       "assets",
       "auth_challenges",
       "cookbooks",
+      "device_tokens",
       "foods",
       "household",
       "import_jobs",

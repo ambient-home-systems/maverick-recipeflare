@@ -515,7 +515,7 @@ Index `(recipe_id, made_on)`. A photo of the dish is an `assets` row with `made_
 - **A made-it photo** is uploaded first with the role `made` and named by `photoId`. It must be a photo of the dish that nothing has yet, or that this entry already has; otherwise the answer is 400 at `photoId`. A photo an entry lets go of, or that goes with a deleted entry, is deleted, row first and file after.
 - **A cookbook's search** is checked against the household's lists as it is saved: each ID must be of the kind its field names. As it is read, each is shown by its current name; one deleted since is left out and its name, as kept, listed in `lost`.
 
-**`passkeys`**, **`sessions`**, **`auth_challenges`** and **`invites`** — the app's own sign-in, from the [sign-in plan](sign-in-plan.md) (T6.1, and T6.2 for invites). Each references `members` with cascade; none references a recipe.
+**`passkeys`**, **`sessions`**, **`auth_challenges`**, **`invites`** and **`device_tokens`** — the app's own sign-in, from the [sign-in plan](sign-in-plan.md) (T6.1; T6.2 for invites; T6.3 for device tokens). Each references `members` with cascade; none references a recipe.
 
 | Table | Column | Type | Null | Notes |
 | --- | --- | --- | --- | --- |
@@ -547,6 +547,12 @@ Index `(recipe_id, made_on)`. A photo of the dish is an `assets` row with `made_
 | | `created_at`, `expires_at` | TEXT | no | Seven days apart (`INVITE_DAYS`) |
 | | `used_at`, `canceled_at` | TEXT | yes | Either ends it. Used once |
 | | `passkey_id` | TEXT | yes | The passkey using it made. The batch that uses it claims it with this ID, and each insert goes ahead only if the invite names it, so an invite used twice at once makes one member. No foreign key: the passkey can be removed and the invite stays used |
+| `device_tokens` | `id` | TEXT | no | Primary key |
+| | `member_id` | TEXT | no | FK `members`, cascade; indexed |
+| | `name` | TEXT | no | The phone it is for, as its member put it |
+| | `token_hash` | TEXT | no | `UNIQUE`; the SHA-256 of the token, base64url. The token is shown once, as it is made, and never kept |
+| | `scope` | TEXT | no | `import` (send a link to import) is the only one; validated in the schema (`DeviceScope`) |
+| | `created_at`, `last_used_at` | TEXT | no, yes | `last_used_at` is written at most once an hour. No end date: a token lasts until its member removes it, which deletes the row |
 
 Ended sessions and challenges are deleted in the batch that starts a session; nothing else sweeps them.
 
@@ -795,12 +801,13 @@ Everything is under `/api/v1` and, except health and the sign-in routes under `/
 | `POST /auth/sign-in/options`, `POST /auth/sign-in` | Sign-in plan, T6.1. Need no member; limited to ten tries a minute from one address; 404 unless passkeys are on. A challenge for any passkey the phone has (discoverable, user verified); then `{ answer }`, the phone's signed answer, which starts a session | The browser's options as JSON; then `{ member }` with the session cookie. 401 `unknown_passkey` or `sign_in_failed`; 403 `member_disabled`; 429 `too_many_tries` |
 | `POST /auth/setup/options`, `POST /auth/setup` | Sign-in plan, T6.1. As the sign-in routes, with `{ secret, name? }`: on an empty install, a challenge to make the first owner's passkey, `name` needed; with an owner, one to add a passkey to the owner. Then `{ secret, name?, answer }` makes the owner and the household, or adds the passkey, and starts a session. Never makes a second member | As above; 403 `wrong_secret`; 503 `setup_not_configured` when `SETUP_SECRET` is missing or shorter than 24 characters; 400 `name_needed`; 409 `already_set_up` |
 | `POST /auth/sign-out` | `{ everywhere? }`: ends this session, or every session of the member's, and clears the cookie | 204 |
-| `GET /me/sign-in` | The member's passkeys (never their keys) and their sessions that have not ended, the one asking marked `current` | `MySignIn` |
+| `GET /me/sign-in` | The member's passkeys (never their keys), their device tokens (never the tokens) and their sessions that have not ended, the one asking marked `current` | `MySignIn` |
 | `POST /me/passkeys/options`, `POST /me/passkeys` | A challenge to make a passkey for the asking member (at most 20); then `{ answer, name? }` keeps it | Options; then 201 with the `PasskeySummary`. 400 `passkey_refused`; 409 `passkey_exists`, `too_many_passkeys`; 404 unless passkeys are on |
 | `PATCH /me/passkeys/{id}`, `DELETE /me/passkeys/{id}` | Rename one from `{ name }`; remove one. The member's own only | 204, or 404 |
+| `POST /me/devices`, `DELETE /me/devices/{id}` | Sign-in plan, T6.3. Make a device token for the iPhone Shortcut from `{ name }`, with the scope `import` (at most 20 a member); remove one, the member's own only, which refuses it at once | 201 with `{ device, token }`, the token shown only now; 204. 409 `too_many_devices`; 404 unless `AUTH_PROVIDERS` names `device`, and for another member's token |
 | `GET /auth/invites/{token}` | Sign-in plan, T6.2. As the sign-in routes: needs no member, limited, 404 unless passkeys are on. What an invite's page says before anything is made: whether it makes a member or adds a passkey, the household, who invited, and the name to start from | `InviteInfo`; 404 `invite_ended` for a token used, canceled, run out or unknown |
 | `POST /auth/invites/{token}/options`, `POST /auth/invites/{token}` | Sign-in plan, T6.2. As above. `{ name? }`: a challenge to make a passkey for the invite's member, or for someone new (a name is needed, from the body or the invite). Then `{ name?, answer }` uses the invite: makes the member with the passkey, or adds it to theirs, and starts a session, in one batch that claims the invite | Options; then `{ member }` with the session cookie. 400 `name_needed`, `passkey_refused` (including a passkey made for another invite); 403 `member_disabled`; 404 `invite_ended`; 409 `passkey_exists`, which leaves the invite open |
-| `GET /members` | Sign-in plan, T6.2. The owner's only (403 `forbidden` for anyone else), as is every `/members` and `/invites` route. Every member, the owner first, with whether they are disabled, how many passkeys they have and when one last signed in | `MemberListResponse` |
+| `GET /members` | Sign-in plan, T6.2. The owner's only (403 `forbidden` for anyone else), as is every `/members` and `/invites` route. Every member, the owner first, with whether they are disabled, how many passkeys and device tokens they have, and when a passkey of theirs last signed in | `MemberListResponse` |
 | `PATCH /members/{id}` | `MemberUpdate`: `displayName`, `email` (the address links are emailed from; lowercased; `null` takes it away) and `disabled`, at least one. Disabling deletes the member's sessions in the same batch | The `MemberSummary`; 409 `owner_stays` for disabling the owner, `duplicate` at `email` for an address another member has; 404 |
 | `POST /members/{id}/sign-out` | Ends every session of the member's. They stay a member, and their passkeys still sign in | 204, or 404 |
 | `GET /invites`, `POST /invites`, `DELETE /invites/{id}` | The invites still open, newest first; make one from `InviteCreate` (`memberId` for a member who needs a passkey, or `name` for someone new; 404 unless passkeys are on), good for seven days; cancel one not yet used | `InviteListResponse`; 201 with `{ invite, token }`, the token shown only now, and the app writes the link with `inviteLink()` (`/invite#<token>`); 204. 400 `validation_failed` at `memberId` for a member the household does not have; 409 `member_disabled`; 404 for an invite already used or canceled |
@@ -866,11 +873,11 @@ The middleware runs an ordered list of identity providers. Each inspects the req
 | --- | --- | --- | --- |
 | Access JWT | 0 | `Cf-Access-Jwt-Assertion` | Email |
 | Dev identity | 0, local only | A local variable | Email |
-| API token | 3–4 | `Authorization: Bearer` | Member ID from a hashed token row |
+| Device token | Built in T6.3 ([sign-in plan](sign-in-plan.md) §6), as `device` | `Authorization: Bearer` | The member of the hashed token's row, for its scope only (`import`: sending a link to import). An unknown token is refused and never falls through. Phase 4's API token, if it is built, is another scope of it |
 | Access service token | 3 (built in T3.8) | An Access JWT with `common_name` and no email | Email of the member mapped from the client ID in `ACCESS_SERVICE_TOKENS`; sending a link to import only |
 | Passkey session | Built in T6.1 ([sign-in plan](sign-in-plan.md)), as `session` | The session cookie | The session's member, read with it in one select; a session that has ended is refused with its cookie cleared, and never falls through |
 
-A list in configuration (`AUTH_PROVIDERS`) says which providers are on: `access` for our install now, `passkey,token` for a Deploy-button install later. Unset means `access`. The dev provider is not in the list; it switches itself on ([§6.3](#63-local-development-without-access)). Providers receive the whole request, so Phase 4 can accept only API tokens on the Home Assistant hostname.
+A list in configuration (`AUTH_PROVIDERS`) says which providers are on: `access` for our install now, `session,device,access` during the sign-in cutover and `session,device` after it, as for a Deploy-button install. Unset means `access`. The dev provider is not in the list; it switches itself on ([§6.3](#63-local-development-without-access)). Providers receive the whole request, so Phase 4 can accept only API tokens on the Home Assistant hostname.
 
 A provider that recognizes a request but finds it wrong refuses it, and the request does not fall through to the next provider. A bad Access token is a 401 even where the dev provider is on.
 

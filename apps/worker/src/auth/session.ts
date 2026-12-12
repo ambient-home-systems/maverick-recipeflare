@@ -115,7 +115,7 @@ export async function startSession(
   return sessionCookie(request, token);
 }
 
-type MemberRow = {
+export type MemberRow = {
   member_id: string;
   email: string | null;
   display_name: string;

@@ -2,7 +2,7 @@
 
 12 Dec 2026. Companion to the [build plan](build-plan.md), which stays the source of truth for scope, architecture, roadmap and decisions except where this plan records the owner amending one; to the [implementation plan for Phases 0 and 1](implementation-plan.md), whose auth middleware, identity providers and members this builds on; and to the [Phase 3 plan](phase-3-plan.md), whose checks of the ways a link arrives (T3.7 to T3.9) were left for this work. This document turns the replacement of Cloudflare Access on our install into buildable work.
 
-**Status. The owner approved this plan on 12 Dec 2026, with every default of [section 10](#10-decisions-for-the-owner) standing.** T6.1, passkeys and sessions in the API, and T6.2, invites and members in the API, are built (see [As built](#as-built)). On 12 Dec 2026 the owner asked to replace Access before going on with Phase 5's share links (T5.7), rather than build a way around Access for them that would be thrown away. T5.7 waits for this plan's cutover; the rest of Phase 5 is unchanged.
+**Status. The owner approved this plan on 12 Dec 2026, with every default of [section 10](#10-decisions-for-the-owner) standing.** T6.1, passkeys and sessions in the API, T6.2, invites and members in the API, and T6.3, device tokens, are built (see [As built](#as-built)). On 12 Dec 2026 the owner asked to replace Access before going on with Phase 5's share links (T5.7), rather than build a way around Access for them that would be thrown away. T5.7 waits for this plan's cutover; the rest of Phase 5 is unchanged.
 
 ## Contents
 
@@ -155,7 +155,7 @@ The Shortcut cannot use a passkey or a cookie. It sends a link with a device tok
 | `sessions` | `id`, `member_id`, `token_hash` (unique), `device_name`, `created_at`, `last_used_at`, `expires_at` | Rows past `expires_at` are deleted in the batch that starts a session: the app has no scheduled sweep |
 | `auth_challenges` | `id`, `challenge`, `purpose`, `member_id`, `expires_at` | One use; deleted when answered, or with ended sessions once past five minutes. T6.2 adds `invite_id` |
 | `invites` | `id`, `token_hash` (unique), `member_id` (null for a new member), `created_by`, `created_at`, `expires_at`, `used_at`, `canceled_at` | As built, also `name` and `passkey_id` (T6.2) |
-| `device_tokens` | `id`, `member_id`, `name`, `token_hash` (unique), `scope`, `created_at`, `last_used_at`, `revoked_at` | `scope` is `import` for now, validated in the schema |
+| `device_tokens` | `id`, `member_id`, `name`, `token_hash` (unique), `scope`, `created_at`, `last_used_at`, `revoked_at` | `scope` is `import` for now, validated in the schema. As built, no `revoked_at`: removing a token deletes its row (T6.3) |
 
 Each references `members`, never a recipe's child rows. `members.email` stays nullable and unique; nothing else in `members` changes.
 
@@ -284,3 +284,13 @@ Each task is one pull request with its ID in the title. Hours are estimates and 
 - **Disabling** deletes the member's sessions in the same batch; their passkeys are then refused at sign-in with `member_disabled`, and enabling them again lets the same passkeys back in. The owner cannot be disabled. "Sign out everywhere" for a member ends their sessions and nothing else. Device tokens are refused for a disabled member in T6.3, where they are built.
 - **An address** is set by the owner, lowercased, and unique; a link emailed from it is imported in that member's name by the email handler as before (T3.9), with no change there.
 - **Not built here:** device tokens (T6.3) and the screens (T6.4, T6.5). An invite opened while signed in as someone else is the invite page's to say (T6.4); the API simply starts a session for whoever used it.
+
+### T6.3 Device tokens
+
+- **The provider is `device`** (`auth/device.ts`). It takes a request that sends `Authorization: Bearer`, and only that: another kind of `Authorization` header is left to the other providers. An unknown token is refused with 401 `unknown_device_token`, a token asked to do more than its scope with 403 `device_token_scope`, and a disabled member's with 403 `member_disabled`; none falls through to another provider. It sets no cookie.
+- **The scope `import`** lets through `POST /api/v1/imports` and nothing else, the Access service token's rule, which now asks the same function (`inScope()`). The request still passes the write check, as the Shortcut's does: it sends JSON.
+- **Routes:** `POST /me/devices` with `{ name }` answers with the token once (201), at most twenty a member; `DELETE /me/devices/{id}` removes one of the member's own, and the next request with it is refused. "Your sign-in" lists them without the token, and the members list counts them. Making one answers 404 unless `AUTH_PROVIDERS` names `device`.
+- **Removing deletes the row**, as removing a passkey does, so the table has no `revoked_at`. Disabling a member keeps their tokens and refuses them; enabling the member again lets them back in.
+- **Last used** is written at most once an hour, so most uses are one read.
+- **For the cutover (T6.6):** while Access is still in front, the Shortcut has to get through Access as well, so in step 2 it sends both its `CF-Access-Client-*` headers and the new `Authorization` header. With `session,device,access` the device provider is asked before Access and takes the request by its token. Once Access is removed, the two Access headers come out of the Shortcut.
+- **Not built here:** the screens (T6.4, T6.5), and the Shortcut's steps in `docs/operations.md`, which change at the cutover.
