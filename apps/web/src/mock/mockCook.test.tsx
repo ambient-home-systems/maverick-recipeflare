@@ -126,6 +126,19 @@ describe("cook mode", () => {
     );
   });
 
+  it("goes back to the cooking, ticks and all, when the sheet is closed by its Close", async () => {
+    const { router } = await renderAt(CHICKEN);
+    for (const box of screen.getAllByRole("checkbox", { name: /^Step/ })) {
+      fireEvent.click(box);
+    }
+    fireEvent.click(screen.getAllByRole("button", { name: "Done" })[0] as HTMLElement);
+    const sheet = within(screen.getByRole("dialog", { name: "I made this" }));
+    fireEvent.click(sheet.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(router.state.location.pathname).toBe(CHICKEN);
+    expect(progress()).toBe("7 of 7 steps done");
+  });
+
   it("leaves once what was made is saved", async () => {
     const { router } = await renderAt(CHICKEN);
     for (const box of screen.getAllByRole("checkbox", { name: /^Step/ })) {

@@ -324,10 +324,13 @@ export function RecipeViewScreen({
         ) : null}
 
         {titleOnly ? (
-          <EmptyState title="Only a title so far">
-            The ingredients and steps can be added when the card is to hand. Edit opens the recipe
-            for that.
-          </EmptyState>
+          // Under the marks, the empty state's own space above would double theirs.
+          <div className={household ? "-mt-6" : undefined}>
+            <EmptyState title="Only a title so far">
+              The ingredients and steps can be added when the card is to hand. Edit opens the recipe
+              for that.
+            </EmptyState>
+          </div>
         ) : null}
 
         {recipe.description || recipe.sourceName || host || thumbs.length > 0 ? (

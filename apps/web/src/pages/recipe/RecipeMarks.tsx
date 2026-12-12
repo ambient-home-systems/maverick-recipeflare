@@ -1,43 +1,75 @@
 import type { Recipe } from "@recipeflare/schema";
 import { Heart, Star } from "lucide-react";
-import { type KeyboardEvent, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { Notice } from "../../ui/Notice";
 import { averageWords, formatDay, type Outcome } from "./household";
 
 const STARS = [1, 2, 3, 4, 5] as const;
 
+// Offline a mark cannot be pressed at all; while a change is under way it keeps
+// focus, dimmed, and a press is ignored.
+const MARK_BUTTON =
+  "transition-rf inline-flex size-touch items-center justify-center rounded-md text-ink hover:bg-surface-sunk disabled:cursor-not-allowed disabled:opacity-55 aria-disabled:cursor-wait aria-disabled:opacity-55";
+
+/** How long the arrow keys rest on a star before it is sent, so that moving along sends one change. */
+const ARROW_SEND_MS = 700;
+
 /**
  * The asking member's own stars: five buttons in one radio group. Pressing
  * the star that is chosen takes the rating away. The arrow keys move along
- * the stars, as in any radio group.
+ * the stars and choose, as in any radio group; the choice is sent once they
+ * rest. While a change is under way the stars keep focus and ignore presses.
  */
 function StarRating({
   rating,
   onRate,
-  disabled,
+  busy,
+  offline,
 }: {
   rating: number | null;
   onRate: (rating: number | null) => void;
-  disabled: boolean;
+  busy: boolean;
+  offline: boolean;
 }) {
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
-  const focusable = rating ?? 1;
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // What is shown: the rating as it stands, or the star the arrows rest on.
+  const [shown, setShown] = useState(rating);
+  useEffect(() => {
+    if (!busy) {
+      setShown(rating);
+    }
+  }, [rating, busy]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const focusable = shown ?? 1;
+
+  const send = (value: number | null) => {
+    clearTimeout(timer.current);
+    setShown(value);
+    onRate(value);
+  };
 
   const onKeyDown = (event: KeyboardEvent, star: number) => {
     const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[event.key];
-    if (by === undefined) {
+    if (by === undefined || busy) {
       return;
     }
     event.preventDefault();
     const next = Math.min(5, Math.max(1, star + by));
     buttons.current[next - 1]?.focus();
-    onRate(next);
+    setShown(next);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      if (next !== rating) {
+        onRate(next);
+      }
+    }, ARROW_SEND_MS);
   };
 
   return (
     <div role="radiogroup" aria-label="Your rating" className="flex">
       {STARS.map((star) => {
-        const lit = rating !== null && star <= rating;
+        const lit = shown !== null && star <= shown;
         return (
           // biome-ignore lint/a11y/useSemanticElements: a star pressed again clears the rating, which a native radio cannot do
           <button
@@ -47,13 +79,18 @@ function StarRating({
             }}
             type="button"
             role="radio"
-            aria-checked={rating === star}
+            aria-checked={shown === star}
             aria-label={`${star} ${star === 1 ? "star" : "stars"}`}
             tabIndex={star === focusable ? 0 : -1}
-            disabled={disabled}
-            onClick={() => onRate(rating === star ? null : star)}
+            disabled={offline}
+            aria-disabled={busy || undefined}
+            onClick={() => {
+              if (!busy) {
+                send(shown === star ? null : star);
+              }
+            }}
             onKeyDown={(event) => onKeyDown(event, star)}
-            className="transition-rf inline-flex size-touch items-center justify-center rounded-md text-ink hover:bg-surface-sunk disabled:cursor-not-allowed disabled:opacity-55"
+            className={MARK_BUTTON}
           >
             <Star
               aria-hidden="true"
@@ -109,10 +146,15 @@ export function FavouriteToggle({
       aria-pressed={favourite}
       aria-label="Favourite"
       title="Favourite"
-      disabled={offline || busy}
+      disabled={offline}
+      aria-disabled={busy || undefined}
       aria-busy={busy || undefined}
-      onClick={() => void changes.run("favourite", () => onFavourite(!favourite))}
-      className="transition-rf inline-flex size-touch items-center justify-center rounded-md text-ink hover:bg-surface-sunk disabled:cursor-not-allowed disabled:opacity-55"
+      onClick={() => {
+        if (!busy) {
+          void changes.run("favourite", () => onFavourite(!favourite));
+        }
+      }}
+      className={MARK_BUTTON}
     >
       <Heart
         aria-hidden="true"
@@ -166,7 +208,8 @@ export function RecipeMarks({
           </span>
           <StarRating
             rating={mine.rating}
-            disabled={offline || changes.pending === "rating"}
+            busy={changes.pending === "rating"}
+            offline={offline}
             onRate={(rating) => void changes.run("rating", () => onRate(rating))}
           />
         </div>

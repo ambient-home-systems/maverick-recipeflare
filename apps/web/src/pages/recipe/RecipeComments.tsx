@@ -49,8 +49,14 @@ export function RecipeComments({
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
+  const [empty, setEmpty] = useState(false);
   const add = async () => {
-    if (!onAdd || text.trim() === "" || tooLong(text)) {
+    if (!onAdd || tooLong(text)) {
+      return;
+    }
+    // An empty box is refused under it, rather than greying the button out.
+    if (text.trim() === "") {
+      setEmpty(true);
       return;
     }
     setAdding(true);
@@ -90,6 +96,13 @@ export function RecipeComments({
             </li>
           ))}
         </ul>
+      ) : comments.length === 0 ? (
+        <p className="border-t border-rule px-4 py-3">
+          No comments yet.
+          {onAdd && !offline
+            ? " Say what you would change next time, for the others who cook it."
+            : ""}
+        </p>
       ) : comments.length > 0 ? (
         <ul aria-label="Comments">
           {comments.map((comment) => {
@@ -152,33 +165,31 @@ export function RecipeComments({
       ) : null}
 
       {onAdd ? (
-        <div className="border-t border-rule px-4 py-3">
-          {offline ? (
-            <p className="mb-2 text-sm">Comments need a connection.</p>
-          ) : comments?.length === 0 ? (
-            <p className="mb-2 text-sm">
-              No comments yet. Say what you would change next time, for the others who cook it.
-            </p>
-          ) : null}
-          <TextArea
-            label="Add a comment"
-            rows={2}
-            value={text}
-            readOnly={offline}
-            error={addProblem ?? tooLong(text)}
-            onChange={setText}
-          />
-          <div className="mt-2 flex justify-end">
-            <Button
-              icon={<Send aria-hidden="true" size="1.25rem" />}
-              busy={adding}
-              disabled={offline || text.trim() === "" || tooLong(text) !== undefined}
-              onClick={() => void add()}
-            >
-              Post comment
-            </Button>
+        offline ? (
+          <p className="border-t border-rule px-4 py-3">Comments need a connection.</p>
+        ) : (
+          <div className="border-t border-rule px-4 py-3">
+            <TextArea
+              label="Add a comment"
+              rows={2}
+              value={text}
+              error={addProblem ?? (empty ? "Write the comment first." : tooLong(text))}
+              onChange={(value) => {
+                setText(value);
+                setEmpty(false);
+              }}
+            />
+            <div className="mt-2 flex justify-end">
+              <Button
+                icon={<Send aria-hidden="true" size="1.25rem" />}
+                busy={adding}
+                onClick={() => void add()}
+              >
+                Post comment
+              </Button>
+            </div>
           </div>
-        </div>
+        )
       ) : null}
 
       <Sheet

@@ -42,7 +42,7 @@ DIRECTION CONTRACT (extension):
 - FIRST VIEWPORT: unchanged but for one line of stars and one of household words above the description.
 - RAISES: the recipe's own content keeps its place; nothing in the first viewport asks for attention by colour.
 
-FINISH: see "Finish (T5.2)" below.
+FINISH (T5.2): reviewed by the finish reviewer on 12 Dec 2026, first asking for wide and section captures, then verdict "fix", six fixes, all made: the heart and stars keep focus while a change is under way, ignore a second press, and the arrows send only where they rest; closing cook mode's made-it sheet by its Close, Escape or the backdrop goes back to the cooking (only "Just close" and a save leave); offline, the comment box and button are replaced by a sentence; "No comments yet." is a ruled row at body size, as Made it's is; "Post comment" is never dimmed, and an empty box is refused under it; the title-only recipe's empty state no longer doubles the space under the marks. Taste note left to the owner: five filled stars are the heaviest mass in the first viewport after the title; outlined stars, or one step smaller, would let the description read first.
 
 ## Unresolved
 

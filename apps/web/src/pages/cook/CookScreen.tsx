@@ -434,14 +434,15 @@ export function CookScreen({
       {madeIt ? (
         <MadeItSheet
           open={marking}
-          onClose={() => {
+          // Closed any other way, the sheet goes back to the cooking, ticks and all.
+          onClose={() => setMarking(false)}
+          onLeave={() => {
             setMarking(false);
             onDone();
           }}
           today={madeIt.today}
           onSave={madeIt.onSave}
           photoUrl={madeIt.photoUrl}
-          fromCooking
           offline={offline}
           lead={
             <p>

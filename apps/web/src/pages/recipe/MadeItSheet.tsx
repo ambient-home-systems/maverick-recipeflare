@@ -20,11 +20,12 @@ type MadeItSheetProps = {
   onDelete?: (entry: MadeIt) => Promise<Outcome>;
   photoUrl: (asset: Asset, size: "thumb" | "full") => string | undefined;
   /**
-   * From cook mode's Done: the sheet then leaves cook mode whichever button is
-   * pressed, and its quiet button is "Just close". Without it, the quiet
-   * button is Cancel.
+   * From cook mode's Done: "Just close" and a save leave cook mode through it,
+   * and the quiet button says "Just close". The sheet's own Close, Escape and
+   * a tap outside only close the sheet, so the cook's place is never lost by
+   * accident. Without it, the quiet button is Cancel.
    */
-  fromCooking?: boolean;
+  onLeave?: () => void;
   /** The words above the boxes, from cook mode. */
   lead?: ReactNode;
   /** No connection: an entry is kept on the server, so it cannot be saved now. */
@@ -52,10 +53,11 @@ export function MadeItSheet({
   onSave,
   onDelete,
   photoUrl,
-  fromCooking = false,
+  onLeave,
   lead,
   offline = false,
 }: MadeItSheetProps) {
+  const fromCooking = onLeave !== undefined;
   const [draft, setDraft] = useState<MadeItDraft>(() =>
     entry ? draftOf(entry) : emptyDraft(today),
   );
@@ -102,7 +104,7 @@ export function MadeItSheet({
     const outcome = await onSave({ ...draft, note: draft.note.trim() });
     setBusy(null);
     if (outcome.ok) {
-      onClose();
+      (onLeave ?? onClose)();
     } else {
       setProblem(outcome.message);
     }
@@ -157,7 +159,7 @@ export function MadeItSheet({
           Delete
         </Button>
       ) : (
-        <Button variant="quiet" onClick={onClose}>
+        <Button variant="quiet" onClick={onLeave ?? onClose}>
           {fromCooking ? "Just close" : "Cancel"}
         </Button>
       )}

@@ -52,6 +52,36 @@ describe("the household's marks on a recipe", () => {
     ).toBe(true);
   });
 
+  it("keeps focus on the heart while the change is under way, and ignores a second press", async () => {
+    await renderAt(CHILI);
+    heart().focus();
+    fireEvent.click(heart());
+    expect(document.activeElement).toBe(heart());
+    expect(heart().getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(heart());
+    await waitFor(() => expect(heart().getAttribute("aria-disabled")).toBeNull());
+    expect(heart().getAttribute("aria-pressed")).toBe("false");
+    expect(document.activeElement).toBe(heart());
+  });
+
+  it("moves along the stars with the arrow keys and sends only where they rest", async () => {
+    await renderAt(CHILI);
+    const five = stars().getByRole("radio", { name: "5 stars" });
+    five.focus();
+    fireEvent.keyDown(five, { key: "ArrowLeft" });
+    fireEvent.keyDown(stars().getByRole("radio", { name: "4 stars" }), { key: "ArrowLeft" });
+    const three = stars().getByRole("radio", { name: "3 stars" });
+    expect(document.activeElement).toBe(three);
+    expect(three.getAttribute("aria-checked")).toBe("true");
+    // Nothing is sent until the arrows rest: the household's average is as it was.
+    expect(screen.getByTestId("household-marks").textContent).toContain("4.5 from 2 ratings");
+    await waitFor(
+      () =>
+        expect(screen.getByTestId("household-marks").textContent).toContain("3.5 from 2 ratings"),
+      { timeout: 2000 },
+    );
+  });
+
   it("says nothing of the household on a recipe nobody rated or made", async () => {
     await renderAt(TOAST);
     expect(screen.queryByTestId("household-marks")).toBeNull();
@@ -151,8 +181,19 @@ describe("comments", () => {
     expect(comments().getByText(/No comments yet/)).toBeTruthy();
   });
 
-  it("needs a connection to post", async () => {
+  it("needs a connection to post, and offers no box without one", async () => {
     await renderAt(`${CHILI}?scene=offline`);
     expect(comments().getByText("Comments need a connection.")).toBeTruthy();
+    expect(comments().queryByRole("textbox")).toBeNull();
+    expect(comments().queryByRole("button", { name: "Post comment" })).toBeNull();
+  });
+
+  it("refuses an empty comment under the box, rather than greying the button", async () => {
+    await renderAt(CHILI);
+    const post = comments().getByRole("button", { name: "Post comment" }) as HTMLButtonElement;
+    expect(post.disabled).toBe(false);
+    fireEvent.click(post);
+    expect(comments().getByText("Write the comment first.")).toBeTruthy();
+    expect(within(comments().getByRole("list")).getAllByRole("listitem")).toHaveLength(3);
   });
 });
