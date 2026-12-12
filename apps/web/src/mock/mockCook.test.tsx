@@ -331,7 +331,10 @@ describe("ingredients in cook mode", () => {
     expect(
       column()
         .getAllByRole("radio")
-        .some((radio) => (radio as HTMLInputElement).checked),
+        .some(
+          (radio) =>
+            (radio as HTMLInputElement).name === "scale" && (radio as HTMLInputElement).checked,
+        ),
     ).toBe(false);
     expect(column().getByRole("status").textContent).toContain("Scaled to 1½ times.");
   });

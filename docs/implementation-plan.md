@@ -394,11 +394,12 @@ Index: `(label_id)`.
 | `fraction` | INTEGER | no | Default 1; show quantities as fractions |
 | `description` | TEXT | no | Default `''` |
 | `aliases` | TEXT | no | JSON array of strings, default `[]` |
-| `standard_quantity` | REAL | yes | With `standard_unit`, the conversion to a base unit; used by Phase 5 conversions |
-| `standard_unit` | TEXT | yes | |
+| `standard_quantity` | REAL | yes | With `standard_unit`, how much one of the unit is; used by Phase 5 conversions |
+| `standard_unit` | TEXT | yes | `ml` or `g`, validated in the schema |
+| `system` | TEXT | yes | `us`, `metric` or null for a count (a clove); since T5.5 (`20261212164551_unit_system`) |
 | `created_at`, `updated_at` | TEXT | no | |
 
-A migration inserts 25 common units with fixed IDs. Teaspoon gets the alias `t`, tablespoon `T` and cup `C`, so that handwritten abbreviations match (see [§5.1](#51-rule-based-ingredient-parser)). `name_key` uniqueness applies to unit names; aliases are compared as written. Foods and labels started empty, created as recipes were entered. Since 1 Dec 2026 a second seed migration (`seed_common_foods`) gives every install 91 foods under two labels, "Spices and seasonings" and "Dairy and eggs", each with its plural and the other ways a card writes it ("oleo" for margarine, "salt & pepper" for salt and pepper). It runs on installs that already have recipes, so each food is inserted only when no food already there has its name, its plural or any of its other spellings, as a name, a plural or an alias: the household's own entries are never changed and never doubled. An alias is another spelling of the same thing, never a wider or narrower one: "basil" is not an alias of "dried basil". A household can rename or delete any of them; the migration is applied once and does not put them back.
+A migration inserts 25 common units with fixed IDs. Teaspoon gets the alias `t`, tablespoon `T` and cup `C`, so that handwritten abbreviations match (see [§5.1](#51-rule-based-ingredient-parser)). `name_key` uniqueness applies to unit names; aliases are compared as written. Foods and labels started empty, created as recipes were entered. Since 1 Dec 2026 a second seed migration (`seed_common_foods`) gives every install 91 foods under two labels, "Spices and seasonings" and "Dairy and eggs", each with its plural and the other ways a card writes it ("oleo" for margarine, "salt & pepper" for salt and pepper). Since T5.5 a third (`seed_unit_standards`) gives the 13 seeded measures their system and standard (a cup is US and 236.5882365 ml), filling only what the household left empty; the 12 seeded counts (a pinch, a clove, a can) have none. It runs on installs that already have recipes, so each food is inserted only when no food already there has its name, its plural or any of its other spellings, as a name, a plural or an alias: the household's own entries are never changed and never doubled. An alias is another spelling of the same thing, never a wider or narrower one: "basil" is not an alias of "dried basil". A household can rename or delete any of them; the migration is applied once and does not put them back.
 
 **`assets`** — images and attachments, owned by a recipe, an import job, or both in turn.
 
@@ -659,7 +660,7 @@ Checked against the models in aiomealie 2.1.4. "Required" means the model has no
 | `Instruction.ingredientReferences` | yes | `ingredient_refs` |
 | `Instruction.title`, `durationSeconds` | no | `section`, `duration_seconds` |
 | `Food`: `id`, `name`, `description`, `aliases`, `pluralName`, `labelId`, `label`, `createdAt`, `updatedAt` | first four required | Same-named `foods` columns; `label` from `labels` |
-| `Unit`: `name`, `pluralName`, `abbreviation`, `pluralAbbreviation`, `useAbbreviation`, `fraction`, `description`, `aliases`, `standardQuantity`, `standardUnit` | `name` | Same-named `units` columns |
+| `Unit`: `name`, `pluralName`, `abbreviation`, `pluralAbbreviation`, `useAbbreviation`, `fraction`, `description`, `aliases`, `standardQuantity`, `standardUnit`, `system` | `name` | Same-named `units` columns |
 | `Label`: `id`, `name` | yes | `labels` |
 | `UserInfo`: `id`, `username`, `email`, `fullName` | yes | `members`; `username` derived from the email. `email` is required and `members.email` may be null from Phase 6, so a passkey-only member needs a stand-in address there |
 | `GroupSummary`: `id`, `name`, `slug` | yes | The `household` row, which stands for Mealie's group as well as its household |

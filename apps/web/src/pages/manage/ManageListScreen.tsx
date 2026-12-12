@@ -14,12 +14,21 @@ export type ManageValues = Record<string, string | boolean>;
 
 /** One box of an entry, beyond its name. Each list says which it has. */
 export type ManageField =
-  | { key: string; label: string; kind: "text"; hint?: string; verbatim?: boolean }
+  | {
+      key: string;
+      label: string;
+      kind: "text";
+      hint?: string;
+      verbatim?: boolean;
+      /** "decimal" for a box that takes a number, so a phone shows its number keys. */
+      inputMode?: "decimal";
+    }
   | { key: string; label: string; kind: "toggle"; hint?: string }
   | {
       key: string;
       label: string;
       kind: "select";
+      hint?: string;
       /** The first option is "none". */
       none: string;
       options: { value: string; label: string }[];
@@ -483,6 +492,7 @@ export function ManageListScreen({
                   label={field.label}
                   hint={field.hint}
                   verbatim={field.verbatim}
+                  inputMode={field.inputMode}
                   readOnly={readOnly}
                   value={String(values[field.key] ?? "")}
                   onChange={(text) => setValues((now) => ({ ...now, [field.key]: text }))}
@@ -504,24 +514,32 @@ export function ManageListScreen({
                   </span>
                 </label>
               ) : (
-                <label key={field.key} className="block">
-                  <span className="mb-1 block text-sm font-semibold">{field.label}</span>
-                  <select
-                    value={String(values[field.key] ?? "")}
-                    disabled={readOnly}
-                    onChange={(event) =>
-                      setValues((now) => ({ ...now, [field.key]: event.target.value }))
-                    }
-                    className={`${FIELD} font-semibold`}
-                  >
-                    <option value="">{field.none}</option>
-                    {field.options.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <div key={field.key}>
+                  <label className="block">
+                    <span className="mb-1 block text-sm font-semibold">{field.label}</span>
+                    <select
+                      value={String(values[field.key] ?? "")}
+                      disabled={readOnly}
+                      aria-describedby={field.hint ? `manage-${field.key}-hint` : undefined}
+                      onChange={(event) =>
+                        setValues((now) => ({ ...now, [field.key]: event.target.value }))
+                      }
+                      className={`${FIELD} font-semibold`}
+                    >
+                      <option value="">{field.none}</option>
+                      {field.options.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {field.hint ? (
+                    <p id={`manage-${field.key}-hint`} className="mt-1 text-sm">
+                      {field.hint}
+                    </p>
+                  ) : null}
+                </div>
               ),
             )}
 

@@ -1,3 +1,4 @@
+import type { UnitSystem } from "@recipeflare/schema";
 import { FIXTURE_TODAY } from "@recipeflare/schema/fixtures";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { CookScreen } from "../pages/cook/CookScreen";
@@ -6,7 +7,7 @@ import { useWakeLock } from "../pages/cook/useWakeLock";
 import { parseScale } from "../pages/recipe/recipeFacts";
 import { EmptyState } from "../ui/Notice";
 import { Page } from "../ui/Page";
-import { mockRecipe, mockStockFor, placeholderPhoto } from "./mockLibrary";
+import { mockRecipe, mockStandardOf, mockStockFor, placeholderPhoto } from "./mockLibrary";
 import { COOK_SCENE_LABELS, COOK_SCENES, type CookScene } from "./scenes";
 
 const route = getRouteApi("/mock/cook/$slug");
@@ -51,7 +52,17 @@ export function MockCook() {
       slug={slug}
       scene={search.scene ?? "cooking"}
       startScale={parseScale(search.scale)}
-      onDone={() => navigate({ to: "/mock/recipe/$slug", params: { slug }, search: {} })}
+      units={search.units}
+      onUnits={(units) =>
+        navigate({ params: { slug }, search: { ...search, units }, replace: true })
+      }
+      onDone={() =>
+        navigate({
+          to: "/mock/recipe/$slug",
+          params: { slug },
+          search: search.units ? { units: search.units } : {},
+        })
+      }
     />
   );
 }
@@ -60,11 +71,15 @@ function Cooking({
   slug,
   scene,
   startScale,
+  units,
+  onUnits,
   onDone,
 }: {
   slug: string;
   scene: CookScene;
   startScale: number;
+  units: UnitSystem | undefined;
+  onUnits: (units: UnitSystem | undefined) => void;
   onDone: () => void;
 }) {
   // Checked above: the recipe exists.
@@ -83,6 +98,9 @@ function Cooking({
       onToggleStep={cook.toggleStep}
       onToggleIngredient={cook.toggleIngredient}
       onScale={cook.setScale}
+      units={units}
+      onUnits={onUnits}
+      standardOf={mockStandardOf}
       onDone={() => {
         cook.finish();
         onDone();

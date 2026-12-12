@@ -2,11 +2,10 @@ import {
   type Asset,
   attachmentName,
   formatFileSize,
-  formatIngredient,
-  type Ingredient,
-  ingredientAmount,
   isScalable,
   type Recipe,
+  type StandardOf,
+  type UnitSystem,
 } from "@recipeflare/schema";
 import { Link } from "@tanstack/react-router";
 import {
@@ -31,6 +30,16 @@ import { Sheet } from "../../ui/Sheet";
 import type { Stock } from "../../ui/stock";
 import type { RecipeHousehold } from "./household";
 import { MadeItTimeline } from "./MadeItTimeline";
+import {
+  hasMeasures,
+  IngredientText,
+  type Measures,
+  MeasuresDone,
+  MeasuresMark,
+  StepText,
+  UnitsControl,
+  writtenCount,
+} from "./measures";
 import { PhotoViewer, type ViewerPhoto } from "./PhotoViewer";
 import { RecipeComments } from "./RecipeComments";
 import { FavoriteToggle, RecipeMarks, useMarkChanges } from "./RecipeMarks";
@@ -53,6 +62,14 @@ type RecipeViewScreenProps = {
   onRetry?: () => void;
   scale: Scale;
   onScale: (scale: Scale) => void;
+  /** The measures the recipe is shown in; none is as written. */
+  units?: UnitSystem;
+  /**
+   * The switch between as written, US and metric is offered only with this,
+   * and with `standardOf`, which finds how much one of a line's units is.
+   */
+  onUnits?: (units: UnitSystem | undefined) => void;
+  standardOf?: StandardOf;
   /** The divider color of a category, by its slug. */
   stockFor: (categorySlug: string) => Stock;
   /** The address of a photo at thumbnail or full size, or of an attachment, which has one size. */
@@ -86,18 +103,6 @@ function SubHead({ title }: { title: string }) {
   return <h3 className="border-t border-rule px-4 pt-3 pb-1 text-base font-bold">{title}</h3>;
 }
 
-/** An ingredient line with its amount set heavier, so a glance down the list finds the numbers. */
-function IngredientText({ item, scale }: { item: Ingredient; scale: number }) {
-  const text = formatIngredient(item, { scale });
-  const amount = ingredientAmount(item, { scale });
-  return (
-    <span>
-      {amount ? <span className="font-semibold">{amount}</span> : null}
-      {text.slice(amount.length)}
-    </span>
-  );
-}
-
 /** What goes with a recipe when it is deleted, as words after its title: " and its photos". */
 function deleteWhat(photos: boolean, household: RecipeHousehold | undefined): string {
   const parts = [
@@ -124,6 +129,9 @@ export function RecipeViewScreen({
   onRetry,
   scale,
   onScale,
+  units,
+  onUnits,
+  standardOf,
   stockFor,
   photoUrl,
   offline = false,
@@ -277,9 +285,13 @@ export function RecipeViewScreen({
   const hasIngredients = recipe.ingredientSections.some((section) => section.items.length > 0);
   const hasSteps = recipe.stepSections.some((section) => section.steps.length > 0);
   const scaled = scale !== 1;
-  const unscaled = recipe.ingredientSections
-    .flatMap((section) => section.items)
-    .filter((item) => !isScalable(item)).length;
+  const lines = recipe.ingredientSections.flatMap((section) => section.items);
+  const unscaled = lines.filter((item) => !isScalable(item)).length;
+  const measures: Measures | undefined =
+    units && standardOf ? { to: units, standardOf } : undefined;
+  const steps = recipe.stepSections.flatMap((section) => section.steps);
+  const offerUnits =
+    onUnits && standardOf && (units !== undefined || hasMeasures(lines, steps, standardOf));
   const canCook = hasIngredients || hasSteps;
   const titleOnly = isTitleOnly(recipe);
   const open = viewing ? groups[viewing.group] : null;
@@ -424,7 +436,12 @@ export function RecipeViewScreen({
                   <h2 id="ingredients-heading" className="text-lg font-bold">
                     Ingredients
                   </h2>
-                  <ScaleControl scale={scale} onScale={onScale} />
+                  <div className="flex flex-wrap gap-2">
+                    <ScaleControl scale={scale} onScale={onScale} />
+                    {offerUnits && onUnits ? (
+                      <UnitsControl units={units} onUnits={onUnits} />
+                    ) : null}
+                  </div>
                 </div>
                 {scaled ? (
                   <p className="border-t border-rule px-4 py-2 text-sm" role="status">
@@ -434,6 +451,13 @@ export function RecipeViewScreen({
                       : ""}
                     Amounts in the steps are not changed.
                   </p>
+                ) : null}
+                {measures ? (
+                  <MeasuresDone
+                    className="border-t border-rule"
+                    measures={measures}
+                    written={writtenCount(lines, scale, measures)}
+                  />
                 ) : null}
                 {recipe.ingredientSections.map((section, index) => (
                   // biome-ignore lint/suspicious/noArrayIndexKey: sections have no ID and do not reorder here
@@ -445,7 +469,10 @@ export function RecipeViewScreen({
                           key={item.id}
                           className="flex flex-wrap items-baseline gap-x-2 border-t border-rule px-4 py-2"
                         >
-                          <IngredientText item={item} scale={scale} />
+                          <span>
+                            <IngredientText item={item} scale={scale} measures={measures} />
+                          </span>
+                          <MeasuresMark item={item} scale={scale} measures={measures} />
                           {scaled && !isScalable(item) ? (
                             <Mark>{notScaledLabel(scale)}</Mark>
                           ) : null}
@@ -479,7 +506,9 @@ export function RecipeViewScreen({
                             {number + 1}
                           </span>
                           <span className="sr-only">Step {number + 1}.</span>
-                          <p className="min-w-0 max-w-[62ch] leading-normal">{step.text}</p>
+                          <p className="min-w-0 max-w-[62ch] leading-normal">
+                            <StepText text={step.text} measures={measures} />
+                          </p>
                         </li>
                       ))}
                     </ol>

@@ -3,11 +3,13 @@ import {
   type Recipe,
   type RecipeSummary,
   slugify,
+  standardsOf,
   toRecipeSummary,
 } from "@recipeflare/schema";
 import {
   fixtureMarks,
   fixtureOrganizers,
+  fixtureUnits,
   fixtureRecipes as plainRecipes,
 } from "@recipeflare/schema/fixtures";
 import type { ListOption } from "../pages/recipes/FilterSheet";
@@ -248,3 +250,6 @@ export function placeholderPhoto(recipe: Recipe, asset: Asset): string | undefin
   const first = PLACEHOLDERS.indexOf(placeholderById.get(recipe.id) ?? pancakes);
   return PLACEHOLDERS[(first + index) % PLACEHOLDERS.length];
 }
+
+/** How much one of each sample unit is, for the recipe and cook mode in other measures. */
+export const mockStandardOf = standardsOf(fixtureUnits);

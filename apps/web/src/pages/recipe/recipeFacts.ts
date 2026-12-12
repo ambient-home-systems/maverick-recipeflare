@@ -40,6 +40,22 @@ export function parseScale(value: unknown): Scale {
   return SCALES.find((scale) => scale === number) ?? 1;
 }
 
+/** The choice of measures as the address holds it: `?units=us` or `?units=metric`, and none for as written. */
+export function parseUnits(value: unknown): "us" | "metric" | undefined {
+  return value === "us" || value === "metric" ? value : undefined;
+}
+
+/** What a recipe's address, and cook mode's, holds: the scale and the measures, each left out when as written. */
+export type RecipeSearch = { scale?: 0.5 | 2 | 3; units?: "us" | "metric" };
+
+export function recipeSearch(raw: Record<string, unknown>): RecipeSearch {
+  return searchOf(parseScale(raw.scale), parseUnits(raw.units));
+}
+
+export function searchOf(scale: Scale, units: "us" | "metric" | undefined): RecipeSearch {
+  return { ...(scale === 1 ? {} : { scale }), ...(units ? { units } : {}) };
+}
+
 export type Fact = { label: string; value: string };
 
 /**

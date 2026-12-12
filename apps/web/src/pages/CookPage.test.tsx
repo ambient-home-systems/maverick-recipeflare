@@ -1,4 +1,4 @@
-import { fixtureOrganizers, fixtureRecipes } from "@recipeflare/schema/fixtures";
+import { fixtureOrganizers, fixtureRecipes, fixtureUnits } from "@recipeflare/schema/fixtures";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderAt } from "../test-utils";
@@ -34,6 +34,9 @@ function stubApi(recipe: Answer) {
       return Response.json({
         items: fixtureOrganizers.map((entry) => ({ ...entry, recipeCount: 1 })),
       });
+    }
+    if (url.pathname.endsWith("/units")) {
+      return Response.json({ items: fixtureUnits.map((entry) => ({ ...entry, recipeCount: 1 })) });
     }
     const answer = state.recipe;
     if (answer instanceof Error) {
@@ -141,6 +144,45 @@ describe("cook mode on the household's own recipe", () => {
     await waitFor(() =>
       expect(document.querySelector(`.bg-stock-${category?.color}`)).toBeTruthy(),
     );
+  });
+});
+
+describe("cook mode in other measures", () => {
+  const column = () => within(screen.getByRole("complementary", { name: "Ingredients" }));
+
+  it("switches the checklist and the steps together, and keeps the choice in the address", async () => {
+    stubApi(Response.json(CHICKEN));
+    const { router } = await renderAt(COOK);
+    await cooking();
+
+    const measures = await column().findByRole("group", { name: "Measures" });
+    fireEvent.click(within(measures).getByRole("radio", { name: "Metric" }));
+
+    await waitFor(() => expect(router.state.location.search).toEqual({ units: "metric" }));
+    expect(column().getByRole("checkbox", { name: /about 30 ml olive oil/ })).toBeTruthy();
+    expect(step(/^Step 1\. Heat the oven/).closest("label")?.textContent).toContain(
+      "425°F (220\u00a0°C)",
+    );
+    // A step's own ingredients are written as the checklist writes them.
+    expect(
+      step(/^Step 2\. Stuff the cavity/)
+        .closest("label")
+        ?.querySelector("[data-step-details]")?.textContent,
+    ).toContain("about 30 ml olive oil");
+  });
+
+  it("opens in the measures the address names", async () => {
+    stubApi(Response.json(CHICKEN));
+    await renderAt(`${COOK}?units=us`);
+    await cooking();
+
+    // The recipe is already in US measures: its lines stay as they are, and
+    // an oven in °F is already in the scale chosen.
+    await waitFor(() =>
+      expect(column().getByRole("status").textContent).toContain("In US measures."),
+    );
+    expect(column().getByRole("checkbox", { name: "2 tbsp olive oil" })).toBeTruthy();
+    expect(step(/^Step 1\. Heat the oven/).closest("label")?.textContent).not.toContain("°C");
   });
 });
 

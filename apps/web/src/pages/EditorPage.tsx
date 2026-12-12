@@ -107,6 +107,7 @@ function unitNamed(id: string, name: string): Unit {
     fraction: true,
     description: "",
     aliases: [],
+    system: null,
     standardQuantity: null,
     standardUnit: null,
     createdAt: now,

@@ -401,3 +401,14 @@ Designed in T5.2 and drawn on the mock screens (`/mock/recipe/<slug>`, `/mock/li
 - **The filter sheet** starts with Favorites and the household's rating ("Rated 3 and up", "Rated 4 and up", "Rated 5": the average of everyone's stars). The sort adds "Best rated" and "Last made"; a recipe nobody rated, or nobody made, comes last.
 - **Cook mode's Done** after the last step opens "I made this", with "Just close" and "Save and close": either leaves cook mode, and nothing is added unless Save is pressed. Closing the sheet any other way goes back to the cooking, ticks and all. In the middle of a recipe, "Finish cooking?" also offers "I made this". With nothing ticked, Done leaves at once.
 - **Offline**, the marks, the timeline and the comments are shown from the device and cannot be changed; the heart and stars are dimmed, "I made this" says it needs a connection, and the comment box is replaced by "Comments need a connection." A refusal from the server is said in a band, and the mark stays as it was.
+
+## 14. A recipe in other measures (Phase 5)
+
+Built in T5.5. The [Phase 5 plan](phase-5-plan.md), section 5.1 and "As built", has the rule; this section says what the cook sees.
+
+- **A switch beside the scale**, "As written", "US" and "Metric", on the recipe and in cook mode's ingredients. It is offered only when the recipe has a line or an oven temperature to convert. The choice is kept in the page address beside the scale, and Cook and Done carry it across.
+- **A converted line** reads "≈ 30 ml olive oil", with the recipe's own amount beside it in an outline ("2 tbsp"). Volume stays volume and weight stays weight; a recipe's cups never become grams. Amounts are rounded to what a cook measures.
+- **A line that cannot be converted** is shown as written. A range or a unit whose size the household has not set is marked "as written"; a clove or a can is the same in every system and is left alone. The band under the switch says which measures are shown, how many lines are kept as written and why, and that nothing saved changes.
+- **An oven temperature** a step states with its scale gets the other scale beside it: "Heat the oven to 425°F (220 °C)". The step's own words are never changed.
+- **Manage, Units** gives each unit "Measures" (US, Metric or neither), "Counted in" (milliliters for a volume, grams for a weight, or not a set amount) and "How much one is". The units every household starts with come filled in.
+- **Offline** it works the same: the rule runs on the device, from the units the device keeps.

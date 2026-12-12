@@ -428,6 +428,7 @@ type UnitRow = {
   fraction: number;
   description: string;
   aliases: string;
+  system: string | null;
   standard_quantity: number | null;
   standard_unit: string | null;
   created_at: string;
@@ -436,7 +437,7 @@ type UnitRow = {
 };
 
 const UNIT_COLUMNS = sql`u.id, u.name, u.plural_name, u.abbreviation, u.plural_abbreviation,
-  u.use_abbreviation, u.fraction, u.description, u.aliases, u.standard_quantity, u.standard_unit,
+  u.use_abbreviation, u.fraction, u.description, u.aliases, u.system, u.standard_quantity, u.standard_unit,
   u.created_at, u.updated_at,
   (SELECT COUNT(DISTINCT i.recipe_id) FROM recipe_ingredients AS i WHERE i.unit_id = u.id) AS recipe_count`;
 
@@ -451,6 +452,7 @@ const unitEntry = (row: UnitRow): UnitEntry =>
     fraction: Boolean(row.fraction),
     description: row.description,
     aliases: JSON.parse(row.aliases),
+    system: row.system,
     standardQuantity: row.standard_quantity,
     standardUnit: row.standard_unit,
     createdAt: row.created_at,
@@ -475,6 +477,7 @@ const unitValues = (input: UnitInput) => ({
   fraction: input.fraction,
   description: input.description,
   aliases: JSON.stringify(input.aliases),
+  system: input.system,
   standardQuantity: input.standardQuantity,
   standardUnit: input.standardUnit,
 });
