@@ -18,6 +18,7 @@ import {
 import { fetcherRoutes } from "./routes/fetcher";
 import { importRoutes } from "./routes/imports";
 import { foodRoutes, labelRoutes, organizerRoutes, unitRoutes } from "./routes/lists";
+import { inviteRoutes, memberRoutes } from "./routes/members";
 import { recipeRoutes } from "./routes/recipes";
 
 /**
@@ -75,6 +76,8 @@ export function createApp(options: AppOptions = {}) {
     .get("/auth/refresh", (c) => c.redirect(safeReturnPath(c.req.query("return")), 302))
     .route("/auth", authRoutes)
     .route("/me", mySignInRoutes)
+    .route("/members", memberRoutes)
+    .route("/invites", inviteRoutes)
     .route("/recipes", recipeRoutes)
     .route("/recipes", recipeCollectionRoutes)
     .route("/comments", commentRoutes)

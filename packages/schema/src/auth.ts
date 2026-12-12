@@ -105,6 +105,86 @@ export type AddPasskeyBody = z.infer<typeof AddPasskeyBody>;
 export const RenamePasskeyBody = z.object({ name: Name });
 export type RenamePasskeyBody = z.infer<typeof RenamePasskeyBody>;
 
+// --- Invites and members (T6.2) ---
+
+/** How long an invite lasts. */
+export const INVITE_DAYS = 7;
+
+/** What an invite's page says to whoever opened it, before anything is made. */
+export const InviteInfo = z.object({
+  /** `new` makes a member; `passkey` adds a passkey to one. */
+  kind: z.enum(["new", "passkey"]),
+  household: z.string(),
+  invitedBy: z.string(),
+  /** For `new`, the name the owner put, to start from; for `passkey`, the member's own. */
+  name: z.string().nullable(),
+  expiresAt: Timestamp,
+});
+export type InviteInfo = z.infer<typeof InviteInfo>;
+
+/** Asking for a passkey's options with an invite: a new member's name, which their password manager keeps it under. */
+export const InviteOptionsBody = z.object({ name: Name.optional() });
+export type InviteOptionsBody = z.infer<typeof InviteOptionsBody>;
+
+/** Using an invite: a new member's name, and the passkey. */
+export const AcceptInviteBody = z.object({ name: Name.optional(), answer: PasskeyAnswer });
+export type AcceptInviteBody = z.infer<typeof AcceptInviteBody>;
+
+/** An invite that is still open, as the owner sees it. Its token is never shown again. */
+export const InviteSummary = z.object({
+  id: Id,
+  /** The member it adds a passkey for, or null for a new member. */
+  memberId: Id.nullable(),
+  /** Who it is for: the owner's word for a new member, or the member's name. */
+  name: z.string().nullable(),
+  createdAt: Timestamp,
+  expiresAt: Timestamp,
+});
+export type InviteSummary = z.infer<typeof InviteSummary>;
+
+export const InviteListResponse = z.object({ items: z.array(InviteSummary) });
+export type InviteListResponse = z.infer<typeof InviteListResponse>;
+
+/** Making an invite: for a member who needs a passkey, or for someone new, by a name. */
+export const InviteCreate = z.object({
+  memberId: Id.optional(),
+  name: Name.optional(),
+});
+export type InviteCreate = z.infer<typeof InviteCreate>;
+
+/** An invite just made, and the token for its link, which is not shown again. The app writes the link. */
+export const InviteCreated = z.object({ invite: InviteSummary, token: z.string() });
+export type InviteCreated = z.infer<typeof InviteCreated>;
+
+/** The address an invite opens, from the app's own origin: the token after `#`, so it is never sent in a page load. */
+export function inviteLink(origin: string, token: string): string {
+  return `${origin.replace(/\/+$/, "")}/invite#${token}`;
+}
+
+/** A member as the owner's list of members shows them. */
+export const MemberSummary = Member.extend({
+  disabled: z.boolean(),
+  passkeys: z.int().min(0),
+  /** When a passkey of theirs last signed in. Null for none, or for a sign-in through Access only. */
+  lastSignedInAt: Timestamp.nullable(),
+});
+export type MemberSummary = z.infer<typeof MemberSummary>;
+
+export const MemberListResponse = z.object({ items: z.array(MemberSummary) });
+export type MemberListResponse = z.infer<typeof MemberListResponse>;
+
+/** The owner's change to a member. `email` is the address links are emailed from; null takes it away. */
+export const MemberUpdate = z
+  .object({
+    displayName: Name.optional(),
+    email: z.email().trim().toLowerCase().max(254).nullable().optional(),
+    disabled: z.boolean().optional(),
+  })
+  .refine((value) => Object.values(value).some((field) => field !== undefined), {
+    message: "Say what to change",
+  });
+export type MemberUpdate = z.infer<typeof MemberUpdate>;
+
 /**
  * A device in words, from its user agent: "Safari on iPhone". Coarse on purpose:
  * enough for a member to tell their phone from their laptop, and no more.

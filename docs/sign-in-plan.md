@@ -2,7 +2,7 @@
 
 12 Dec 2026. Companion to the [build plan](build-plan.md), which stays the source of truth for scope, architecture, roadmap and decisions except where this plan records the owner amending one; to the [implementation plan for Phases 0 and 1](implementation-plan.md), whose auth middleware, identity providers and members this builds on; and to the [Phase 3 plan](phase-3-plan.md), whose checks of the ways a link arrives (T3.7 to T3.9) were left for this work. This document turns the replacement of Cloudflare Access on our install into buildable work.
 
-**Status. The owner approved this plan on 12 Dec 2026, with every default of [section 10](#10-decisions-for-the-owner) standing.** T6.1, passkeys and sessions in the API, is built (see [As built](#as-built)). On 12 Dec 2026 the owner asked to replace Access before going on with Phase 5's share links (T5.7), rather than build a way around Access for them that would be thrown away. T5.7 waits for this plan's cutover; the rest of Phase 5 is unchanged.
+**Status. The owner approved this plan on 12 Dec 2026, with every default of [section 10](#10-decisions-for-the-owner) standing.** T6.1, passkeys and sessions in the API, and T6.2, invites and members in the API, are built (see [As built](#as-built)). On 12 Dec 2026 the owner asked to replace Access before going on with Phase 5's share links (T5.7), rather than build a way around Access for them that would be thrown away. T5.7 waits for this plan's cutover; the rest of Phase 5 is unchanged.
 
 ## Contents
 
@@ -154,7 +154,7 @@ The Shortcut cannot use a passkey or a cookie. It sends a link with a device tok
 | `passkeys` | `id`, `member_id`, `credential_id` (unique), `public_key`, `counter`, `transports`, `backed_up`, `name`, `created_at`, `last_used_at` | `credential_id` and `public_key` as base64url text |
 | `sessions` | `id`, `member_id`, `token_hash` (unique), `device_name`, `created_at`, `last_used_at`, `expires_at` | Rows past `expires_at` are deleted in the batch that starts a session: the app has no scheduled sweep |
 | `auth_challenges` | `id`, `challenge`, `purpose`, `member_id`, `expires_at` | One use; deleted when answered, or with ended sessions once past five minutes. T6.2 adds `invite_id` |
-| `invites` | `id`, `token_hash` (unique), `member_id` (null for a new member), `created_by`, `created_at`, `expires_at`, `used_at`, `canceled_at` | |
+| `invites` | `id`, `token_hash` (unique), `member_id` (null for a new member), `created_by`, `created_at`, `expires_at`, `used_at`, `canceled_at` | As built, also `name` and `passkey_id` (T6.2) |
 | `device_tokens` | `id`, `member_id`, `name`, `token_hash` (unique), `scope`, `created_at`, `last_used_at`, `revoked_at` | `scope` is `import` for now, validated in the schema |
 
 Each references `members`, never a recipe's child rows. `members.email` stays nullable and unique; nothing else in `members` changes.
@@ -273,3 +273,14 @@ Each task is one pull request with its ID in the title. Hours are estimates and 
 - **Settings:** `AUTH_PROVIDERS` (a GitHub environment variable) and `SETUP_SECRET` (a secret) are passed by both workflows and the deploy script. Neither is set yet on staging or production, so nothing changes there until T6.6.
 - **A member adding a passkey** needs only their session, as the plan says: no second proof. NoteFlare asks for its passphrase there because a passkey there also unlocks encrypted notes; nothing here is encrypted that way.
 - **Not built here:** the invites (T6.2), device tokens (T6.3) and the screens (T6.4, T6.5). Nothing in the web app uses these routes yet.
+
+### T6.2 Invites and members in the API
+
+- **Routes:** as [§7.3](#73-the-api). `POST /invites` answers with the invite and its token, once, and the app writes the link from its own origin with `inviteLink()` (`/invite#<token>`), so no hostname is written in the Worker. The routes under `/members` and `/invites` are the owner's; anyone else is refused with 403 `forbidden`. Making an invite answers 404 unless passkeys are on, as the sign-in routes do; listing and canceling do not, so an invite made before passkeys were turned off can still be canceled.
+- **An invite for someone new carries a name**, the owner's word for whom it is for (`invites.name`), which the invite page offers as the name to start from. With none, the person types one; a passkey is not asked for until there is a name, so the password manager keeps it under that name.
+- **Used once, even twice at once.** Using an invite is one batch: it claims the invite by writing the new passkey's ID on it (`invites.passkey_id`), and the member and the passkey are inserted only if the invite then names that passkey. A claim by time alone was not enough: two answers in the same millisecond both matched, and made two members (a test freezes the clock to show it). A passkey the household already has undoes the batch and leaves the invite open.
+- **A passkey made for one invite is refused by another** (`auth_challenges.invite_id`), and one made for an invite to add a passkey is refused for any member but that invite's.
+- **When a member last signed in** is the latest use of one of their passkeys. A member who has only ever come in through Access has none.
+- **Disabling** deletes the member's sessions in the same batch; their passkeys are then refused at sign-in with `member_disabled`, and enabling them again lets the same passkeys back in. The owner cannot be disabled. "Sign out everywhere" for a member ends their sessions and nothing else. Device tokens are refused for a disabled member in T6.3, where they are built.
+- **An address** is set by the owner, lowercased, and unique; a link emailed from it is imported in that member's name by the email handler as before (T3.9), with no change there.
+- **Not built here:** device tokens (T6.3) and the screens (T6.4, T6.5). An invite opened while signed in as someone else is the invite page's to say (T6.4); the API simply starts a session for whoever used it.
