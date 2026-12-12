@@ -38,12 +38,14 @@ type MemberRow = {
   role: string;
   disabled_at: string | null;
   passkeys: number;
+  devices: number;
   last_signed_in_at: string | null;
 };
 
 const MEMBER_COLUMNS = `
   m.id, m.email, m.display_name, m.role, m.disabled_at,
   (SELECT COUNT(*) FROM passkeys p WHERE p.member_id = m.id) AS passkeys,
+  (SELECT COUNT(*) FROM device_tokens d WHERE d.member_id = m.id) AS devices,
   (SELECT MAX(p.last_used_at) FROM passkeys p WHERE p.member_id = m.id) AS last_signed_in_at`;
 
 function summaryOf(row: MemberRow): MemberSummary {
@@ -54,6 +56,7 @@ function summaryOf(row: MemberRow): MemberSummary {
     role: MemberRole.parse(row.role),
     disabled: row.disabled_at !== null,
     passkeys: row.passkeys,
+    devices: row.devices,
     lastSignedInAt: row.last_signed_in_at,
   };
 }

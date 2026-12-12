@@ -2,6 +2,10 @@ import {
   AcceptInviteBody,
   AddPasskeyBody,
   type AuthState,
+  DeviceCreate,
+  type DeviceCreated,
+  DeviceScope,
+  type DeviceSummary,
   deviceName,
   type InviteInfo,
   InviteOptionsBody,
@@ -17,7 +21,7 @@ import {
 } from "@recipeflare/schema";
 import { type Context, Hono } from "hono";
 import { createMiddleware } from "hono/factory";
-import { clearSessionCookie, hashToken, memberOf, startSession } from "../auth/session";
+import { clearSessionCookie, hashToken, memberOf, newToken, startSession } from "../auth/session";
 import { type AppEnv, AuthError } from "../auth/types";
 import {
   checkNewPasskey,
@@ -43,16 +47,28 @@ type Env = AppEnv["Bindings"];
 export const SETUP_SECRET_MIN = 24;
 /** Enough passkeys for every device a member has, and a guard against a loop that adds them. */
 export const MAX_PASSKEYS = 20;
+/** A member has at most this many device tokens. */
+export const MAX_DEVICES = 20;
 
 /** The household's first owner is made with this name when none is given. */
 const HOUSEHOLD = { name: "Household", slug: "household" };
 
 /** Whether this install signs people in with passkeys: `AUTH_PROVIDERS` names `session`. */
-export function passkeysOn(env: Env): boolean {
+/** Whether `AUTH_PROVIDERS` names a provider. */
+function providerOn(env: Env, name: string): boolean {
   return (env.AUTH_PROVIDERS ?? "")
     .split(",")
-    .map((name) => name.trim())
-    .includes("session");
+    .map((listed) => listed.trim())
+    .includes(name);
+}
+
+export function passkeysOn(env: Env): boolean {
+  return providerOn(env, "session");
+}
+
+/** Whether device tokens sign the Shortcut in here. */
+export function devicesOn(env: Env): boolean {
+  return providerOn(env, "device");
 }
 
 function setupSecret(env: Env): string | null {
@@ -593,9 +609,13 @@ export const mySignInRoutes = new Hono<AppEnv>()
   .get("/sign-in", async (c) => {
     const member = c.get("member");
     const current = c.get("sessionId");
-    const [passkeys, sessions] = await c.env.DB.batch<Record<string, unknown>>([
+    const [passkeys, devices, sessions] = await c.env.DB.batch<Record<string, unknown>>([
       c.env.DB.prepare(
         `SELECT id, name, backed_up, created_at, last_used_at FROM passkeys
+         WHERE member_id = ?1 ORDER BY created_at`,
+      ).bind(member.id),
+      c.env.DB.prepare(
+        `SELECT id, name, scope, created_at, last_used_at FROM device_tokens
          WHERE member_id = ?1 ORDER BY created_at`,
       ).bind(member.id),
       c.env.DB.prepare(
@@ -611,6 +631,7 @@ export const mySignInRoutes = new Hono<AppEnv>()
         createdAt: String(row.created_at),
         lastUsedAt: row.last_used_at === null ? null : String(row.last_used_at),
       })),
+      devices: (devices?.results ?? []).map((row) => deviceOf(row)),
       sessions: (sessions?.results ?? []).map((row) => ({
         id: String(row.id),
         deviceName: String(row.device_name),
@@ -698,4 +719,53 @@ export const mySignInRoutes = new Hono<AppEnv>()
       .bind(c.req.param("id"), c.get("member").id)
       .run();
     return result.meta.changes ? c.body(null, 204) : notFound(c);
+  })
+  .post("/devices", jsonBody(DeviceCreate), async (c) => {
+    if (!devicesOn(c.env)) {
+      return notFound(c);
+    }
+    const db = c.env.DB;
+    const member = c.get("member");
+    const { name } = c.req.valid("json");
+    const token = newToken();
+    const id = newId();
+    const now = new Date().toISOString();
+    // One statement: the cap is checked as the row goes in, so two at once cannot pass it.
+    const result = await db
+      .prepare(
+        `INSERT INTO device_tokens (id, member_id, name, token_hash, scope, created_at)
+         SELECT ?1, ?2, ?3, ?4, 'import', ?5
+         WHERE (SELECT COUNT(*) FROM device_tokens WHERE member_id = ?2) < ?6`,
+      )
+      .bind(id, member.id, name, await hashToken(token), now, MAX_DEVICES)
+      .run();
+    if (!result.meta.changes) {
+      return c.json(
+        errorBody("too_many_devices", `Remove a device first: a member has at most ${MAX_DEVICES}`),
+        409,
+      );
+    }
+    const body: DeviceCreated = {
+      device: { id, name, scope: "import", createdAt: now, lastUsedAt: null },
+      token,
+    };
+    return c.json(body, 201);
+  })
+  .delete("/devices/:id", async (c) => {
+    const result = await c.env.DB.prepare(
+      "DELETE FROM device_tokens WHERE id = ?1 AND member_id = ?2",
+    )
+      .bind(c.req.param("id"), c.get("member").id)
+      .run();
+    return result.meta.changes ? c.body(null, 204) : notFound(c);
   });
+
+function deviceOf(row: Record<string, unknown>): DeviceSummary {
+  return {
+    id: String(row.id),
+    name: String(row.name),
+    scope: DeviceScope.parse(row.scope),
+    createdAt: String(row.created_at),
+    lastUsedAt: row.last_used_at === null ? null : String(row.last_used_at),
+  };
+}

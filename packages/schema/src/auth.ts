@@ -88,9 +88,33 @@ export const SessionSummary = z.object({
 });
 export type SessionSummary = z.infer<typeof SessionSummary>;
 
+/** What a device token may do. Only sending a link to import, for now. */
+export const DeviceScope = z.enum(["import"]);
+export type DeviceScope = z.infer<typeof DeviceScope>;
+
+/** A device token, as its member sees it: never the token. */
+export const DeviceSummary = z.object({
+  id: Id,
+  name: z.string(),
+  scope: DeviceScope,
+  createdAt: Timestamp,
+  /** When it was last used, to the hour. Null for never. */
+  lastUsedAt: Timestamp.nullable(),
+});
+export type DeviceSummary = z.infer<typeof DeviceSummary>;
+
+/** Making a device token: the phone it is for. */
+export const DeviceCreate = z.object({ name: Name });
+export type DeviceCreate = z.infer<typeof DeviceCreate>;
+
+/** A device token just made, and the token itself, which is not shown again. */
+export const DeviceCreated = z.object({ device: DeviceSummary, token: z.string() });
+export type DeviceCreated = z.infer<typeof DeviceCreated>;
+
 /** `GET /me/sign-in`: how the member signs in. */
 export const MySignIn = z.object({
   passkeys: z.array(PasskeySummary),
+  devices: z.array(DeviceSummary),
   sessions: z.array(SessionSummary),
 });
 export type MySignIn = z.infer<typeof MySignIn>;
@@ -165,6 +189,8 @@ export function inviteLink(origin: string, token: string): string {
 export const MemberSummary = Member.extend({
   disabled: z.boolean(),
   passkeys: z.int().min(0),
+  /** Their device tokens. */
+  devices: z.int().min(0),
   /** When a passkey of theirs last signed in. Null for none, or for a sign-in through Access only. */
   lastSignedInAt: Timestamp.nullable(),
 });

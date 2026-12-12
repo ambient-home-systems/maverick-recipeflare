@@ -1,6 +1,7 @@
 import { createMiddleware } from "hono/factory";
 import { accessProvider, accessTokens } from "./access";
 import { devProvider } from "./dev";
+import { deviceProvider } from "./device";
 import { memberForEmail } from "./members";
 import { serviceTokenProvider } from "./serviceToken";
 import { sessionProvider } from "./session";
@@ -8,10 +9,15 @@ import { type AppEnv, AuthError, type IdentityProvider, notSignedIn } from "./ty
 
 /**
  * Providers that `AUTH_PROVIDERS` can name. `session` is the app's own sign-in: a
- * session a passkey started (docs/sign-in-plan.md). `access` is Cloudflare Access for
- * both its kinds of sign-in: a phone's service token, asked first, then a person.
+ * session a passkey started (docs/sign-in-plan.md). `device` is a device token, which
+ * the iPhone Shortcut sends to import a link. `access` is Cloudflare Access for both its
+ * kinds of sign-in: a phone's service token, asked first, then a person.
  */
-type Listed = { session: IdentityProvider[]; access: IdentityProvider[] };
+type Listed = {
+  session: IdentityProvider[];
+  device: IdentityProvider[];
+  access: IdentityProvider[];
+};
 
 function listedProviders(setting: string | undefined, listed: Listed): IdentityProvider[] {
   const names = (setting ?? "access")
@@ -38,6 +44,7 @@ export function requireMember(options: { fetchKeys?: typeof fetch } = {}) {
   const tokens = accessTokens(options.fetchKeys);
   const listed: Listed = {
     session: [sessionProvider()],
+    device: [deviceProvider()],
     access: [serviceTokenProvider(tokens), accessProvider(tokens)],
   };
 
