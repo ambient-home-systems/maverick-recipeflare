@@ -65,6 +65,33 @@ const READY = [
     name: "AI models",
     detail: "The sets of models the owner chooses between, and what another member sees.",
   },
+  {
+    to: "/mock/sign-in",
+    name: "Sign in",
+    detail: "Signing in with a passkey, and what a device that cannot is told.",
+  },
+  {
+    to: "/mock/setup",
+    name: "Setup",
+    detail:
+      "The first owner of an empty install, or a new passkey for the owner, with the setup secret.",
+  },
+  {
+    to: "/mock/invite",
+    name: "An invite",
+    detail: "What the owner's invite link opens: a name for someone new, then a passkey.",
+  },
+  {
+    to: "/mock/your-sign-in",
+    name: "Your sign-in",
+    detail:
+      "Your passkeys, the iPhone Shortcut's tokens and where you are signed in; signing in again from the band.",
+  },
+  {
+    to: "/mock/members",
+    name: "Members",
+    detail: "The owner's: who is in the household, invites, and letting someone in or out.",
+  },
 ] as const;
 
 const COMING: string[] = [];

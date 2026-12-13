@@ -281,3 +281,97 @@ export function validateMockSharedSearch(raw: Record<string, unknown>): {
     : "video";
   return scene === "video" ? {} : { scene };
 }
+
+/** A scene search for a mock screen: its first scene is the default and leaves the address bare. */
+function sceneSearch<S extends string>(scenes: readonly S[]) {
+  return (raw: Record<string, unknown>): { scene?: S } => {
+    const scene = (scenes as readonly unknown[]).includes(raw.scene) ? (raw.scene as S) : scenes[0];
+    return scene === scenes[0] ? {} : { scene };
+  };
+}
+
+/** The sign-in screens' states (docs/sign-in-plan.md, §8.1). The mock answers every press itself. */
+export const SIGN_IN_SCENES = [
+  "ready",
+  "refused",
+  "canceled",
+  "needs-setup",
+  "offline",
+  "unsupported",
+] as const;
+export type SignInScene = (typeof SIGN_IN_SCENES)[number];
+export const SIGN_IN_SCENE_LABELS: Record<SignInScene, string> = {
+  ready: "Sign in",
+  refused: "Passkey refused",
+  canceled: "Prompt closed",
+  "needs-setup": "Not set up yet",
+  offline: "Offline",
+  unsupported: "No passkeys here",
+};
+export const validateMockSignInSearch = sceneSearch(SIGN_IN_SCENES);
+
+export const SETUP_SCENES = ["first", "owner", "wrong", "not-configured", "offline"] as const;
+export type SetupScene = (typeof SETUP_SCENES)[number];
+export const SETUP_SCENE_LABELS: Record<SetupScene, string> = {
+  first: "First owner",
+  owner: "Owner's new passkey",
+  wrong: "Wrong secret",
+  "not-configured": "No secret set",
+  offline: "Offline",
+};
+export const validateMockSetupSearch = sceneSearch(SETUP_SCENES);
+
+export const INVITE_SCENES = [
+  "new",
+  "passkey",
+  "iphone",
+  "used",
+  "ended",
+  "signed-in",
+  "loading",
+  "offline",
+] as const;
+export type InviteScene = (typeof INVITE_SCENES)[number];
+export const INVITE_SCENE_LABELS: Record<InviteScene, string> = {
+  new: "Someone new",
+  passkey: "A member's passkey",
+  iphone: "On an iPhone",
+  used: "Used meanwhile",
+  ended: "Ended",
+  "signed-in": "Signed in as someone",
+  loading: "Loading",
+  offline: "Offline",
+};
+export const validateMockInviteSearch = sceneSearch(INVITE_SCENES);
+
+export const YOUR_SIGN_IN_SCENES = [
+  "ready",
+  "last-passkey",
+  "no-shortcut",
+  "signed-out",
+  "loading",
+  "error",
+  "offline",
+] as const;
+export type YourSignInScene = (typeof YOUR_SIGN_IN_SCENES)[number];
+export const YOUR_SIGN_IN_SCENE_LABELS: Record<YourSignInScene, string> = {
+  ready: "Your sign-in",
+  "last-passkey": "One passkey",
+  "no-shortcut": "No Shortcut tokens",
+  "signed-out": "Signed out: sign in again",
+  loading: "Loading",
+  error: "Could not load",
+  offline: "Offline",
+};
+export const validateMockYourSignInSearch = sceneSearch(YOUR_SIGN_IN_SCENES);
+
+export const MEMBERS_SCENES = ["ready", "refused", "loading", "error", "offline"] as const;
+export type MembersScene = (typeof MEMBERS_SCENES)[number];
+export const MEMBERS_SCENE_LABELS: Record<MembersScene, string> = {
+  ready: "Members",
+  refused: "Changes refused",
+  loading: "Loading",
+  error: "Could not load",
+  offline: "Offline",
+};
+export const validateMockMembersSearch = sceneSearch(MEMBERS_SCENES);

@@ -66,6 +66,12 @@ export function formatDay(day: string, today: string): string {
   return day.slice(0, 4) === today.slice(0, 4) ? date : `${date}, ${day.slice(0, 4)}`;
 }
 
+/** A day inside a sentence: "Last used today", "Last used Dec 7". Only the words are lowercased. */
+export function dayInSentence(day: string, today: string): string {
+  const said = formatDay(day, today);
+  return said === "Today" || said === "Yesterday" ? said.toLowerCase() : said;
+}
+
 /** The household's average as words: "4.5 from 2 ratings". */
 export function averageWords(average: number, count: number): string {
   return `${average.toFixed(1).replace(/\.0$/, "")} from ${count} ${count === 1 ? "rating" : "ratings"}`;

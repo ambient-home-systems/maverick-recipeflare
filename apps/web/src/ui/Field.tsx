@@ -99,7 +99,8 @@ export function TextField({
 }: FieldProps & {
   /** For text that must stay exactly as typed: the device does not correct, capitalize or check it. */
   verbatim?: boolean;
-  type?: "text" | "url";
+  /** `password` hides what is typed, for a secret pasted from a password manager. */
+  type?: "text" | "url" | "password";
   inputMode?: "text" | "decimal" | "numeric" | "url";
   autoComplete?: string;
   enterKeyHint?: "next" | "done" | "enter";

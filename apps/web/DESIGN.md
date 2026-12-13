@@ -596,6 +596,19 @@ A sitting of paper cards before it is sent: the pile on the table as a ruled lis
 - **Add box:** a labeled text box and a primary Add button on one row at the top of the list. Not rule red: red adds a recipe.
 - **Entry sheet:** the entry's boxes, each with its label above; a tick box is a 1.5rem native box inside a 2.75rem label with a line of help. Save is the primary button and Delete a quiet one with its icon. Delete asks in the same sheet, in a sentence that says what the entry will be taken off. Where an entry cannot be deleted the sheet says why and shows no Delete button.
 
+### Sign-in card (Sign in, Setup, an invite)
+The pages before sign-in fill the screen, as cook mode does: no header, no navigation.
+- **Band:** navy (`shell`) across the top, clearing the notch, with "Recipeflare" in 700 at title large and above. It names the app and nothing of the household.
+- **Card:** one card stack, at most 30rem wide and centered, overlapping the band by 2.5rem. Its title sits on the red rule; inside, a sentence or two, the boxes the server needs (each labeled above), and the passkey: a full-width primary button with a key icon.
+- **Under the card,** outside it on the ground, one line in body small: who to ask for an invite, or until when an invite works.
+- **A step's outcome** goes in a notice band above the button: a refusal with the warning icon, a prompt closed without a passkey with an information icon and no alarm. A refusal of one box goes under that box.
+- **Done on an iPhone:** the card says the passkey is made, with a tick, and how to open the app from the Home Screen, with a hairline above a line on adding it there.
+
+### Your sign-in and Members
+Manage screens in the entry list's shape: section heads with a small quiet button at the right ("Add a passkey", "Make a token"), ruled rows that open a sheet, a line of body small under each name, and an outlined word for state ("synced", "this device", "owner"). A row that opens nothing (a session) has no chevron. Sign out and Sign out everywhere are small quiet buttons under the sessions they end, not in the action bar. Members' action bar holds Invite someone.
+- **Shown once:** a token or an invite's link is a read-only box with its label, followed by Copy (and Share for a link) and a word that says it worked. A sentence in 600 above it says it is shown only now.
+- **Asking first:** a sheet that asks ("Disable Alex?", "Remove this passkey?") swaps its content for the question, with the way back first and focused, as the entry sheet does.
+
 ### Import report
 A plain account of what review changed, under Manage. Ruled rows and sentences; it is not a dashboard, and has no charts, tiles or color of its own.
 - **Reached by** a row on the Manage index, below the six lists and parted from them by a `rule-strong` hairline, in the index row's own shape.

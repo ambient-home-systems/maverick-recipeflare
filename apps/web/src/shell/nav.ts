@@ -14,10 +14,19 @@ export type NavItem = {
 
 /**
  * Cook mode fills the screen: it has no header and no navigation, only its own
- * "Done". Its address ends in "/cook", or is under "/mock/cook".
+ * "Done". Its address ends in "/cook", or is under "/mock/cook". The sign-in pages
+ * fill it too.
  */
 export function isFullScreen(pathname: string): boolean {
-  return /(^|\/)cook(\/|$)/.test(pathname);
+  return /(^|\/)cook(\/|$)/.test(pathname) || isSignInPage(pathname);
+}
+
+/**
+ * The pages for someone not signed in: signing in, setting up an empty install, and an
+ * invite. They have no navigation, which would lead only to pages that need a member.
+ */
+export function isSignInPage(pathname: string): boolean {
+  return /^(\/mock)?\/(sign-in|setup|invite)\/?$/.test(pathname);
 }
 
 /**

@@ -12,11 +12,16 @@ import {
   validateMockCaptureSearch,
   validateMockCookSearch,
   validateMockEditorSearch,
+  validateMockInviteSearch,
   validateMockListSearch,
+  validateMockMembersSearch,
   validateMockRecipeSearch,
   validateMockReportSearch,
   validateMockReviewSearch,
+  validateMockSetupSearch,
   validateMockSharedSearch,
+  validateMockSignInSearch,
+  validateMockYourSignInSearch,
 } from "./mock/scenes";
 import { AddPage } from "./pages/AddPage";
 import { AiLogPage } from "./pages/AiLogPage";
@@ -76,6 +81,36 @@ const mockSharedRoute = createRoute({
   path: "/mock/shared",
   validateSearch: validateMockSharedSearch,
   component: lazyRouteComponent(() => import("./mock/MockShared"), "MockShared"),
+});
+const mockSignInRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/mock/sign-in",
+  validateSearch: validateMockSignInSearch,
+  component: lazyRouteComponent(() => import("./mock/MockSignIn"), "MockSignIn"),
+});
+const mockSetupRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/mock/setup",
+  validateSearch: validateMockSetupSearch,
+  component: lazyRouteComponent(() => import("./mock/MockSignIn"), "MockSetup"),
+});
+const mockInviteRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/mock/invite",
+  validateSearch: validateMockInviteSearch,
+  component: lazyRouteComponent(() => import("./mock/MockSignIn"), "MockInvite"),
+});
+const mockYourSignInRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/mock/your-sign-in",
+  validateSearch: validateMockYourSignInSearch,
+  component: lazyRouteComponent(() => import("./mock/MockSignIn"), "MockYourSignIn"),
+});
+const mockMembersRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/mock/members",
+  validateSearch: validateMockMembersSearch,
+  component: lazyRouteComponent(() => import("./mock/MockSignIn"), "MockMembers"),
 });
 const mockCaptureRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -192,6 +227,11 @@ const routeTree = rootRoute.addChildren([
   mockAddRoute,
   mockSharedRoute,
   mockCaptureRoute,
+  mockSignInRoute,
+  mockSetupRoute,
+  mockInviteRoute,
+  mockYourSignInRoute,
+  mockMembersRoute,
   mockReportRoute,
   mockAiLogRoute,
   mockAiModelsRoute,
