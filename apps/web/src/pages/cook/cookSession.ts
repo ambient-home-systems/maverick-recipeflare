@@ -20,10 +20,29 @@ export const COOK_SESSION_MS = 12 * 60 * 60 * 1000;
 
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
-const key = (recipeId: string) => `recipeflare:cook:${recipeId}`;
+const PREFIX = "recipeflare:cook:";
+const key = (recipeId: string) => `${PREFIX}${recipeId}`;
+
+/** Lets go of every recipe's ticks on this device: signing out keeps nothing of the household's. */
+export function forgetCookSessions(store: Storage | null = deviceStore()): void {
+  if (!store) {
+    return;
+  }
+  const keys: string[] = [];
+  for (let index = 0; index < store.length; index += 1) {
+    const name = store.key(index);
+    // The note about keeping the screen awake is the device's, not the household's.
+    if (name?.startsWith(PREFIX) && name !== WAKE_NOTE) {
+      keys.push(name);
+    }
+  }
+  for (const name of keys) {
+    store.removeItem(name);
+  }
+}
 
 /** The device's storage, or null where the browser refuses it, as some private windows do. */
-function deviceStore(): Store | null {
+function deviceStore(): Storage | null {
   try {
     return typeof window === "undefined" ? null : window.localStorage;
   } catch {

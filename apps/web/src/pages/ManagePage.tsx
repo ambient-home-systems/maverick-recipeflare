@@ -9,9 +9,11 @@ import { getRouteApi } from "@tanstack/react-router";
 import { ApiError, SignedOutError, UnreachableError } from "../api/client";
 import {
   type ListChange,
+  useAuthState,
   useChangeList,
   useFoods,
   useLabels,
+  useMe,
   useOrganizers,
   useUnits,
 } from "../api/queries";
@@ -141,6 +143,8 @@ export function ManagePage() {
   const labels = useLabels();
   const online = useOnline();
   const signedOut = useSignedOut();
+  const auth = useAuthState();
+  const me = useMe();
   const queries = [organizers, foods, units, labels];
 
   const ofKind = (kind: OrganizerKind) =>
@@ -168,6 +172,7 @@ export function ManagePage() {
       }}
       signedOut={signedOut}
       offline={!online}
+      signIn={auth.data?.passkeys ? { owner: me.data?.role === "owner" } : undefined}
     />
   );
 }

@@ -87,6 +87,7 @@ export function YourSignInScreen({
   offline = false,
   signedOut = false,
   today = localDay(),
+  pileCards = 0,
   ...handlers
 }: {
   data: MySignIn | null;
@@ -95,6 +96,8 @@ export function YourSignInScreen({
   offline?: boolean;
   signedOut?: boolean;
   today?: string;
+  /** Photographed cards waiting on this device, not yet imported: signing out lets them go. */
+  pileCards?: number;
 } & YourSignInHandlers) {
   const [passkey, setPasskey] = useState<PasskeySummary | null>(null);
   const [device, setDevice] = useState<DeviceSummary | null>(null);
@@ -297,6 +300,7 @@ export function YourSignInScreen({
       <LeaveSheet
         leaving={leaving}
         onClose={() => setLeaving(null)}
+        pileCards={pileCards}
         onSignOut={handlers.onSignOut}
         onSignOutEverywhere={handlers.onSignOutEverywhere}
       />
@@ -637,11 +641,13 @@ function MakeDeviceSheet({
 function LeaveSheet({
   leaving,
   onClose,
+  pileCards,
   onSignOut,
   onSignOutEverywhere,
 }: {
   leaving: "here" | "everywhere" | null;
   onClose: () => void;
+  pileCards: number;
   onSignOut?: () => Promise<Outcome>;
   onSignOutEverywhere?: () => Promise<Outcome>;
 }) {
@@ -680,6 +686,14 @@ function LeaveSheet({
             ? "Every phone and computer signed in as you is signed out, this one too, and the recipes kept on this device are cleared. The iPhone Shortcut keeps working: its token is not a sign-in."
             : "The recipes kept on this device for using offline are cleared, so the next person to use it cannot read them. Signing in again brings them back."}
         </p>
+        {pileCards > 0 ? (
+          // Asked before they go: they are nowhere else, and signing in again does not bring them back.
+          <Notice problem>
+            {pileCards === 1
+              ? "One photographed card is waiting on this device, not yet imported. Signing out deletes it. To keep it, stay signed in and import it first."
+              : `${pileCards} photographed cards are waiting on this device, not yet imported. Signing out deletes them. To keep them, stay signed in and import them first.`}
+          </Notice>
+        ) : null}
       </div>
     </Sheet>
   );

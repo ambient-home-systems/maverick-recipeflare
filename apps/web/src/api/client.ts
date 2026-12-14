@@ -49,7 +49,7 @@ export class UnreachableError extends Error {
 }
 
 type RequestOptions<T extends z.ZodType> = {
-  method?: "GET" | "POST" | "PUT" | "DELETE";
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   /** Sent as JSON. */
   body?: unknown;
   /** Sent as it is, as the whole body: a photo or an attachment. */
@@ -57,6 +57,14 @@ type RequestOptions<T extends z.ZodType> = {
   /** The shape of a successful answer. Left out for a request that answers with no body. */
   schema?: T;
   signal?: AbortSignal;
+  /**
+   * A request to a route that needs no member: the install's sign-in state, an
+   * invite, a passkey's options, signing in. Its answer says nothing about the
+   * session, either way: its 401 is a refusal (a passkey this install does not
+   * know), thrown as an `ApiError`, and its 200 does not take the band away.
+   * Whoever signs someone in says so with `markSignedIn()`.
+   */
+  beforeSignIn?: boolean;
 };
 
 /**
@@ -95,7 +103,7 @@ export async function api<T extends z.ZodType>(
     throw new UnreachableError(error);
   }
 
-  if (response.type === "opaqueredirect" || response.status === 401) {
+  if (response.type === "opaqueredirect" || (response.status === 401 && !options.beforeSignIn)) {
     markSignedOut();
     throw new SignedOutError();
   }
@@ -118,7 +126,9 @@ export async function api<T extends z.ZodType>(
           body,
         );
   }
-  markSignedIn();
+  if (!options.beforeSignIn) {
+    markSignedIn();
+  }
   if (!options.schema) {
     return undefined as z.output<T>;
   }

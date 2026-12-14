@@ -7,19 +7,27 @@ import {
   Cookbook,
   type CookbookInput,
   CookbookListResponse,
+  DeviceCreated,
   FoodListResponse,
   ImportDetail,
   ImportJob,
   ImportListResponse,
   ImportReport,
+  type InviteCreate,
+  InviteCreated,
+  InviteListResponse,
   LabelListResponse,
   LinkCheck,
   MadeIt,
   type MadeItInput,
   MadeItListResponse,
+  MemberListResponse,
+  MemberSummary,
+  type MemberUpdate,
   MeResponse,
   type MineInput,
   MineResponse,
+  MySignIn,
   OrganizerListResponse,
   RECIPES_PER_PAGE,
   ReadIngredientsResponse,
@@ -37,7 +45,8 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { ApiError, api, SignedOutError } from "./client";
+import { ApiError, api, fetchMe, SignedOutError } from "./client";
+import { fetchAuthState, fetchInvite } from "./passkeys";
 
 /**
  * The app's cache of what the API has said. A request that failed because the
@@ -504,4 +513,137 @@ export function useChangeImport() {
           api(`/imports/${change.id}/${change.action}`, { method: "POST", schema: ImportJob }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["imports"] }),
   });
+}
+
+// --- Sign-in (docs/sign-in-plan.md) ---
+
+/**
+ * How this install signs people in: with passkeys, with device tokens, and whether
+ * it is set up. Anyone may ask; it changes only with a deploy or the first setup.
+ * Never kept on the device: offline, the app goes on as it was.
+ */
+export function useAuthState(enabled = true) {
+  return useQuery({
+    queryKey: ["auth", "state"],
+    queryFn: ({ signal }) => fetchAuthState(signal),
+    staleTime: 5 * 60_000,
+    enabled,
+  });
+}
+
+/**
+ * Who is signed in on this device right now, asked of the server: `null` for
+ * nobody. Unlike `useMe()`, never answered from the copy kept on the device.
+ */
+export function useSignedInMember() {
+  return useQuery({
+    queryKey: ["auth", "me"],
+    queryFn: ({ signal }) => fetchMe(signal),
+  });
+}
+
+/** What an invite says, by its token: `null` for one that has ended. */
+export function useInvite(token: string) {
+  return useQuery({
+    queryKey: ["auth", "invite", token],
+    queryFn: ({ signal }) => fetchInvite(token, signal),
+    enabled: token !== "",
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+}
+
+/** The signed-in member's passkeys, device tokens and sessions. Not kept on the device. */
+export function useMySignIn() {
+  return useQuery({
+    queryKey: ["me", "sign-in"],
+    queryFn: ({ signal }) => api("/me/sign-in", { schema: MySignIn, signal }),
+  });
+}
+
+/** Changes to the member's own sign-in, each of which makes their list stale. */
+export function useChangeMySignIn() {
+  const queryClient = useQueryClient();
+  const settled = () => queryClient.invalidateQueries({ queryKey: ["me", "sign-in"] });
+  return {
+    renamePasskey: useMutation({
+      mutationFn: ({ id, name }: { id: string; name: string }) =>
+        api(`/me/passkeys/${encodeURIComponent(id)}`, { method: "PATCH", body: { name } }),
+      onSettled: settled,
+    }),
+    removePasskey: useMutation({
+      mutationFn: (id: string) =>
+        api(`/me/passkeys/${encodeURIComponent(id)}`, { method: "DELETE" }),
+      onSettled: settled,
+    }),
+    makeDevice: useMutation({
+      mutationFn: (name: string) =>
+        api("/me/devices", { method: "POST", body: { name }, schema: DeviceCreated }),
+      onSettled: settled,
+    }),
+    removeDevice: useMutation({
+      mutationFn: (id: string) =>
+        api(`/me/devices/${encodeURIComponent(id)}`, { method: "DELETE" }),
+      onSettled: settled,
+    }),
+    /** Marks the list stale after a change made outside these: a passkey added. */
+    settled,
+  };
+}
+
+/** The household's members, as the owner sees them. Not kept on the device. */
+export function useMembers(enabled = true) {
+  return useQuery({
+    queryKey: ["members"],
+    queryFn: ({ signal }) => api("/members", { schema: MemberListResponse, signal }),
+    select: (data) => data.items,
+    enabled,
+  });
+}
+
+/** The invites still open, as the owner sees them. Not kept on the device. */
+export function useInvites(enabled = true) {
+  return useQuery({
+    queryKey: ["invites"],
+    queryFn: ({ signal }) => api("/invites", { schema: InviteListResponse, signal }),
+    select: (data) => data.items,
+    enabled,
+  });
+}
+
+/** The owner's changes to members and invites. */
+export function useChangeMembers() {
+  const queryClient = useQueryClient();
+  const members = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["members"] }),
+      // The owner may have renamed themselves, and invites name the member they are for.
+      queryClient.invalidateQueries({ queryKey: ["lists", "me"] }),
+      queryClient.invalidateQueries({ queryKey: ["invites"] }),
+    ]);
+  const invites = () => queryClient.invalidateQueries({ queryKey: ["invites"] });
+  return {
+    update: useMutation({
+      mutationFn: ({ id, change }: { id: string; change: MemberUpdate }) =>
+        api(`/members/${encodeURIComponent(id)}`, {
+          method: "PATCH",
+          body: change,
+          schema: MemberSummary,
+        }),
+      onSettled: members,
+    }),
+    signOut: useMutation({
+      mutationFn: (id: string) =>
+        api(`/members/${encodeURIComponent(id)}/sign-out`, { method: "POST", body: {} }),
+      onSettled: members,
+    }),
+    invite: useMutation({
+      mutationFn: (invite: InviteCreate) =>
+        api("/invites", { method: "POST", body: invite, schema: InviteCreated }),
+      onSettled: invites,
+    }),
+    cancelInvite: useMutation({
+      mutationFn: (id: string) => api(`/invites/${encodeURIComponent(id)}`, { method: "DELETE" }),
+      onSettled: invites,
+    }),
+  };
 }

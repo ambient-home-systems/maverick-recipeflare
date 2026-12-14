@@ -2,9 +2,12 @@
 // port and with its own empty database, so a run never touches the data that
 // `pnpm dev` uses and always starts from nothing.
 //
-//   node scripts/e2e-server.mjs <port>
+//   node scripts/e2e-server.mjs <port> [passkeys]
 //
-// Playwright starts and stops this (playwright.config.ts).
+// Playwright starts and stops this (playwright.config.ts). With `passkeys` it is
+// the server the sign-in specs run against (e2e/passkeys/): signing in only with
+// passkeys and device tokens, no dev provider, a setup secret of its own, and its
+// own database. It serves the build the first server made, so it is started second.
 
 import { spawn, spawnSync } from "node:child_process";
 import { rmSync } from "node:fs";
@@ -13,7 +16,11 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const port = process.argv[2] ?? "8799";
-const state = join(root, ".wrangler", "e2e");
+const passkeys = process.argv[3] === "passkeys";
+const state = join(root, ".wrangler", passkeys ? "e2e-passkeys" : "e2e");
+
+/** The passkey server's setup secret. Invented for the run; e2e/passkeys/helpers.ts has it too. */
+const E2E_SETUP_SECRET = "e2e-setup-secret-not-a-real-one";
 
 function run(label, command, args) {
   const result = spawnSync(command, args, {
@@ -29,7 +36,9 @@ function run(label, command, args) {
 }
 
 rmSync(state, { recursive: true, force: true });
-run("build the web app", "pnpm", ["run", "build"]);
+if (!passkeys) {
+  run("build the web app", "pnpm", ["run", "build"]);
+}
 run("apply migrations", "pnpm", [
   "exec",
   "wrangler",
@@ -42,7 +51,19 @@ run("apply migrations", "pnpm", [
   state,
 ]);
 
-// Signed in as an invented member, which the dev provider allows on localhost only.
+// Signed in as an invented member, which the dev provider allows on localhost only;
+// or, for the sign-in specs, with passkeys alone. `--var` wins over a developer's
+// `.dev.vars`, so AUTH_MODE is stated either way.
+const signIn = passkeys
+  ? [
+      "--var",
+      "AUTH_MODE:off",
+      "--var",
+      "AUTH_PROVIDERS:session,device",
+      "--var",
+      `SETUP_SECRET:${E2E_SETUP_SECRET}`,
+    ]
+  : ["--var", "AUTH_MODE:dev", "--var", "DEV_MEMBER_EMAIL:cook@example.com"];
 const server = spawn(
   "pnpm",
   [
@@ -56,10 +77,7 @@ const server = spawn(
     port,
     "--persist-to",
     state,
-    "--var",
-    "AUTH_MODE:dev",
-    "--var",
-    "DEV_MEMBER_EMAIL:cook@example.com",
+    ...signIn,
     // A scripted stand-in for the AI model, so that an import that needs one
     // can be driven from end to end without a Cloudflare account.
     "--var",
