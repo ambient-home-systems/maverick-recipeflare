@@ -26,7 +26,8 @@
 //   AUTH_AUTO_ENROLL     Optional. "false" stops people the sign-in provider lets
 //                        through from becoming members by themselves.
 //   AUTH_PROVIDERS       Optional. Which ways in are on, comma-separated:
-//                        "session" (passkeys) and "access". Unset means "access".
+//                        "session" (passkeys), "device" (the Shortcut's device
+//                        tokens) and "access". Unset means "access".
 //   SETUP_SECRET         Optional. At least 24 characters: makes the first owner
 //                        of an empty install, and lets the owner make a passkey
 //                        when every one is lost. Stored as a Worker secret;

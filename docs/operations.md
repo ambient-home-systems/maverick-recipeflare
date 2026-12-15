@@ -2,7 +2,9 @@
 
 How this install is deployed and what has to be set up by hand. Written for T0.5 of the [implementation plan](implementation-plan.md).
 
-**This document names settings and never gives their values.** The repository is public, and so are its CI logs. Hostnames, the Access team domain, audience tags and the account ID live only in GitHub secrets and in Cloudflare.
+**This document names settings and never gives their values.** The repository is public, and so are its CI logs. Hostnames, the setup secret, the account ID and, on an install that keeps Access, the Access team domain and audience tags live only in GitHub secrets and in Cloudflare.
+
+**Sign-in.** The app signs people in itself, with passkeys ([the sign-in plan](sign-in-plan.md)). This document is written for an install with nothing in front of it. Until the owner has run the cutover (["The cutover from Access"](#the-cutover-from-access-t66)) on a hostname, Cloudflare Access is still in front of it, and ["Cloudflare Access"](#cloudflare-access-optional) describes how that install signs people in.
 
 ## What runs where
 
@@ -25,7 +27,7 @@ Wrangler creates the database, bucket and import queue on the first deploy and f
 
 ## One-time setup
 
-Do these in order. Steps 2 and 3 come before the first deploy on purpose: a hostname should have its Access application before anything is served on it.
+Do these in order. The setup secret goes in before the first deploy on purpose: an empty install with nothing in front of it is claimed by whoever sets it up first, and the secret is what makes that you.
 
 ### 1. Repository secrets
 
@@ -40,23 +42,14 @@ In GitHub: **Settings** > **Secrets and variables** > **Actions** > **Secrets**.
 
 Pick a production hostname and a staging hostname in a domain that is on Cloudflare. Neither may already have a DNS record. Nothing needs creating yet: the deploy attaches the hostname to the Worker and Cloudflare adds the DNS record and certificate.
 
-### 3. Create two Access applications
+### 3. Make a setup secret for each hostname
 
-One for each hostname. In the Cloudflare dashboard:
+Make two setup secrets, one for staging and one for production: at least 24 random characters each, from a password manager, kept there. A setup secret does two things, and nothing else:
 
-1. Go to **Zero Trust** > **Access controls** > **Applications** and select **Create new application**.
-2. Select **Self-hosted and private**, then **Add public hostname**, and enter the hostname.
-3. Under **Access policies**, add an Allow policy that includes the household's email addresses. One reusable policy can serve both applications.
-4. Set **Session Duration** to one month.
-5. Select **Create**.
-6. Open the application again, go to **Additional settings**, and copy the **Application Audience (AUD) Tag**. Each application has its own.
+- On an empty install, it makes the first owner, on the Setup page (`/setup`).
+- On an install that has an owner, it lets the owner add a passkey when every one is lost (["The owner's way back in"](#the-owners-way-back-in)).
 
-Use this hostname-based kind of application. Do not use the **Access** tab on the Worker itself: that kind rejects WebSocket connections, which the live shopping lists in Phase 4 need.
-
-Then, once for the account:
-
-- Go to **Zero Trust** > **Access controls** > **Access settings** and set the global session duration to one month, so that phones are not sent back to the login page every day.
-- Go to **Zero Trust** > **Settings** and note the team name. The team domain is `https://<team-name>.cloudflareaccess.com`.
+It never makes a second member; everyone else joins by an invite. Keep it out of the repository, chat and email. It can be changed at any time, by changing the secret in GitHub and deploying.
 
 ### 4. GitHub environments
 
@@ -65,12 +58,15 @@ In GitHub: **Settings** > **Environments**. Create `staging` and `production`, a
 | Secret | Value |
 | --- | --- |
 | `APP_HOSTNAME` | That environment's hostname, with no `https://` and no path |
-| `ACCESS_TEAM_DOMAIN` | The team domain, in full, starting with `https://`. The same in both environments |
-| `ACCESS_AUD` | The AUD tag of that environment's Access application |
+| `SETUP_SECRET` | That environment's setup secret |
 
 They are secrets, not variables, so that GitHub masks them in the public deploy logs.
 
-Two more are for the app's own sign-in, which is replacing Access ([the sign-in plan](sign-in-plan.md)). Leave both unset until its cutover (T6.6) says to set them: the secret `SETUP_SECRET`, at least 24 random characters, which makes the first owner of an empty install and is the owner's way back in when every passkey is lost; and the environment **variable** `AUTH_PROVIDERS`, which says which ways in are on (`session` for passkeys, `device` for the iPhone Shortcut's device tokens, `access` for Access, comma-separated; unset means `access`).
+And this **environment variable**:
+
+| Variable | Value |
+| --- | --- |
+| `AUTH_PROVIDERS` | `session,device`: passkeys (`session`) and the iPhone Shortcut's device tokens (`device`), comma-separated. Unset means `access`, Cloudflare Access alone; an install that keeps Access in front adds `access` (["Cloudflare Access"](#cloudflare-access-optional)) |
 
 On the `production` environment also set:
 
@@ -83,6 +79,12 @@ Merging to `main` deploys staging. Then run the production deploy once (see belo
 
 The first deploys of both environments, on 22 Nov 2026, created their database, bucket and queue and attached the custom domain with exactly the token permissions listed in step 1. No DNS permission is needed.
 
+### 6. The first owner
+
+On each hostname, as soon as it is deployed, open it on your own phone. An empty install opens on Sign in, which offers to set it up. On Setup, type the setup secret and your name, and make a passkey when the phone asks. You are the owner, and the household is made. Then add the app to the Home Screen and sign in there with the same passkey.
+
+Until this is done, the install can be set up by anyone who has its setup secret, and by nobody else.
+
 ## Deploying
 
 **Staging** deploys by itself when a pull request merges to `main` and the checks pass. To try a branch on staging before merging: **Actions** > **Deploy** > **Run workflow**, choose the branch, and leave the target as `staging`.
@@ -93,42 +95,67 @@ Both run the same script, `scripts/deploy.mjs`, which:
 
 1. builds the web app;
 2. applies any database migrations to the remote database;
-3. deploys the Worker with the hostname as a custom domain and the two Access settings as Worker secrets.
+3. deploys the Worker with the hostname as a custom domain and the sign-in and AI settings that are set as Worker secrets.
 
 Migrations run before the new code is uploaded, so each migration must work with the code that is already live. Migrations only move forward.
 
+**A setting taken out of GitHub stays on the Worker.** A deploy sets the Worker secrets it is given and keeps the ones it is not. To change one, give it a new value and deploy. To remove one, remove it from GitHub, then delete it on the Worker: in the Cloudflare dashboard, open the Worker, **Settings** > **Variables and Secrets**, and delete it there.
+
 ## Checking a deploy
 
-- In a private browser window, open the hostname. Cloudflare Access should ask you to sign in, and after signing in the page at `/mock` should say that the API is reachable and who you are signed in as.
-- Signed in, `/api/v1/me` shows the member the app knows you as.
-- Without signing in, nothing of the app should load.
+- In a private browser window, open the hostname. Sign in should open, with the app's name and nothing of the household.
+- Without signing in, `/api/v1/me` answers 401, and no recipe, photo or list loads.
+- Signed in, `/api/v1/me` shows the member the app knows you as, and the page at `/mock` says that the API is reachable and who you are signed in as.
 - In the deploy log, the Worker should be listed with one address only, shown masked. A `workers.dev` address there means the hostname secret was missing; the script is set to fail before that can happen.
 
 ## Members
 
-The app has no member list of its own to keep. Whoever the Access policy lets in is a member.
+The owner keeps the household's members, on **Manage** > **Members**. Nobody becomes a member by finding the app: the owner invites them.
 
-- **The first person to sign in becomes the owner**, and that sign-in creates the household. On a new install, sign in yourself before sharing the address.
-- Anyone else Access lets in becomes a member the first time they open the app.
-- A member's name starts as the first part of their email address.
-- To stop new people becoming members by themselves, add an environment **variable** named `AUTH_AUTO_ENROLL` with the value `false` to the GitHub environment, and deploy. The first person still becomes the owner. Set it to `true` and deploy to turn it back on.
-- Removing someone from the Access policy stops them signing in. Their recipes stay.
+- **Inviting someone.** On Members, **Invite someone**, with the name they will go by. The app makes a link, shown once, with **Share** and **Copy**: send it to them by a message only they read. Opened on their phone, it asks them to make a passkey, and they are a member, signed in. An invite lasts seven days and is used once; until then it is listed on Members, with **Cancel**.
+- **A member's name** is set by the owner, on their sheet on Members.
+- **The address a member's emailed links come from** is set by the owner on Members ([email](#any-device-email-t39)). Members who joined through Access keep the address they signed in with. A member with none cannot email links.
+- **Disabling a member** signs them out everywhere at once and refuses their passkeys and their Shortcut's tokens. Their recipes stay. Enabling them again lets the same passkeys back in. The owner cannot be disabled.
+- **Sign out everywhere**, on a member's sheet, ends every session of theirs and nothing else: their passkeys still sign them in.
+
+### Passkeys
+
+A passkey is kept by the phone's password manager (iCloud Keychain on an iPhone, Google Password Manager on Android), which copies it to the member's other devices that use the same account. Each member can add more, rename them and remove them on **Manage** > **Your sign-in**. A passkey made in Safari works in the app on the Home Screen, and the other way round.
 
 ### How long a sign-in lasts
 
-Cloudflare Access decides: 24 hours unless the Access application's **Session Duration** says otherwise. When it runs out, the app still opens from the device and shows a band, "You have been signed out", with "Sign in again". A longer duration means fewer sign-ins on a household's own phones; it is set on each Access application, in Zero Trust.
+Until 90 days without use: every day the app is used moves the end on. When it runs out, the app still opens from the device and shows a band, "You have been signed out", with "Sign in again", which signs in over the page with the passkey and leaves whatever the page held as it was. A device that keeps no recipes goes to Sign in instead, and comes back after. Signing out, on Your sign-in, clears what the device keeps of the household's.
 
-### A device that cannot sign in again
+### A member who has lost every passkey
 
-Before 1 Dec 2026 the app kept on a device got in the way of signing in again: pressing "Sign in again" came straight back to the app, still signed out. A device that still has that copy and whose sign-in has run out cannot fetch the fixed one. Remove the site's stored data on that device once, then open the app and sign in:
+The owner sends them an invite to add a passkey, from their sheet on Members. Used on their phone, it adds a passkey to the member they already are.
 
-- **iPhone or iPad, Safari:** Settings, Apps, Safari, Advanced, Website Data. Find the app's address and delete it.
-- **Android, Chrome:** the padlock or sliders beside the address, Site settings, then delete the data.
-- **A computer:** the site's settings in the browser, then clear its data.
+### The owner's way back in
 
-This removes the device's offline copy of the app and of the recipes, which it fetches again by itself. It also removes any photographed cards on that device that have not been imported yet: import them first if the device can still send. Nothing on the server is touched. A device that is still signed in needs none of this: it takes the fixed copy the next time the app is opened.
+An owner who has lost every passkey opens Setup (`/setup`) on the hostname, types the setup secret, and makes a passkey. It is added to the owner; nothing else changes. If the setup secret has been lost too, make a new one, set it in the GitHub environment and deploy, then do the same.
 
-If every request answers "Sign-in is not set up on this server", the `ACCESS_TEAM_DOMAIN` or `ACCESS_AUD` secret is missing from that GitHub environment.
+## The cutover from Access (T6.6)
+
+How a hostname that has Access in front of it moves to the app's own sign-in, as [§9 of the sign-in plan](sign-in-plan.md#9-the-cutover-from-access) says. These steps are the owner's: they are in Zero Trust, GitHub and on the household's phones. Do staging first, all the way through, then production. Until step 4 every step can be undone by putting the setting back, and nothing changes for anyone who is not doing it.
+
+**Where it stands:** neither hostname has been cut over. Both are behind Access.
+
+**Before starting:** the setup secret for the hostname ([setup step 3](#3-make-a-setup-secret-for-each-hostname)), and each member able to be at their phone during step 2.
+
+1. **Turn passkeys on behind Access.** In the GitHub environment, add the secret `SETUP_SECRET` and the variable `AUTH_PROVIDERS` with the value `session,device,access`. Deploy. Access is still in front, so everyone is signed in as before.
+   *Check:* **Manage** lists **Signing in**, with Your sign-in, and Members for the owner.
+2. **Each member adds a passkey**, signed in through Access as usual: **Manage** > **Your sign-in** > add a passkey, on each phone they use. On an iPhone, do it in the app on the Home Screen. Each iPhone then gets a device token and its Shortcut the `Authorization` header, beside the two Access headers it already sends ([the Shortcut](#iphone-the-shortcut-t38)).
+   *Check:* share a link with the Shortcut: it says "Sent to Recipeflare", and the import is that member's.
+3. **The owner checks Members.** Every member shows a passkey. Each member the household emails links from has an address. On staging only, also try the owner's way back in: on Setup, the setup secret adds a passkey to the owner ([The owner's way back in](#the-owners-way-back-in)), which Your sign-in then lists; remove it after.
+4. **Remove the Access application** for the hostname: **Zero Trust** > **Access controls** > **Applications**, the hostname's application, **Delete**. Nothing is in front of the app now. Do step 5 straight after.
+   *Check:* in a private window the hostname opens on Sign in. Each member's app shows "You have been signed out" once, and **Sign in again** signs them in with their passkey.
+5. **Turn Access off in the app.** In the GitHub environment, set `AUTH_PROVIDERS` to `session,device`, and delete the secrets `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` and `ACCESS_SERVICE_TOKENS` and the variable `AUTH_AUTO_ENROLL`. Deploy. Then delete the same four from the Worker ([a setting taken out of GitHub stays on the Worker](#deploying)). In Zero Trust, delete each phone's service token, the Service Auth policy and the notification for expiring tokens. Take the two Access headers out of each Shortcut.
+   *Check:* ["Checking a deploy"](#checking-a-deploy); each member opens the app on their own phone, installed, and is signed in; the Shortcut sends a link with its device token alone.
+6. **On production only, the ways-in checks** (T6.7): the Android share sheet, the iPhone Shortcut and email, as their sections below say.
+
+When a hostname is done, change "Where it stands" above, and record the date and anything that needed working around in the sign-in plan's "As built", T6.6. Every workaround becomes an issue.
+
+**If step 4 goes wrong**, put Access back: make the Access application again ([Cloudflare Access](#cloudflare-access-optional)), set `AUTH_PROVIDERS` back to `session,device,access` and `ACCESS_AUD` to the new application's audience tag, and deploy. Passkey sessions still work behind it.
 
 ## AI
 
@@ -304,15 +331,9 @@ To check it on staging: share, each from its own app, a TikTok, an Instagram Ree
 
 ### iPhone: the Shortcut (T3.8)
 
-Safari has no share target, so an iPhone sends a link with a Shortcut, "Send to Recipeflare", in its share sheet. The Shortcut cannot sign in as a person does: it carries an Access **service token** made for that one phone, and the Worker knows from the secret `ACCESS_SERVICE_TOKENS` whose phone it is, so the import is that member's. The token can send a link to import and do nothing else; anything else it asks is refused. Its member must already have signed in to the app once: a token never makes a member.
+Safari has no share target, so an iPhone sends a link with a Shortcut, "Send to Recipeflare", in its share sheet. The Shortcut cannot sign in as a person does: it sends a **device token** that its member made in the app, and the import is that member's. A token can send a link to import and do nothing else; anything else it asks is refused. It has no end date: it lasts until its member removes it, or the owner disables its member.
 
-**Once for each iPhone**, in the Cloudflare dashboard:
-
-1. **Zero Trust** > **Access controls** > **Service credentials** > **Service Tokens** > **Create Service Token**. Name it after the phone ("Ada's iPhone"), and set **Service Token Duration** to one year. Copy the **Client ID** and the **Client Secret** now: the secret is shown once. Keep both off the repository, and out of chat and email.
-2. **Access controls** > **Applications**, open the application for the hostname the phone will send to (staging first, to check it), **Policies**, and add a policy whose **Action** is **Service Auth**, including that service token (selector **Service Token**). One Service Auth policy can include every phone's token. Do not add the token to the Allow policy: Access only lets a service token through a Service Auth policy, and otherwise asks it to sign in.
-3. **Notifications** > **Add** > **Expiring Access Service Token**, so that you hear a week before a token runs out. Refreshing a token from its page gives it another year with the same Client ID and secret.
-
-**Then in GitHub**, in the GitHub environment for that hostname, add or update the secret `ACCESS_SERVICE_TOKENS`: a JSON object from each phone's Client ID to the email address its member signs in with, for example `{"<client id>.access": "<member's address>"}`, with one entry for each phone. Deploy. A phone's Client ID left out of it, or a token whose member has been disabled, is refused. If every request then answers "Sign-in is not set up on this server", the secret is not a JSON object of Client IDs and email addresses.
+**Once for each iPhone**, in the app on that phone, signed in as its member: **Manage** > **Your sign-in** > **iPhone Shortcut**, make a token named after the phone ("Ada's iPhone"), and **Copy** the `Authorization` header it shows. It is shown once: closing the sheet lets go of it. Then build the Shortcut, below, before copying anything else.
 
 **On the iPhone**, in the Shortcuts app:
 
@@ -320,19 +341,21 @@ Safari has no share target, so an iPhone sends a link with a Shortcut, "Send to 
 2. In its details (the **i** or the name at the top), turn on **Show in Share Sheet**, and have it receive **URLs** and **Text**. If there is no input, have it stop.
 3. Add **Get URLs from Input**, from the Shortcut Input.
 4. Add **Get Item from List**, the **First Item**.
-5. Add **Get Contents of URL**. Its URL is `https://` followed by the hostname and `/api/v1/imports`. Under **Show More**: **Method** POST; **Headers** `CF-Access-Client-Id`, with the Client ID, and `CF-Access-Client-Secret`, with the Client Secret; **Request Body** JSON, with two Text fields, `kind` set to `url` and `url` set to the Item from List.
+5. Add **Get Contents of URL**. Its URL is `https://` followed by the hostname and `/api/v1/imports`. Under **Show More**: **Method** POST; **Headers** `Authorization`, with what was copied (it starts `Bearer `); **Request Body** JSON, with two Text fields, `kind` set to `url` and `url` set to the Item from List.
 6. Add **Get Dictionary Value**: the value for `status` in the Contents of URL.
 7. Add **If** the Dictionary Value **has any value**: **Show Notification** "Sent to Recipeflare". **Otherwise**: **Show Notification** "Not sent. Open Recipeflare and paste the link on Add."
 
-The Shortcut carries the token's secret, so never share it or post it: a Shortcut shared from the phone takes its headers with it. A phone that is lost has its token deleted in Zero Trust, which stops it at once.
+**While Access is still in front** of the hostname (steps 2 to 4 of the cutover), the Shortcut must get through Access as well: it also sends `CF-Access-Client-Id` and `CF-Access-Client-Secret`, the phone's Access service token ([its steps](#the-shortcut-through-access)). The Worker takes the request by its device token. Once Access is removed, take those two headers out of the Shortcut.
 
-**To check it** (staging first): share a TikTok, an Instagram Reel and a YouTube video, each from its own app (**Share**, then **More** or the iPhone's own share sheet, then **Send to Recipeflare**). Each should say "Sent to Recipeflare", and each should be on the list as that member's import. Then change one character of the secret in the Shortcut and share again: it should say "Not sent", and nothing should be imported.
+The Shortcut carries the token, so never share it or post it: a Shortcut shared from the phone takes its headers with it. A phone that is lost has its token removed on Your sign-in, from any device the member is signed in on, or the owner disables the member; either stops it at once.
 
-**If the headers are not sent.** If every share says "Not sent" while the token, the policy and the secret are right, the Shortcut may not be sending its headers. Build it the other way instead, which needs no token: after step 4, add **URL Encode** on the Item from List, then a **Text** action holding `https://`, the hostname, `/add/shared?url=` and the URL-encoded text, then **Open URLs**. Sharing then opens the shared page in Safari, signed in as Safari is, and you press **Import** there. Say which way worked: the plan records it.
+**To check it** (staging first): share a TikTok, an Instagram Reel and a YouTube video, each from its own app (**Share**, then **More** or the iPhone's own share sheet, then **Send to Recipeflare**). Each should say "Sent to Recipeflare", and each should be on the list as that member's import. Then change one character of the token in the Shortcut and share again: it should say "Not sent", and nothing should be imported. Put the character back.
+
+**If the header is not sent.** If every share says "Not sent" while the token is right, the Shortcut may not be sending its headers. Build it the other way instead, which needs no token: after step 4, add **URL Encode** on the Item from List, then a **Text** action holding `https://`, the hostname, `/add/shared?url=` and the URL-encoded text, then **Open URLs**. Sharing then opens the shared page in Safari, signed in as Safari is, and you press **Import** there. Say which way worked: the plan records it.
 
 ### Any device: email (T3.9)
 
-A link mailed to the household's recipes address is imported in the sender's name. The Worker acts only on a message from a member's own address (the one they sign in with) that Cloudflare found to pass DMARC, and takes the first link in its words. Anything else is rejected, with a reason the sender's mail server reports, and nothing is imported: a message from anyone else, a forwarded one, one with no link (a link in an attachment is not read), and one over 2 MiB. Nothing is sent back; the import is on the list.
+A link mailed to the household's recipes address is imported in the sender's name. The Worker acts only on a message from a member's own address (the one the owner set for them on Members; a member who joined through Access keeps the one they signed in with) that Cloudflare found to pass DMARC, and takes the first link in its words. Anything else is rejected, with a reason the sender's mail server reports, and nothing is imported: a message from anyone else, a forwarded one, one with no link (a link in an attachment is not read), and one over 2 MiB. Nothing is sent back; the import is on the list.
 
 **Once, in the Cloudflare dashboard**, on the domain the app's hostnames are in:
 
@@ -353,7 +376,7 @@ printf 'Authentication-Results: mx.cloudflare.net; dmarc=pass\r\nFrom: you@examp
 
 The gate of Phase 3 is that TikTok, Instagram Reels and YouTube links each produce a draft that can be reviewed. [Decision 8 of the Phase 3 plan](phase-3-plan.md#9-decisions-for-the-owner) says how it is counted. It is run on production, by the people who will use the app.
 
-**Not part of this run:** the three ways in, the Android share sheet, the iPhone Shortcut and email. On 3 Dec 2026 the owner moved their checks (T3.7, T3.8 and T3.9) to when Cloudflare Access is replaced by the app's own sign-in. The sections above on each stay as they are, for then.
+**Not part of this run:** the three ways in, the Android share sheet, the iPhone Shortcut and email. On 3 Dec 2026 the owner moved their checks (T3.7, T3.8 and T3.9) to when Cloudflare Access is replaced by the app's own sign-in: they are step 6 of the cutover (T6.7), and the sections above on each are written for then.
 
 ### Before the run
 
@@ -445,6 +468,63 @@ APP_HOSTNAME=<hostname> REQUIRE_HOSTNAME=true pnpm run deploy:staging
 
 `pnpm run deploy --dry-run` builds and bundles without contacting Cloudflare. Use `pnpm run deploy`, not `pnpm deploy`, which is a different pnpm command.
 
+## Cloudflare Access (optional)
+
+An install can keep Cloudflare Access in front of the app, as ours did until the cutover: `AUTH_PROVIDERS` set to `access` (or left unset), or to `session,device,access` to have both. Access then decides who reaches the app at all, and the app makes a member of whoever it lets through.
+
+### Two Access applications
+
+One for each hostname, made before anything is served on it. In the Cloudflare dashboard:
+
+1. Go to **Zero Trust** > **Access controls** > **Applications** and select **Create new application**.
+2. Select **Self-hosted and private**, then **Add public hostname**, and enter the hostname.
+3. Under **Access policies**, add an Allow policy that includes the household's email addresses. One reusable policy can serve both applications.
+4. Set **Session Duration** to one month.
+5. Select **Create**.
+6. Open the application again, go to **Additional settings**, and copy the **Application Audience (AUD) Tag**. Each application has its own.
+
+Use this hostname-based kind of application. Do not use the **Access** tab on the Worker itself: that kind rejects WebSocket connections, which the live shopping lists of the build plan's Phase 4 would need.
+
+Then, once for the account:
+
+- Go to **Zero Trust** > **Access controls** > **Access settings** and set the global session duration to one month, so that phones are not sent back to the login page every day.
+- Go to **Zero Trust** > **Settings** and note the team name. The team domain is `https://<team-name>.cloudflareaccess.com`.
+
+In each GitHub environment, add the **environment secrets** `ACCESS_TEAM_DOMAIN` (the team domain, in full, starting with `https://`; the same in both) and `ACCESS_AUD` (the AUD tag of that environment's application). If every request answers "Sign-in is not set up on this server", one of them is missing.
+
+### Members, with Access
+
+Whoever the Access policy lets in is a member.
+
+- **The first person to sign in becomes the owner**, and that sign-in creates the household. On a new install, sign in yourself before sharing the address.
+- Anyone else Access lets in becomes a member the first time they open the app. Their name starts as the first part of their email address, and that address is the one their emailed links must come from.
+- To stop new people becoming members by themselves, add an environment **variable** named `AUTH_AUTO_ENROLL` with the value `false` to the GitHub environment, and deploy. The first person still becomes the owner. Set it to `true` and deploy to turn it back on.
+- Removing someone from the Access policy stops them signing in. Their recipes stay.
+
+**How long a sign-in lasts** is Access's to decide: 24 hours unless the Access application's **Session Duration** says otherwise. When it runs out, the app shows the band, and its "Sign in again" goes to Access's sign-in page and back (in a new tab while the page holds work that exists nowhere else). With passkeys on behind Access, a device that Access turned away still gets Access's link: only Access lets it through.
+
+### The Shortcut through Access
+
+Access stops a Shortcut that sends only a device token, so behind Access an iPhone's Shortcut also carries an Access **service token** made for that one phone.
+
+**Once for each iPhone**, in the Cloudflare dashboard:
+
+1. **Zero Trust** > **Access controls** > **Service credentials** > **Service Tokens** > **Create Service Token**. Name it after the phone ("Ada's iPhone"), and set **Service Token Duration** to one year. Copy the **Client ID** and the **Client Secret** now: the secret is shown once. Keep both off the repository, and out of chat and email.
+2. **Access controls** > **Applications**, open the application for the hostname the phone will send to, **Policies**, and add a policy whose **Action** is **Service Auth**, including that service token (selector **Service Token**). One Service Auth policy can include every phone's token. Do not add the token to the Allow policy: Access only lets a service token through a Service Auth policy, and otherwise asks it to sign in.
+3. **Notifications** > **Add** > **Expiring Access Service Token**, so that you hear a week before a token runs out. Refreshing a token from its page gives it another year with the same Client ID and secret.
+
+In the Shortcut's **Get Contents of URL**, add the headers `CF-Access-Client-Id`, with the Client ID, and `CF-Access-Client-Secret`, with the Client Secret. With `device` in `AUTH_PROVIDERS`, the `Authorization` header says whose import it is. Without it (`AUTH_PROVIDERS` unset, or `access` alone), the service token says so instead: add the GitHub environment secret `ACCESS_SERVICE_TOKENS`, a JSON object from each phone's Client ID to the email address its member signs in with (`{"<client id>.access": "<member's address>"}`), and deploy. A phone left out of it, or one whose member is disabled, is refused, and its member must have signed in to the app once: a token never makes a member. If every request then answers "Sign-in is not set up on this server", that secret is not a JSON object of Client IDs and email addresses.
+
+### A device that cannot sign in again
+
+Before 1 Dec 2026 the app kept on a device got in the way of signing in again through Access: pressing "Sign in again" came straight back to the app, still signed out. A device that still has that copy and whose sign-in has run out cannot fetch the fixed one. Remove the site's stored data on that device once, then open the app and sign in:
+
+- **iPhone or iPad, Safari:** Settings, Apps, Safari, Advanced, Website Data. Find the app's address and delete it.
+- **Android, Chrome:** the padlock or sliders beside the address, Site settings, then delete the data.
+- **A computer:** the site's settings in the browser, then clear its data.
+
+This removes the device's offline copy of the app and of the recipes, which it fetches again by itself. It also removes any photographed cards on that device that have not been imported yet: import them first if the device can still send. Nothing on the server is touched. A device that is still signed in needs none of this: it takes the fixed copy the next time the app is opened.
+
 ## Other installs
 
-A household that installs its own copy runs the same `pnpm run deploy` through Workers Builds, with no hostname set. Its Worker is then served on its `workers.dev` address. Packaging that path, with its setup secret and passkey login, is Phase 6.
+A household that installs its own copy runs the same `pnpm run deploy` through Workers Builds, with no hostname set. Its Worker is then served on its `workers.dev` address. It signs in as this one does, with `AUTH_PROVIDERS` and `SETUP_SECRET` set as Worker secrets; packaging that path so that the Deploy button asks for them is Phase 6.

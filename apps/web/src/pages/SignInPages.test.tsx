@@ -75,13 +75,7 @@ type Answer = Response | (() => Response);
 /** Stands in for the API: answers by "METHOD /path", and keeps what was sent. */
 function api(answers: Record<string, Answer>, state: Partial<AuthState> = {}) {
   const calls: Call[] = [];
-  const auth: AuthState = {
-    passkeys: true,
-    devices: true,
-    needsSetup: false,
-    setupSecret: true,
-    ...state,
-  };
+  const auth: AuthState = { ...AUTH_STATE, ...state };
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input), "http://localhost");
     const path = url.pathname.replace("/api/v1", "");
@@ -104,6 +98,21 @@ function api(answers: Record<string, Answer>, state: Partial<AuthState> = {}) {
     calls,
     sent: (key: string) => calls.filter((call) => `${call.method} ${call.path}` === key),
   };
+}
+
+const AUTH_STATE: AuthState = {
+  passkeys: true,
+  devices: true,
+  needsSetup: false,
+  setupSecret: true,
+};
+
+/** Access in front of the app, its session run out: every request is sent to its sign-in page. */
+function accessTurnsAway() {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => ({ type: "opaqueredirect", status: 0, ok: false }) as unknown as Response),
+  );
 }
 
 const refused = (status: number, code: string, message: string, issues?: unknown) =>
@@ -368,6 +377,29 @@ describe("signed out on a page", () => {
 
     const link = await screen.findByRole("link", { name: "Sign in again" });
     expect(link.getAttribute("href")).toContain("/api/v1/auth/refresh");
+  });
+
+  // The cutover: Access still in front, passkeys already on behind it, and known to be.
+  it("keeps Access's way back in when Access turned the request away", async () => {
+    accessTurnsAway();
+    const { queryClient } = await renderAt("/add");
+    queryClient.setQueryData(["auth", "state"], { ...AUTH_STATE });
+    queryClient.setQueryData(["recipes", "one", "soup"], { id: "soup" });
+    markSignedOut("redirect");
+
+    const link = await screen.findByRole("link", { name: "Sign in again" });
+    expect(link.getAttribute("href")).toContain("/api/v1/auth/refresh");
+    expect(screen.queryByRole("button", { name: "Sign in again" })).toBeNull();
+  });
+
+  it("does not send a device Access turned away to Sign in", async () => {
+    accessTurnsAway();
+    const { router, queryClient } = await renderAt("/add/photos");
+    queryClient.setQueryData(["auth", "state"], { ...AUTH_STATE });
+    markSignedOut("redirect");
+
+    expect(await screen.findByRole("link", { name: "Sign in again" })).toBeTruthy();
+    expect(router.state.location.pathname).toBe("/add/photos");
   });
 });
 

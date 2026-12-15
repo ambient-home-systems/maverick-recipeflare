@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { fetchMe, signInAgainUrl } from "../api/client";
 import { signInWithPasskey } from "../api/passkeys";
 import { useAuthState } from "../api/queries";
-import { useSignedOut, useWorkHeld } from "../api/session";
+import { useSignedOut, useSignedOutBy, useWorkHeld } from "../api/session";
 import { pileWaiting } from "../api/signOut";
 import { useOnline } from "../api/useOnline";
 import { isSignInPage } from "./nav";
@@ -20,7 +20,9 @@ import { SignedOutBand, SignInAgainSheet } from "./SignedOutBand";
  * lost. A device that keeps no recipes, on a page with nothing on it, has nothing
  * to show signed out, so it goes to Sign in instead, and comes back here after.
  *
- * Where Access signs people in, it leads to Access's sign-in page and back. While
+ * Where Access signs people in, or turned this request away in front of the app
+ * (as it does while both sign people in, during the cutover), it leads to
+ * Access's sign-in page and back. While
  * the page holds work that exists nowhere else (a pile of photographed cards, an
  * edit not yet saved), that opens in a new tab: leaving this one would lose the
  * work, and a phone does not ask first. Coming back to this tab asks the server
@@ -36,7 +38,10 @@ export function SessionNotice() {
   const navigate = useNavigate();
   // Asked only once someone is signed out: until then, nobody needs to know.
   const auth = useAuthState(signedOut);
-  const passkeys = auth.data?.passkeys === true;
+  // Turned away by Access, in front of the app during the cutover: only its own
+  // sign-in lets this device through, passkeys or not.
+  const by = useSignedOutBy();
+  const passkeys = auth.data?.passkeys === true && by === "refused";
   const [sheet, setSheet] = useState(false);
 
   useEffect(() => {
