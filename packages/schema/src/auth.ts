@@ -13,6 +13,8 @@ import { Id, Name, Timestamp } from "./primitives";
 export const AuthState = z.object({
   /** Whether passkeys sign people in here. False on an install that only has Access. */
   passkeys: z.boolean(),
+  /** Whether device tokens (the iPhone Shortcut's) sign in here, so that one can be made. */
+  devices: z.boolean(),
   /** True while the install has no members: only setting up is possible. */
   needsSetup: z.boolean(),
   /** Whether the setup secret is set, so that setting up (or the owner's recovery) can work. */

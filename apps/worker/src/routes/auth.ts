@@ -237,6 +237,7 @@ export const authPublicRoutes = new Hono<AppEnv>()
   .get("/state", async (c) => {
     const body: AuthState = {
       passkeys: passkeysOn(c.env),
+      devices: devicesOn(c.env),
       needsSetup: !(await anyMembers(c.env.DB)),
       setupSecret: setupSecret(c.env) !== null,
     };

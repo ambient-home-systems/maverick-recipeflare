@@ -7,6 +7,8 @@ import { defineConfig, devices } from "@playwright/test";
  */
 
 const PORT = 8799;
+/** The server the sign-in specs run against: passkeys only, a database of its own. */
+const PASSKEYS_PORT = 8798;
 
 export default defineConfig({
   testDir: "e2e",
@@ -26,17 +28,37 @@ export default defineConfig({
   projects: [
     {
       name: "phone",
+      testIgnore: "passkeys/**",
       use: {
         ...devices["Pixel 7"],
         // A machine that already has a Chromium can point at it instead of downloading one.
         launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH || undefined },
       },
     },
+    {
+      // Signing in with passkeys, which Chromium's virtual authenticator makes and uses.
+      name: "passkeys",
+      testMatch: "passkeys/**/*.spec.ts",
+      use: {
+        ...devices["Pixel 7"],
+        baseURL: `http://localhost:${PASSKEYS_PORT}`,
+        launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH || undefined },
+      },
+    },
   ],
-  webServer: {
-    command: `node scripts/e2e-server.mjs ${PORT}`,
-    url: `http://localhost:${PORT}/api/v1/health`,
-    reuseExistingServer: false,
-    timeout: 180_000,
-  },
+  // Started in turn: the second serves the build the first made.
+  webServer: [
+    {
+      command: `node scripts/e2e-server.mjs ${PORT}`,
+      url: `http://localhost:${PORT}/api/v1/health`,
+      reuseExistingServer: false,
+      timeout: 180_000,
+    },
+    {
+      command: `node scripts/e2e-server.mjs ${PASSKEYS_PORT} passkeys`,
+      url: `http://localhost:${PASSKEYS_PORT}/api/v1/health`,
+      reuseExistingServer: false,
+      timeout: 180_000,
+    },
+  ],
 });

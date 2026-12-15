@@ -32,11 +32,14 @@ import { CookPage } from "./pages/CookPage";
 import { EditRecipePage, NewRecipePage, ReviewImportPage } from "./pages/EditorPage";
 import { ImportReportPage } from "./pages/ImportReportPage";
 import { ManageListPage, ManagePage } from "./pages/ManagePage";
+import { MembersPage } from "./pages/MembersPage";
 import { RecipePage } from "./pages/RecipePage";
 import { RecipesPage } from "./pages/RecipesPage";
 import { recipeSearch } from "./pages/recipe/recipeFacts";
 import { type ListSearch, parseListSearch, toListSearch } from "./pages/recipes/listState";
 import { SharedPage } from "./pages/SharedPage";
+import { InvitePage, SetupPage, SignInPage, validateSignInSearch } from "./pages/SignInPages";
+import { YourSignInPage } from "./pages/YourSignInPage";
 import { AppShell } from "./shell/AppShell";
 import { EmptyState } from "./ui/Notice";
 import { Page } from "./ui/Page";
@@ -202,6 +205,14 @@ const cookRoute = createRoute({
   component: CookPage,
 });
 
+// Sign in: the page to come back to is in the address, a path of this app's only.
+const signInRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/sign-in",
+  validateSearch: validateSignInSearch,
+  component: SignInPage,
+});
+
 const routeTree = rootRoute.addChildren([
   recipesRoute,
   // "new" can never be a recipe's slug: the shared slug function keeps clear of it.
@@ -218,7 +229,12 @@ const routeTree = rootRoute.addChildren([
   at("/manage/import-report", ImportReportPage),
   at("/manage/ai-log", AiLogPage),
   at("/manage/ai-models", AiModelsPage),
+  at("/manage/sign-in", YourSignInPage),
+  at("/manage/members", MembersPage),
   at("/manage/$list", ManageListPage),
+  signInRoute,
+  at("/setup", SetupPage),
+  at("/invite", InvitePage),
   at("/mock", MockIndex),
   at("/mock/tokens", MockTokens),
   at("/mock/components", MockComponents),

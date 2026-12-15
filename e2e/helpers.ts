@@ -248,7 +248,7 @@ function keptQueries(page: Page, area: string, kind?: string): Promise<Record<st
 }
 
 /** The addresses of the recipes this device has a copy of. */
-async function slugsOnDevice(page: Page): Promise<string[]> {
+export async function slugsOnDevice(page: Page): Promise<string[]> {
   return Object.keys(await keptOnDevice(page));
 }
 

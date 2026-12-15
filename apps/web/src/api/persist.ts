@@ -35,6 +35,11 @@ export function isKept(query: Pick<Query, "queryKey" | "state">): boolean {
   );
 }
 
+/** Lets go of the copy kept on the device, as signing out does. A copy that cannot be reached is let be. */
+export function forgetKeptCopy(): Promise<void> {
+  return del(STORE_KEY).catch(() => {});
+}
+
 /**
  * Writes the cache to the device's own database and reads it back at the
  * start. A change is written at once; changes that follow within a second are

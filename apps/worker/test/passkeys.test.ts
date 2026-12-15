@@ -62,7 +62,12 @@ describe("an install that has not turned passkeys on", () => {
 describe("setting up an empty install", () => {
   it("says it needs setting up, and has nobody signed in", async () => {
     const state = AuthState.parse(await (await call("GET", "/auth/state")).json());
-    expect(state).toEqual({ passkeys: true, needsSetup: true, setupSecret: true });
+    expect(state).toEqual({
+      passkeys: true,
+      devices: false,
+      needsSetup: true,
+      setupSecret: true,
+    });
     expect((await call("GET", "/me")).status).toBe(401);
   });
 

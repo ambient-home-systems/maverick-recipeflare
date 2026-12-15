@@ -25,12 +25,18 @@ export function ManageIndexScreen({
   onRetry,
   signedOut = false,
   offline = false,
+  signIn,
 }: {
   groups: ManageGroup[];
   failed?: boolean;
   onRetry?: () => void;
   signedOut?: boolean;
   offline?: boolean;
+  /**
+   * Given where passkeys sign people in: the rows for the member's own sign-in, and,
+   * for the owner, the household's members.
+   */
+  signIn?: { owner: boolean };
 }) {
   return (
     <Page title="Manage">
@@ -120,6 +126,40 @@ export function ManageIndexScreen({
               </Link>
             </li>
           </ul>
+          {signIn ? (
+            <ul aria-label="Signing in" className="border-t border-rule-strong">
+              <li>
+                <Link
+                  to="/manage/sign-in"
+                  className="transition-rf flex min-h-touch items-center gap-3 px-4 py-3 text-ink no-underline hover:bg-surface-sunk"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-lg font-semibold">Your sign-in</span>
+                    <span className="block text-sm">
+                      Your passkeys, the devices signed in, and signing out.
+                    </span>
+                  </span>
+                  <ChevronRight aria-hidden="true" size="1.25rem" className="flex-none" />
+                </Link>
+              </li>
+              {signIn.owner ? (
+                <li className="border-t border-rule">
+                  <Link
+                    to="/manage/members"
+                    className="transition-rf flex min-h-touch items-center gap-3 px-4 py-3 text-ink no-underline hover:bg-surface-sunk"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-lg font-semibold">Members</span>
+                      <span className="block text-sm">
+                        Who is in the household, and invites for someone new.
+                      </span>
+                    </span>
+                    <ChevronRight aria-hidden="true" size="1.25rem" className="flex-none" />
+                  </Link>
+                </li>
+              ) : null}
+            </ul>
+          ) : null}
         </>
       )}
     </Page>
