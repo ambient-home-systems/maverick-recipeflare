@@ -104,7 +104,7 @@ export async function api<T extends z.ZodType>(
   }
 
   if (response.type === "opaqueredirect" || (response.status === 401 && !options.beforeSignIn)) {
-    markSignedOut();
+    markSignedOut(response.type === "opaqueredirect" ? "redirect" : "refused");
     throw new SignedOutError();
   }
   if (!response.ok) {

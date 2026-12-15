@@ -2,7 +2,7 @@ import { HealthResponse, MeResponse } from "@recipeflare/schema";
 import { renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError, api, fetchMe, SignedOutError, signInAgainUrl, UnreachableError } from "./client";
-import { markSignedIn, useSignedOut } from "./session";
+import { markSignedIn, useSignedOut, useSignedOutBy } from "./session";
 
 afterEach(() => {
   markSignedIn();
@@ -24,6 +24,7 @@ const redirectedToSignIn = () =>
   ({ type: "opaqueredirect", status: 0, ok: false }) as unknown as Response;
 
 const signedOutNow = () => renderHook(() => useSignedOut()).result.current;
+const signedOutBy = () => renderHook(() => useSignedOutBy()).result.current;
 
 describe("a request to the API", () => {
   it("returns the answer, checked against the shared schema", async () => {
@@ -113,6 +114,8 @@ describe("a session that has run out", () => {
 
     await expect(api("/me", { schema: MeResponse })).rejects.toBeInstanceOf(SignedOutError);
     expect(signedOutNow()).toBe(true);
+    // Access turned it away: only Access's own sign-in lets it through.
+    expect(signedOutBy()).toBe("redirect");
   });
 
   it("is recognized by a 401 from the API", async () => {
@@ -122,6 +125,7 @@ describe("a session that has run out", () => {
 
     await expect(api("/me", { schema: MeResponse })).rejects.toBeInstanceOf(SignedOutError);
     expect(signedOutNow()).toBe(true);
+    expect(signedOutBy()).toBe("refused");
     expect(await fetchMe()).toBeNull();
   });
 
@@ -134,6 +138,7 @@ describe("a session that has run out", () => {
     await api("/health", { schema: HealthResponse });
 
     expect(signedOutNow()).toBe(false);
+    expect(signedOutBy()).toBeNull();
   });
 
   it("is not what a refusal or a dropped connection means", async () => {

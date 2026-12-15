@@ -173,6 +173,8 @@ Non-browser clients get their own credentials: an Access service token or a devi
 
 **Carried from Phase 3 (3 Dec 2026):** the owner is evaluating replacing Access on our install with the app's own sign-in. When that is built, it also runs the checks Phase 3 left for it: a link sent by the Android share sheet, by the iPhone Shortcut and by email, on production (Phase 3 plan, T3.7 to T3.9). The Shortcut signs in with an Access service token today, so it needs a way in that does not use Access.
 
+**Decided 12 Dec 2026 ([the sign-in plan](sign-in-plan.md)):** our install drops Access for the app's own sign-in, brought forward from Phase 6: passkeys, invites from the owner, a setup secret, and a device token for the iPhone Shortcut, which needs no Access. The app and its steps are ready (T6.1 to T6.6); the cutover itself, which removes the Access application, is the owner's to run, staging first, as `docs/operations.md` says ("The cutover from Access"). Until a hostname is cut over, Access stays in front of it, as above. Access stays in the code, optional, for an install that wants it.
+
 ### Installs for other households
 
 The [Deploy to Cloudflare button](https://developers.cloudflare.com/workers/platform/deploy-buttons/) copies our public repository into the installer's GitHub or GitLab account, provisions resources, and deploys through Workers Builds.
